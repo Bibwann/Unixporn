@@ -59,7 +59,6 @@ Item {
     Component.onCompleted: {
         synchroniser();
         demarre = true;
-        placer();
     }
     Connections {
         target: Kwin
@@ -87,22 +86,19 @@ Item {
 
     Timer { id: limite; interval: 140 }
 
-    // un seul indicateur : son bord avant part vite, son bord arrière suit (il s'étire pendant le trajet)
-    property real xActif: 0
-    property real largeurActif: pas
+    // un seul indicateur : son bord avant part vite, son bord arrière suit (il s'étire pendant le trajet).
+    // Position calculée depuis l'index du bureau actif : rien à recopier depuis les pastilles, rien qui puisse rester figé.
     property real precedent: 0
-    property real bordGauche: 0
-    property real bordDroit: 0
     property bool versDroite: true
-
-    function placer() {
-        versDroite = xActif >= precedent;
-        precedent = xActif;
-        bordGauche = rangee.x + xActif;
-        bordDroit = bordGauche + largeurActif;
+    readonly property real cibleGauche: rangee.x + indexActif * pas
+    property real bordGauche: cibleGauche
+    property real bordDroit: cibleGauche + pas
+    onCibleGaucheChanged: {
+        versDroite = cibleGauche >= precedent;
+        precedent = cibleGauche;
+        bordGauche = cibleGauche;
+        bordDroit = cibleGauche + pas;
     }
-    onXActifChanged: placer()
-    onLargeurActifChanged: placer()
 
     readonly property int dureeAvant: Theme.niveauAnim >= 3 ? Theme.dureeRapide : Theme.dureeNormale
     readonly property int dureeArriere: Theme.niveauAnim >= 3 ? Theme.dureeNormale * 1.4 : Theme.dureeNormale
@@ -182,19 +178,6 @@ Item {
                 onVivantPresenceChanged: {
                     if (!vivant && vivantPresence < 0.002)
                         Qt.callLater(() => racine.retirer(pastille.ident));
-                }
-
-                Binding {
-                    target: racine
-                    property: "xActif"
-                    value: pastille.x
-                    when: pastille.actif && pastille.vivant
-                }
-                Binding {
-                    target: racine
-                    property: "largeurActif"
-                    value: pastille.width
-                    when: pastille.actif && pastille.vivant
                 }
 
                 Text {

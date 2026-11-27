@@ -9,6 +9,9 @@ PanelWindow {
 
     property string chemin: Parametres.valeur("fond.actuel") || (Quickshell.env("HOME") + "/Pictures/Wallpapers/outer-wilds.jpg")
 
+    // false tant que plasmashell dessine encore le bureau (icônes) : sinon ce fond les cacherait
+    visible: Parametres.valeur("fond.parLeShell") !== false
+
     WlrLayershell.layer: WlrLayer.Background
     WlrLayershell.namespace: "basti-fond"
     exclusionMode: ExclusionMode.Ignore
