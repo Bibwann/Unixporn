@@ -1,0 +1,157 @@
+import QtQuick
+import Quickshell
+import Quickshell.Networking
+import Quickshell.Services.Pipewire
+import Quickshell.Services.UPower
+import qs.services
+
+// Pilule d'état système dans la barre (réseau, son, batterie) : ouvre le panneau Réglages.
+Item {
+    id: racine
+
+    property var menu
+    readonly property bool actif: Etat.panneau === "reglages"
+    readonly property var sortie: Pipewire.defaultAudioSink
+    readonly property var batterie: UPower.displayDevice
+    readonly property bool aBatterie: batterie !== null && batterie.ready && batterie.isPresent
+    readonly property int pctBatterie: Math.round((batterie?.percentage ?? 0) * 100)
+    readonly property bool batterieBasse: aBatterie && pctBatterie <= 20 && batterie?.state !== UPowerDeviceState.Charging
+
+    readonly property string iconeReseau: {
+        const devs = Networking.devices.values;
+        for (let i = 0; i < devs.length; i++) {
+            if (devs[i].type === DeviceType.Wired && devs[i].connected)
+                return "lan";
+        }
+        if (!Networking.wifiEnabled)
+            return "wifi_off";
+        for (let i = 0; i < devs.length; i++) {
+            if (devs[i].type === DeviceType.Wifi && devs[i].connected)
+                return "wifi";
+        }
+        return "wifi_find";
+    }
+
+    readonly property string iconeSon: {
+        if (!sortie?.audio || sortie.audio.muted || sortie.audio.volume < 0.01)
+            return "volume_off";
+        return sortie.audio.volume < 0.4 ? "volume_down" : "volume_up";
+    }
+
+    readonly property string iconeBatterie: {
+        if (!aBatterie)
+            return "";
+        if (batterie.state === UPowerDeviceState.Charging)
+            return "battery_charging_full";
+        if (pctBatterie >= 90) return "battery_full";
+        if (pctBatterie >= 65) return "battery_5_bar";
+        if (pctBatterie >= 40) return "battery_3_bar";
+        if (pctBatterie >= 20) return "battery_2_bar";
+        return "battery_1_bar";
+    }
+
+    PwObjectTracker {
+        objects: racine.sortie ? [racine.sortie] : []
+    }
+
+    implicitWidth: rangee.implicitWidth + 18
+    implicitHeight: 30
+
+    Rectangle {
+        anchors.fill: parent
+        radius: height / 2
+        color: racine.actif ? Theme.primaryContainer : (zone.containsMouse ? Theme.surfaceContainerHigh : Qt.alpha(Theme.surfaceContainerHigh, 0.55))
+        scale: zone.pressed ? 0.96 : 1
+
+        Behavior on color {
+            ColorAnimation { duration: Theme.dureeRapide; easing.type: Theme.courbeDouce }
+        }
+        Behavior on scale {
+            NumberAnimation { duration: Theme.dureeRapide; easing.type: Theme.courbe }
+        }
+
+        Row {
+            id: rangee
+
+            anchors.centerIn: parent
+            spacing: 7
+
+            Text {
+                visible: Parametres.valeur("barre.indReseau")
+                anchors.verticalCenter: parent.verticalCenter
+                text: racine.iconeReseau
+                color: racine.actif ? Theme.surPrimaryContainer : Theme.texte
+                font.family: Theme.policeIcones
+                font.pixelSize: 17
+            }
+
+            Text {
+                visible: Parametres.valeur("barre.indSon")
+                anchors.verticalCenter: parent.verticalCenter
+                text: racine.iconeSon
+                color: racine.actif ? Theme.surPrimaryContainer : (racine.sortie?.audio?.muted ? Theme.texteSecondaire : Theme.texte)
+                font.family: Theme.policeIcones
+                font.pixelSize: 17
+            }
+
+            Row {
+                visible: racine.aBatterie && Parametres.valeur("barre.indBatterie")
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 2
+
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: racine.iconeBatterie
+                    color: racine.batterieBasse ? Theme.error : (racine.actif ? Theme.surPrimaryContainer : Theme.texte)
+                    font.family: Theme.policeIcones
+                    font.pixelSize: 17
+                }
+
+                Text {
+                    visible: Parametres.valeur("barre.indPctBatterie")
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: racine.pctBatterie + "%"
+                    color: racine.batterieBasse ? Theme.error : (racine.actif ? Theme.surPrimaryContainer : Theme.texte)
+                    font.family: Theme.policeTexte
+                    font.pixelSize: 11
+                    font.weight: Font.Medium
+                    renderType: Text.NativeRendering
+                }
+            }
+
+            Text {
+                visible: !Parametres.valeur("barre.indReseau") && !Parametres.valeur("barre.indSon") && !(racine.aBatterie && Parametres.valeur("barre.indBatterie"))
+                anchors.verticalCenter: parent.verticalCenter
+                text: "tune"
+                color: racine.actif ? Theme.surPrimaryContainer : Theme.texte
+                font.family: Theme.policeIcones
+                font.pixelSize: 17
+            }
+        }
+
+        MouseArea {
+            id: zone
+
+            anchors.fill: parent
+            hoverEnabled: true
+            acceptedButtons: Qt.LeftButton | Qt.RightButton
+            cursorShape: Qt.PointingHandCursor
+            onClicked: mouse => {
+                if (mouse.button === Qt.LeftButton) {
+                    Etat.basculer("reglages");
+                    return;
+                }
+                if (!racine.menu)
+                    return;
+                racine.menu.ouvrir(racine, [
+                    { "icone": "wifi", "texte": "Paramètres réseau", "action": () => Quickshell.execDetached(["systemsettings", "kcm_networkmanagement"]) },
+                    { "icone": "volume_up", "texte": "Paramètres audio", "action": () => Quickshell.execDetached(["systemsettings", "kcm_pulseaudio"]) },
+                    { "icone": "bluetooth", "texte": "Paramètres Bluetooth", "action": () => Quickshell.execDetached(["systemsettings", "kcm_bluetooth"]) },
+                    { "icone": "battery_full", "texte": "Gestion de l'énergie", "action": () => Quickshell.execDetached(["systemsettings", "kcm_powerdevilprofilesconfig"]) },
+                    { "sep": true },
+                    { "icone": "palette", "texte": "Personnaliser…", "action": () => Etat.ouvrirPersonnaliser() }
+                ], 0, racine.height + 6);
+            }
+        }
+    }
+}

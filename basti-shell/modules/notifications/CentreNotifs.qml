@@ -240,7 +240,7 @@ ColumnLayout {
                 required property string corps
                 required property string icone
 
-                readonly property bool debutGroupe: index === 0 || modele.get(index - 1).app !== app
+                readonly property bool debutGroupe: index <= 0 || index - 1 >= modele.count || modele.get(index - 1).app !== app
 
                 width: ListView.view.width
                 height: colonne.implicitHeight

@@ -14,6 +14,23 @@ Item {
     readonly property string style: Parametres.valeur("bureaux.style")
     readonly property bool numeros: Parametres.valeur("bureaux.numeros") || style === "chiffres"
     readonly property int indexActif: Math.max(0, Kwin.bureaux.findIndex(b => b.id === Kwin.bureau))
+    // comptage calculé une seule fois par tick KWin (évite un .filter() par pastille)
+    readonly property var comptesFenetres: {
+        const c = {};
+        const liste = Kwin.fenetres;
+        const tousBureaux = Kwin.bureaux;
+        for (let i = 0; i < liste.length; i++) {
+            const bs = liste[i].bureaux;
+            if (!bs || bs.length === 0) {
+                for (let j = 0; j < tousBureaux.length; j++)
+                    c[tousBureaux[j].id] = (c[tousBureaux[j].id] || 0) + 1;
+            } else {
+                for (let j = 0; j < bs.length; j++)
+                    c[bs[j]] = (c[bs[j]] || 0) + 1;
+            }
+        }
+        return c;
+    }
 
     // modèle stable (réconcilié par identifiant) : une pastille retirée reste le temps de se replier
     ListModel { id: modele }
@@ -159,7 +176,7 @@ Item {
                 property bool entre: !neuf
                 property real vivantPresence: (vivant && entre) ? 1 : 0
                 readonly property bool actif: ident === Kwin.bureau
-                readonly property int nbFenetres: Kwin.fenetres.filter(f => f.bureaux.length === 0 || f.bureaux.includes(ident)).length
+                readonly property int nbFenetres: racine.comptesFenetres[ident] ?? 0
                 readonly property bool menuOuvert: racine.menu !== undefined && racine.menu !== null && racine.menu.ouvert && racine.menu.cible === pastille
 
                 width: racine.pas * Math.max(0, vivantPresence)

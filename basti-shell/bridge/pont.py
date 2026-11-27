@@ -44,6 +44,7 @@ INTERFACE = """
 
 bus = Gio.bus_get_sync(Gio.BusType.SESSION)
 dernier_etat = None
+reduites_bureau = []
 
 
 def emettre(objet):
@@ -178,11 +179,27 @@ def commande(ligne):
             f" var d = workspace.desktops.filter(function (d) {{ return d.id == {bureau}; }})[0];"
             " if (w && d) w.desktops = [d];")
     elif c.get("cmd") == "montrerBureau":
-        montre = bus.call_sync("org.kde.KWin", "/KWin", "org.freedesktop.DBus.Properties", "Get",
-                               GLib.Variant("(ss)", ("org.kde.KWin", "showingDesktop")),
-                               GLib.VariantType("(v)"), Gio.DBusCallFlags.NONE, 1000, None)[0]
-        bus.call("org.kde.KWin", "/KWin", "org.kde.KWin", "showDesktop", GLib.Variant("(b)", (not montre,)),
-                 None, Gio.DBusCallFlags.NONE, 1000, None, None, None)
+        global reduites_bureau
+        fenetres = (dernier_etat or {}).get("fenetres", [])
+        bureau_actuel = (dernier_etat or {}).get("bureau", "")
+        sur_bureau = [f for f in fenetres if not f.get("bureaux") or bureau_actuel in f.get("bureaux", [])]
+        visibles = [f["id"] for f in sur_bureau if not f.get("reduite")]
+        if visibles:
+            reduites_bureau = visibles
+            ids_js = json.dumps(visibles)
+            executer_une_fois(
+                f"var ids = {ids_js};"
+                " workspace.windowList().forEach(function (w) {"
+                " if (ids.indexOf(w.internalId.toString()) >= 0) w.minimized = true;"
+                " });")
+        elif reduites_bureau:
+            ids_js = json.dumps(reduites_bureau)
+            reduites_bureau = []
+            executer_une_fois(
+                f"var ids = {ids_js};"
+                " workspace.windowList().forEach(function (w) {"
+                " if (ids.indexOf(w.internalId.toString()) >= 0) w.minimized = false;"
+                " });")
     elif c.get("cmd") == "bureau":
         executer_une_fois(
             f"var d = workspace.desktops.filter(function (d) {{ return d.id == {ident}; }})[0];"
@@ -198,7 +215,10 @@ def lire_stdin(source, condition):
     if not ligne:
         boucle.quit()
         return False
-    commande(ligne)
+    try:
+        commande(ligne)
+    except GLib.Error as e:
+        sys.stderr.write(f"pont : erreur DBus sur commande : {e.message}\n")
     return True
 
 

@@ -21,7 +21,6 @@ Singleton {
         "barre": {
             "position": "haut",           // haut | bas | gauche | droite
             "hauteur": 40,                // épaisseur de la barre (largeur si elle est verticale)
-            "boutonBureau": "bas-droite", // aucun | bas-gauche | bas-droite : coin qui affiche le bureau
             "forme": "collee",            // collee | flottante
             "opacite": 1.0,
             "transparenteSurBureauVide": true,
@@ -31,6 +30,10 @@ Singleton {
             "etiquettes": "survol",       // survol | toujours | jamais : nom, titre et lecteur à côté de l'icône de l'appli active
             "taches": true,
             "tray": true,
+            "indReseau": true,            // indicateur Wi-Fi / Ethernet dans la pilule de droite
+            "indSon": true,               // indicateur volume / muet
+            "indBatterie": true,          // indicateur batterie
+            "indPctBatterie": true,       // pourcentage à côté de l'icône batterie
             "horloge": "centre",          // centre | droite
             "secondes": false,
             "format24h": true,            // false : 12 h avec AM/PM
@@ -39,6 +42,23 @@ Singleton {
             "espacementIcones": 2,        // espace entre icônes (px)
             "indicateurAppli": "trait",   // trait | point | fond : marque de l'appli active
             "ombre": true                 // ombre de la barre flottante
+        },
+        "fond": {
+            "parLeShell": true,
+            "dossier": "",                // vide = ~/Pictures/Wallpapers
+            "actuel": ""                  // chemin de l'image active
+        },
+        "fenetres": {
+            "styleBoutons": "pastilles"   // pastilles | contours | mac (Aurorae BastiShell)
+        },
+        "osd": {
+            "actif": true,                // bulle volume / micro / luminosité (touches Fn)
+            "duree": 1.6                  // secondes d'affichage
+        },
+        "energie": {
+            "alertes": true,              // notifications batterie basse / critique
+            "seuilBas": 20,
+            "seuilCritique": 8
         },
         "bureaux": {
             "numeros": false,             // numéro du bureau affiché dans la pastille active

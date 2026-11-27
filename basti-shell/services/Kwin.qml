@@ -88,7 +88,11 @@ Singleton {
 
     Process {
         id: pont
-        command: ["python3", Quickshell.shellDir + "/bridge/pont.py"]
+        command: [
+            "sh", "-c",
+            "b=\"$1/bridge/pont-rs/target/release/basti-pont\"; [ -x \"$b\" ] && exec \"$b\" \"$1/bridge/kwin_script.js\" || exec python3 \"$1/bridge/pont.py\"",
+            "_", Quickshell.shellDir
+        ]
         running: true
         stdinEnabled: true
         stdout: SplitParser {

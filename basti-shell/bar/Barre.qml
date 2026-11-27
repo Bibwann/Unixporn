@@ -188,19 +188,15 @@ PanelWindow {
 
             Pli {
                 montre: Parametres.valeur("barre.tray")
+                marge: Theme.espaceMoyen
                 Tray {
                     menu: menu
                 }
             }
 
-            BoutonIcone {
+            Indicateurs {
                 anchors.verticalCenter: parent.verticalCenter
-                implicitWidth: 34
-                implicitHeight: 34
-                tailleIcone: 20
-                icone: "power_settings_new"
-                actif: Etat.panneau === "reglages"
-                onClique: Etat.basculer("reglages")
+                menu: menu
             }
         }
     }
@@ -208,9 +204,5 @@ PanelWindow {
     MenuContextuel {
         id: menu
         ecran: racine.screen
-    }
-
-    CoinBureau {
-        screen: racine.screen
     }
 }

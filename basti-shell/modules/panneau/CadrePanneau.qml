@@ -119,6 +119,14 @@ PanelWindow {
     }
     margins.top: Theme.hauteurBarre
 
+    Component.onCompleted: {
+        if (ouvert) {
+            ouverture();
+            animOuverture.restart();
+            fond.forceActiveFocus();
+        }
+    }
+
     onOuvertChanged: {
         if (ouvert) {
             animFermeture.stop();

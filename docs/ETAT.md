@@ -1,21 +1,19 @@
-# État de basti-shell — 2026-11-27 15:25
+# État de basti-shell — 2026-11-27 16:06
 
-## En place (commité)
-Barre en haut (adaptative, menus clic droit tâches/tray/bureaux, bureaux multiples), lanceur, tableau de bord, réglages rapides + centre de notifications, bulles, fenêtre Personnaliser (`ui perso`, Meta+virgule), 4 niveaux d'animation, flou du fond en option, raccourcis globaux dans le script KWin, fond d'écran dessiné par le shell (`modules/fond`), pont KWin `bridge/pont.py` (relais propre au rechargement).
+## En place (commité et poussé sur `Bibwann/Unixporn`)
+- Compte utilisateur de secours `secours` (Fedora Plasma 100 % stock, groupe `wheel`) en place.
+- **Barre du haut** : adaptative, bureaux multiples (comptages fenêtres mis en cache), tâches + menus clic droit, pilule d'indicateurs système (`bar/Indicateurs.qml` : Wi-Fi/Ethernet, volume/muet, batterie %, réglables dans Personnaliser → Système, clic droit vers KCM KDE). `CoinBureau` retiré.
+- **Panneau Réglages (`modules/reglages/`)** : curseurs clic/glisser uniquement avec `%`, sous-menus dépliables intégrés + clic droit / `>` / `…` vers KCM KDE (Son : sorties/micro/flux applis ; Wi-Fi : réseaux + mot de passe ; Bluetooth : appareils appairés + batterie ; Batterie : profils Économie/Équilibré/Perf.), accès direct Paramètres système + Personnaliser.
+- **Lanceur (`modules/lanceur/Lanceur.qml`)** : texte indicatif, bouton effacer, filtres par catégorie (`Tab` ou clic), calculatrice (`=`) et exécution directe (`>`), pied avec compteur et 4 raccourcis rapides.
+- **OSD & alertes batterie (`modules/osd/`)** : bulle volume / muet / micro / luminosité sur touches Fn (sans polling), alertes batterie basse / critique configurables.
+- **Personnaliser (`modules/personnaliser/`)** : 10 onglets dont les nouveaux onglets **Fond** (`PageFond.qml`) et **Système** (`PageSysteme.qml` : style des boutons de fenêtre, indicateurs de barre, OSD, alertes batterie).
+- **Décoration de fenêtres dynamique** (`ui/styles/basti-shell-couleurs.py`) : thème Aurorae `BastiShell` généré à la volée dans la palette Material You active (3 styles : `pastilles`, `contours`, `mac`), appliqué dans KWin et `ui/bin/ui`.
+- **Optimisation mémoire & Pont Rust** : `LazyLoader` dans `shell.qml` (panneaux et Personnaliser chargés à la demande puis déchargés), texture unique dans `Fond.qml`, et pont KWin Rust `basti-pont` (`basti-shell/bridge/pont-rs/`, `zbus`, **3,4 Mo RSS** contre 33 Mo pour `pont.py`).
+- **Démarrage** : libération de `KSplash` dans `systemd/basti-shell.service` (supprime le timeout de 30 s au login).
+- **Documentation** : `README.md` complet à la racine du dépôt.
 
-## Situation provisoire en cours
-- plasmashell est relancé **en secours** (fichier `$XDG_RUNTIME_DIR/basti-shell-secours`) pour garder les icônes du bureau, et le fond du shell est coupé (`fond.parLeShell: false` dans `~/.config/basti-shell/reglages.json`).
-- Quand les icônes du bureau seront dans le shell (contrat 14) : `rm $XDG_RUNTIME_DIR/basti-shell-secours`, retirer `fond.parLeShell`, `systemctl --user stop plasma-plasmashell`.
-- Un bureau « Desktop 3 » existe : demander à Bastien s'il l'a créé.
-
-## À faire (choix de Bastien du 2026-11-27)
-1. Contrat 14 (à écrire) : icônes de `~/Desktop` dessinées par le shell (grille, double-clic, glisser, clic droit).
-2. Contrat 15 (à écrire) : pont en **Rust** (zbus, même protocole JSON stdin/stdout, mêmes méthodes DBus) pour remplacer `pont.py` (32 Mo → ~3 Mo).
-3. Contrats 10 à 13 (écrits) : épinglées + OSD, vue d'ensemble, presse-papiers + captures, fond/météo/batterie/énergie — en parallèle.
-4. Contrat 9 (écrit) : légèreté, en dernier (pic mémoire de 1,4 Go vu pendant les tests des agents : à mesurer).
-5. Dépôt public `github.com/Bibwann/Unixporn` (vide) : tout rassembler dans `~/Desktop/ProjectGit/Unixporn` (`basti-shell/`, `ui/`, `systemd/`, `installer.sh` à liens symboliques, chemins `$HOME`, sans le fond Outer Wilds). **Push seulement avec l'accord explicite de Bastien.**
-
-## Règles apprises
-- Jamais `systemctl --user restart/stop basti-shell` pendant le travail : Brave plante quand le serveur de notifications disparaît. Le shell se recharge seul à l'enregistrement.
-- Rubik : invisible en Qt hors NativeRendering → jamais police système (verrouillage cassé).
-- Tests `qs -p` séparés : ils prennent le nom DBus du pont ; le vrai pont le reprend ensuite.
+## Suite possible
+1. Contrat 14 : icônes de `~/Desktop` dessinées par le shell (grille, double-clic, glisser, clic droit).
+2. Contrat 10 : applis épinglées dans la barre.
+3. Contrat 12 : historique presse-papiers + raccourci capture dans la barre/panneau.
+4. Contrat 11 : vue d'ensemble des bureaux/fenêtres.

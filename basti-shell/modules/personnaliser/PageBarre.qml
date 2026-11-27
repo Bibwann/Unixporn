@@ -75,15 +75,6 @@ Page {
         Interrupteur { valeur: racine.b("barre.secondes"); onBascule: v => Parametres.ecrire("barre.secondes", v) }
     }
     Ligne {
-        titre: "Bouton « montrer le bureau »"
-        description: "Coin d'écran qui affiche le bureau."
-        Segments {
-            modele: [{ "v": "aucun", "t": "Aucun" }, { "v": "bas-gauche", "t": "Bas gauche" }, { "v": "bas-droite", "t": "Bas droite" }]
-            valeur: racine.b("barre.boutonBureau")
-            onChoisi: v => Parametres.ecrire("barre.boutonBureau", v)
-        }
-    }
-    Ligne {
         titre: "Taille des icônes"
         description: "Icônes des tâches ; celles de la zone de notification sont un peu plus petites."
         CurseurValeur { min: 16; max: 30; valeur: racine.b("barre.tailleIcones"); suffixe: " px"; onChange: v => Parametres.ecrire("barre.tailleIcones", v) }

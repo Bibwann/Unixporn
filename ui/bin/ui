@@ -466,7 +466,7 @@ style_bastishell() {   # shell maison Quickshell (barre gauche, lanceur, tableau
     theme_global org.kde.breezedark.desktop basti-shell
     apparence BastiShell Papirus-Dark breeze_cursors "$FOND"
     style_qt Breeze
-    fenetres org.kde.breeze Breeze "" IAX None
+    fenetres org.kde.kwin.aurorae __aurorae__svg__BastiShell "" IAX None
     gtk Breeze
     police Inter   # Rubik : texte invisible dans les champs de saisie QML de Plasma (mot de passe affiché, KRunner) ; le shell la garde
     sons ""

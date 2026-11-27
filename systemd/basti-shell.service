@@ -11,6 +11,8 @@ OnFailure=basti-shell-echec.service
 ExecStartPre=/usr/bin/rm -f %t/basti-shell-secours
 # la palette est générée par `ui basti-shell` et par Personnaliser, pas à chaque démarrage
 ExecStart=/usr/bin/qs -p %h/.config/quickshell/basti-shell
+# libère l'écran de chargement Plasma (plasmashell est sauté sous basti-shell)
+ExecStartPost=-/usr/bin/dbus-send --session --dest=org.kde.KSplash --type=method_call /KSplash org.kde.KSplash.setStage string:desktop
 Restart=on-failure
 RestartSec=3
 

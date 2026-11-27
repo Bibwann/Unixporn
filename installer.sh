@@ -27,5 +27,10 @@ for f in "$R"/ui/systemsettings/*.desktop; do
     copier "ui/systemsettings/$(basename "$f")" ~/.local/share/plasma/systemsettings/externalmodules/"$(basename "$f")"
 done
 
+if command -v cargo >/dev/null 2>&1 && [[ -f "$R/basti-shell/bridge/pont-rs/Cargo.toml" ]]; then
+    echo "Compilation du pont Rust (basti-pont)…"
+    cargo build --release --manifest-path "$R/basti-shell/bridge/pont-rs/Cargo.toml" || true
+fi
+
 systemctl --user daemon-reload
 echo "Installé. Appliquer le style : ui basti-shell"

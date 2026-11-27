@@ -12,12 +12,14 @@ FloatingWindow {
 
     readonly property var onglets: [
         { "icone": "palette", "nom": "Couleurs", "page": "PageCouleurs.qml" },
+        { "icone": "wallpaper", "nom": "Fond", "page": "PageFond.qml" },
         { "icone": "toolbar", "nom": "Barre", "page": "PageBarre.qml" },
         { "icone": "desktop_windows", "nom": "Bureaux", "page": "PageBureaux.qml" },
         { "icone": "web_asset", "nom": "Panneaux", "page": "PagePanneaux.qml" },
         { "icone": "rounded_corner", "nom": "Bordures", "page": "PageBordures.qml" },
         { "icone": "animation", "nom": "Animations", "page": "PageAnimations.qml" },
         { "icone": "text_fields", "nom": "Police", "page": "PagePolice.qml" },
+        { "icone": "tune", "nom": "Système", "page": "PageSysteme.qml" },
         { "icone": "info", "nom": "À propos", "page": "PageAPropos.qml" }
     ]
 
@@ -85,6 +87,16 @@ FloatingWindow {
         id: appliqueKwin
     }
 
+    function appliquerBoutons() {
+        majBoutons.running = false;
+        majBoutons.running = true;
+    }
+
+    Process {
+        id: majBoutons
+        command: ["sh", "-c", "python3 \"$HOME/.local/share/ui-styles/basti-shell-couleurs.py\" >/dev/null 2>&1 && dbus-send --session --dest=org.kde.KWin --type=method_call /KWin org.kde.KWin.reconfigure"]
+    }
+
     // Fondu + léger glissement entre onglets.
     function allerA(i) {
         if (i === onglet)
@@ -122,9 +134,9 @@ FloatingWindow {
                 id: indicateur
 
                 x: 12
-                y: 16 + racine.onglet * 52
+                y: 12 + racine.onglet * 46
                 width: parent.width - 24
-                height: 44
+                height: 40
                 radius: Theme.rayonMoyen
                 color: Theme.primaryContainer
 
@@ -144,9 +156,9 @@ FloatingWindow {
                     readonly property bool actif: racine.onglet === index
 
                     x: 12
-                    y: 16 + index * 52
+                    y: 12 + index * 46
                     width: barreLaterale.width - 24
-                    height: 44
+                    height: 40
 
                     Rectangle {
                         anchors.fill: parent

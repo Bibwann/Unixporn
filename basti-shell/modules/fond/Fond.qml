@@ -9,6 +9,7 @@ PanelWindow {
     id: racine
 
     property string chemin: Parametres.valeur("fond.actuel") || (Quickshell.env("HOME") + "/Pictures/Wallpapers/outer-wilds.jpg")
+    property string dernierFond: ""
 
     // false tant que plasmashell dessine encore le bureau (icônes) : sinon ce fond les cacherait
     visible: Parametres.valeur("fond.parLeShell") !== false
@@ -24,12 +25,14 @@ PanelWindow {
     }
     color: "black"
 
-    // fondu enchaîné quand le fond change : l'ancienne image reste dessous le temps du fondu
+    // fondu enchaîné : ancienne n'est chargée que pendant la transition puis libérée (évite une 2e texture 3K en RAM)
     Image {
         id: ancienne
         anchors.fill: parent
+        visible: source.toString() !== ""
         fillMode: Image.PreserveAspectCrop
         asynchronous: true
+        cache: false
         sourceSize: Qt.size(racine.width * racine.screen.devicePixelRatio, racine.height * racine.screen.devicePixelRatio)
     }
 
@@ -52,13 +55,19 @@ PanelWindow {
             to: 1
             duration: Theme.dureeLente * 1.5
             easing.type: Theme.courbeDouce
-            onFinished: ancienne.source = image.source
+            onFinished: {
+                racine.dernierFond = image.source.toString();
+                ancienne.source = "";
+            }
         }
     }
 
-    // fond changé : la palette du shell et des fenêtres KDE est recalculée d'après la nouvelle image
-    // (une seule fois, par la fenêtre du premier écran)
-    onCheminChanged: if (screen === Quickshell.screens[0] && Parametres.valeur("couleurs.source") !== "fixe") palette.running = true
+    onCheminChanged: {
+        if (dernierFond !== "")
+            ancienne.source = dernierFond;
+        if (screen === Quickshell.screens[0] && Parametres.valeur("couleurs.source") !== "fixe")
+            palette.running = true;
+    }
 
     Process {
         id: palette

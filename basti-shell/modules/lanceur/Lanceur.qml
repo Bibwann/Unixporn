@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Layouts
 import Quickshell
 import qs.modules.panneau
 import qs.services
@@ -7,21 +8,62 @@ CadrePanneau {
     id: racine
 
     nom: "lanceur"
-    largeurPanneau: 460
-    hauteurPanneau: champ.height + liste.height + 3 * Theme.espaceGrand
+    largeurPanneau: 480
+    hauteurPanneau: champ.height + barreFiltres.height + (carteSpeciale.visible ? carteSpeciale.height + Theme.espaceMoyen : 0)
+        + liste.height + pied.height + 5 * Theme.espaceMoyen + 2 * Theme.espaceGrand
 
     property var resultats: []
     property var parId: ({})
     property bool cascade: false
     property bool lancement: false
+    property string categorie: ""
+
+    readonly property var categories: [
+        { "id": "", "nom": "Toutes", "tags": [] },
+        { "id": "internet", "nom": "Internet", "tags": ["Network", "WebBrowser", "InstantMessaging"] },
+        { "id": "dev", "nom": "Dev", "tags": ["Development", "IDE", "TerminalEmulator"] },
+        { "id": "systeme", "nom": "Système", "tags": ["System", "Settings"] },
+        { "id": "outils", "nom": "Outils", "tags": ["Utility", "Office", "AudioVideo", "Graphics"] }
+    ]
+
+    readonly property string texteBrut: saisie.text.trim()
+    readonly property bool modeCommande: texteBrut.startsWith(">") && texteBrut.length > 1
+    readonly property string commandeTexte: modeCommande ? texteBrut.slice(1).trim() : ""
+
+    readonly property string resultatCalcul: {
+        let expr = texteBrut;
+        if (expr.startsWith("="))
+            expr = expr.slice(1).trim();
+        else if (!/[+\-*/%]/.test(expr))
+            return "";
+        if (expr === "" || !/^[0-9+\-*/%().,\s]+$/.test(expr))
+            return "";
+        try {
+            const val = Function("\"use strict\"; return (" + expr.replace(/,/g, ".") + ");")();
+            if (typeof val === "number" && isFinite(val))
+                return Number(val.toFixed(8)).toString();
+        } catch (e) {}
+        return "";
+    }
 
     function normaliser(texte) {
-        return (texte ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+        return (texte ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    }
+
+    function correspondCategorie(appli) {
+        if (categorie === "")
+            return true;
+        const cat = categories.find(c => c.id === categorie);
+        if (!cat)
+            return true;
+        const tags = appli.categories ?? [];
+        return tags.some(t => cat.tags.includes(t));
     }
 
     function rechercher() {
-        const requete = normaliser(saisie.text.trim());
-        const applis = DesktopEntries.applications.values.filter(a => !a.noDisplay);
+        const requete = normaliser(texteBrut);
+        const toutes = DesktopEntries.applications.values.filter(a => !a.noDisplay);
+        const applis = toutes.filter(a => correspondCategorie(a));
         const nom = a => normaliser(a.name);
 
         if (requete === "") {
@@ -31,25 +73,27 @@ CadrePanneau {
 
         const score = a => {
             const n = nom(a);
-            if (n.startsWith(requete))
-                return 0;
-            if (n.includes(requete))
-                return 1;
-            if (normaliser(a.genericName).includes(requete))
-                return 2;
-            if (a.keywords.some(k => normaliser(k).includes(requete)))
-                return 3;
+            if (n.startsWith(requete)) return 0;
+            if (n.includes(requete)) return 1;
+            if (normaliser(a.genericName).includes(requete)) return 2;
+            if (a.keywords.some(k => normaliser(k).includes(requete))) return 3;
+            if (normaliser(a.comment).includes(requete)) return 4;
             return -1;
         };
 
-        synchroniser(applis
+        // si la catégorie choisie ne trouve rien avec une requête texte, on élargit à toutes les applis
+        const filtrer = listeSource => listeSource
             .map(a => ({ "appli": a, "score": score(a) }))
             .filter(r => r.score >= 0)
             .sort((a, b) => a.score - b.score || nom(a.appli).localeCompare(nom(b.appli)))
-            .map(r => r.appli));
+            .map(r => r.appli);
+
+        let trouvees = filtrer(applis);
+        if (trouvees.length === 0 && categorie !== "")
+            trouvees = filtrer(toutes);
+        synchroniser(trouvees);
     }
 
-    // met le ListModel en phase avec la liste triée, ligne par ligne, pour que add/remove/displaced s'animent
     function synchroniser(nouveau) {
         const index = {};
         nouveau.forEach(a => index[a.id] = a);
@@ -74,9 +118,32 @@ CadrePanneau {
         });
     }
 
+    function lancerSpecial() {
+        if (modeCommande && commandeTexte !== "") {
+            Etat.fermer();
+            Quickshell.execDetached(["sh", "-c", commandeTexte]);
+            return true;
+        }
+        if (resultatCalcul !== "") {
+            Quickshell.execDetached(["wl-copy", resultatCalcul]);
+            Etat.fermer();
+            return true;
+        }
+        return false;
+    }
+
     function lancer() {
-        if (lancement || liste.currentIndex < 0 || liste.currentIndex >= resultats.length)
+        if (lancement)
             return;
+        if (modeCommande || (resultatCalcul !== "" && resultats.length === 0)) {
+            lancerSpecial();
+            return;
+        }
+        if (liste.currentIndex < 0 || liste.currentIndex >= resultats.length) {
+            if (resultatCalcul !== "")
+                lancerSpecial();
+            return;
+        }
         resultats[liste.currentIndex].execute();
         if (Theme.niveauAnim === 0 || !liste.currentItem) {
             Etat.fermer();
@@ -86,10 +153,19 @@ CadrePanneau {
         liste.currentItem.lancerAnimation();
     }
 
+    function cycleCategorie() {
+        const i = categories.findIndex(c => c.id === categorie);
+        categorie = categories[(i + 1) % categories.length].id;
+        rechercher();
+        liste.currentIndex = 0;
+        liste.defilerVers(0);
+    }
+
     onOuverture: {
         lancement = false;
         cascade = true;
         finCascade.restart();
+        categorie = "";
         saisie.text = "";
         modele.clear();
         rechercher();
@@ -104,24 +180,20 @@ CadrePanneau {
         onTriggered: racine.cascade = false
     }
 
-    ListModel {
-        id: modele
-    }
+    ListModel { id: modele }
 
     Connections {
         target: DesktopEntries
-
-        function onApplicationsChanged() {
-            racine.rechercher();
-        }
+        function onApplicationsChanged() { racine.rechercher(); }
     }
 
+    // --- CHAMP DE RECHERCHE ---
     Rectangle {
         id: champ
         x: Theme.espaceGrand
         y: Theme.espaceGrand
         width: parent.width - 2 * Theme.espaceGrand
-        height: 48
+        height: 46
         radius: Theme.rayonMoyen
         color: Theme.surfaceContainerHigh
         border.width: 2
@@ -131,7 +203,6 @@ CadrePanneau {
             ColorAnimation { duration: Theme.dureeNormale; easing.type: Theme.courbeDouce }
         }
 
-        // halo qui s'illumine au focus
         Rectangle {
             z: -1
             anchors.fill: parent
@@ -150,7 +221,7 @@ CadrePanneau {
             anchors.left: parent.left
             anchors.leftMargin: Theme.espaceGrand
             anchors.verticalCenter: parent.verticalCenter
-            text: "search"
+            text: racine.modeCommande ? "terminal" : (racine.resultatCalcul !== "" ? "calculate" : "search")
             color: saisie.activeFocus ? Theme.primary : Theme.texteSecondaire
             font.family: Theme.policeIcones
             font.pixelSize: 22
@@ -160,19 +231,33 @@ CadrePanneau {
             }
         }
 
+        Text {
+            visible: saisie.text === ""
+            anchors.left: loupe.right
+            anchors.leftMargin: Theme.espaceMoyen
+            anchors.right: boutonEffacer.left
+            anchors.verticalCenter: parent.verticalCenter
+            text: "Rechercher applis, = calcul, > commande…"
+            color: Qt.alpha(Theme.texteSecondaire, 0.7)
+            font.family: Theme.policeTexte
+            font.pixelSize: 14
+            elide: Text.ElideRight
+            renderType: Text.NativeRendering
+        }
+
         TextInput {
             id: saisie
             anchors.left: loupe.right
             anchors.leftMargin: Theme.espaceMoyen
-            anchors.right: parent.right
-            anchors.rightMargin: Theme.espaceGrand
+            anchors.right: boutonEffacer.left
+            anchors.rightMargin: Theme.espacePetit
             anchors.verticalCenter: parent.verticalCenter
             color: Theme.texte
             selectionColor: Theme.primaryContainer
             selectedTextColor: Theme.surPrimaryContainer
             font.family: Theme.policeTexte
             renderType: Text.NativeRendering
-            font.pixelSize: 16
+            font.pixelSize: 15
             clip: true
 
             onTextChanged: {
@@ -184,22 +269,156 @@ CadrePanneau {
 
             Keys.onDownPressed: liste.incrementCurrentIndex()
             Keys.onUpPressed: liste.decrementCurrentIndex()
+            Keys.onTabPressed: racine.cycleCategorie()
+        }
+
+        Item {
+            id: boutonEffacer
+            visible: saisie.text !== ""
+            anchors.right: parent.right
+            anchors.rightMargin: Theme.espaceMoyen
+            anchors.verticalCenter: parent.verticalCenter
+            width: 28
+            height: 28
+
+            Text {
+                anchors.centerIn: parent
+                text: "close"
+                color: maEffacer.containsMouse ? Theme.texte : Theme.texteSecondaire
+                font.family: Theme.policeIcones
+                font.pixelSize: 18
+            }
+
+            MouseArea {
+                id: maEffacer
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: {
+                    saisie.text = "";
+                    saisie.forceActiveFocus();
+                }
+            }
         }
     }
 
+    // --- FILTRES LÉGERS PAR CATÉGORIE ---
+    Row {
+        id: barreFiltres
+        x: Theme.espaceGrand
+        y: champ.y + champ.height + Theme.espaceMoyen
+        width: parent.width - 2 * Theme.espaceGrand
+        height: 30
+        spacing: 6
+
+        Repeater {
+            model: racine.categories
+
+            Rectangle {
+                required property var modelData
+                readonly property bool actif: racine.categorie === modelData.id
+
+                height: 28
+                width: txtCat.implicitWidth + 20
+                radius: height / 2
+                color: actif ? Theme.primaryContainer : (maCat.containsMouse ? Theme.surfaceContainerHighest : Theme.surfaceContainerHigh)
+
+                Behavior on color {
+                    ColorAnimation { duration: Theme.dureeRapide; easing.type: Theme.courbeDouce }
+                }
+
+                Text {
+                    id: txtCat
+                    anchors.centerIn: parent
+                    text: modelData.nom
+                    color: actif ? Theme.surPrimaryContainer : Theme.texteSecondaire
+                    font.family: Theme.policeTexte
+                    font.pixelSize: 12
+                    font.weight: actif ? Font.Medium : Font.Normal
+                    renderType: Text.NativeRendering
+                }
+
+                MouseArea {
+                    id: maCat
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        racine.categorie = modelData.id;
+                        racine.rechercher();
+                        liste.currentIndex = 0;
+                        liste.defilerVers(0);
+                        saisie.forceActiveFocus();
+                    }
+                }
+            }
+        }
+    }
+
+    // --- CARTE CALCULATRICE / COMMANDE ---
+    Rectangle {
+        id: carteSpeciale
+        visible: racine.modeCommande || racine.resultatCalcul !== ""
+        x: Theme.espaceGrand
+        y: barreFiltres.y + barreFiltres.height + Theme.espaceMoyen
+        width: parent.width - 2 * Theme.espaceGrand
+        height: 48
+        radius: Theme.rayonMoyen
+        color: Theme.primaryContainer
+
+        RowLayout {
+            anchors.fill: parent
+            anchors.leftMargin: 14
+            anchors.rightMargin: 14
+            spacing: 10
+
+            Text {
+                text: racine.modeCommande ? "terminal" : "calculate"
+                color: Theme.surPrimaryContainer
+                font.family: Theme.policeIcones
+                font.pixelSize: 22
+            }
+
+            Text {
+                Layout.fillWidth: true
+                text: racine.modeCommande ? ("Exécuter : " + racine.commandeTexte) : ("= " + racine.resultatCalcul)
+                color: Theme.surPrimaryContainer
+                font.family: Theme.policeTexte
+                font.pixelSize: 15
+                font.weight: Font.Medium
+                elide: Text.ElideRight
+                renderType: Text.NativeRendering
+            }
+
+            Text {
+                text: racine.modeCommande ? "Entrée" : "Entrée : copier"
+                color: Qt.alpha(Theme.surPrimaryContainer, 0.78)
+                font.family: Theme.policeTexte
+                font.pixelSize: 11
+                renderType: Text.NativeRendering
+            }
+        }
+
+        MouseArea {
+            anchors.fill: parent
+            cursorShape: Qt.PointingHandCursor
+            onClicked: racine.lancerSpecial()
+        }
+    }
+
+    // --- LISTE DES APPLICATIONS ---
     ListView {
         id: liste
         x: Theme.espaceGrand
-        y: champ.y + champ.height + Theme.espaceGrand
+        y: (carteSpeciale.visible ? carteSpeciale.y + carteSpeciale.height : barreFiltres.y + barreFiltres.height) + Theme.espaceMoyen
         width: parent.width - 2 * Theme.espaceGrand
-        height: 8 * 56
+        height: 7 * 54
         clip: true
         model: modele
         interactive: false
         boundsBehavior: Flickable.StopAtBounds
         highlightFollowsCurrentItem: false
 
-        // défilement doux : tout passe par cette animation (molette, clavier, retour en haut)
         function defilerVers(cible) {
             const max = Math.max(0, contentHeight - height);
             defil.stop();
@@ -234,10 +453,9 @@ CadrePanneau {
             onWheel: event => liste.defilerVers((defil.running ? defil.to : liste.contentY) - event.angleDelta.y * 0.7)
         }
 
-        // surbrillance qui glisse avec un ressort
         highlight: Rectangle {
             width: liste.width
-            height: 56
+            height: 54
             radius: Theme.rayonMoyen
             color: Theme.primaryContainer
             visible: liste.currentItem !== null
@@ -282,18 +500,15 @@ CadrePanneau {
             readonly property var appli: racine.parId[cle]
 
             width: liste.width
-            height: 56
+            height: 54
 
-            function lancerAnimation() {
-                animLancement.start();
-            }
+            function lancerAnimation() { animLancement.start(); }
 
-            // cascade à l'ouverture : glissement + fondu, décalé par ligne
             property real entree: 1
 
             SequentialAnimation {
                 id: animEntree
-                PauseAnimation { duration: racine.delaiContenu + Math.min(ligne.index, 9) * 25 * Theme.facteurDuree }
+                PauseAnimation { duration: Math.max(0, racine.delaiContenu + Math.max(0, Math.min(ligne.index, 9)) * 25 * Theme.facteurDuree) }
                 NumberAnimation {
                     target: ligne; property: "entree"; to: 1
                     duration: Theme.dureeNormale; easing.type: Theme.courbe; easing.overshoot: Theme.rebond
@@ -338,7 +553,8 @@ CadrePanneau {
                         color: ligne.index === liste.currentIndex ? Theme.surPrimaryContainer : Theme.texte
                         font.family: Theme.policeTexte
                         renderType: Text.NativeRendering
-                        font.pixelSize: 15
+                        font.pixelSize: 14
+                        font.weight: ligne.index === liste.currentIndex ? Font.Medium : Font.Normal
 
                         Behavior on color {
                             ColorAnimation { duration: Theme.dureeRapide; easing.type: Theme.courbeDouce }
@@ -350,15 +566,14 @@ CadrePanneau {
                         visible: text !== ""
                         text: ligne.appli?.comment ?? ""
                         elide: Text.ElideRight
-                        color: Theme.texteSecondaire
+                        color: ligne.index === liste.currentIndex ? Qt.alpha(Theme.surPrimaryContainer, 0.78) : Theme.texteSecondaire
                         font.family: Theme.policeTexte
                         renderType: Text.NativeRendering
-                        font.pixelSize: 12
+                        font.pixelSize: 11
                     }
                 }
             }
 
-            // lancement : l'icône grossit et s'efface, puis le panneau se ferme
             SequentialAnimation {
                 id: animLancement
                 ParallelAnimation {
@@ -376,6 +591,85 @@ CadrePanneau {
                 onClicked: {
                     liste.currentIndex = ligne.index;
                     racine.lancer();
+                }
+            }
+        }
+    }
+
+    // --- PIED : COMPTEUR + RACCOURCIS RAPIDES ---
+    RowLayout {
+        id: pied
+        x: Theme.espaceGrand
+        y: liste.y + liste.height + Theme.espaceMoyen
+        width: parent.width - 2 * Theme.espaceGrand
+        height: 34
+        spacing: 6
+
+        Text {
+            Layout.fillWidth: true
+            text: racine.resultats.length + (racine.resultats.length > 1 ? " applis" : " appli")
+            color: Theme.texteSecondaire
+            font.family: Theme.policeTexte
+            font.pixelSize: 11
+            elide: Text.ElideRight
+            renderType: Text.NativeRendering
+        }
+
+        Repeater {
+            model: [
+                { "icone": "folder", "nom": "Fichiers", "cmd": ["dolphin"] },
+                { "icone": "terminal", "nom": "Terminal", "cmd": ["konsole"] },
+                { "icone": "settings", "nom": "Paramètres", "cmd": ["systemsettings"] },
+                { "icone": "palette", "nom": "Thème", "perso": true }
+            ]
+
+            Rectangle {
+                required property var modelData
+                height: 30
+                width: rowRapide.implicitWidth + 14
+                radius: Theme.rayonPetit
+                color: maRapide.containsMouse ? Theme.surfaceContainerHighest : Theme.surfaceContainerHigh
+
+                Behavior on color {
+                    ColorAnimation { duration: Theme.dureeRapide; easing.type: Theme.courbeDouce }
+                }
+
+                Row {
+                    id: rowRapide
+                    anchors.centerIn: parent
+                    spacing: 5
+
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: modelData.icone
+                        color: maRapide.containsMouse ? Theme.primary : Theme.texteSecondaire
+                        font.family: Theme.policeIcones
+                        font.pixelSize: 16
+                    }
+
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: modelData.nom
+                        color: Theme.texte
+                        font.family: Theme.policeTexte
+                        font.pixelSize: 11
+                        renderType: Text.NativeRendering
+                    }
+                }
+
+                MouseArea {
+                    id: maRapide
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        if (modelData.perso) {
+                            Etat.ouvrirPersonnaliser();
+                        } else {
+                            Etat.fermer();
+                            Quickshell.execDetached(modelData.cmd);
+                        }
+                    }
                 }
             }
         }
