@@ -45,6 +45,23 @@ Singleton {
         envoyer({ "cmd": "tuer", "pid": pid });
     }
 
+    function creerBureau(nom) {
+        envoyer({ "cmd": "creerBureau", "nom": nom ?? "" });
+    }
+
+    function supprimerBureau(id) {
+        envoyer({ "cmd": "supprimerBureau", "id": id });
+    }
+
+    function renommerBureau(id, nom) {
+        envoyer({ "cmd": "renommerBureau", "id": id, "nom": nom });
+    }
+
+    // ferme l'appli d'une icône de la zone de notification (SystemTrayItem.id) ; forcer = SIGKILL
+    function quitterIcone(id, forcer) {
+        envoyer({ "cmd": forcer ? "tuerIcone" : "quitterIcone", "id": id });
+    }
+
     function montrerBureau() {
         envoyer({ "cmd": "montrerBureau" });
     }

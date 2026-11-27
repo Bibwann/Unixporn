@@ -7,12 +7,14 @@ KWin n'offre pas à Quickshell la liste des fenêtres ni les bureaux virtuels. C
 - écrit sur stdout une ligne JSON par événement (lue par services/Kwin.qml) ;
 - lit sur stdin des commandes JSON : {"cmd": "activer"|"fermer"|"reduire", "id": ...}, {"cmd": "bureau", "id": ...} {"cmd": "montrerBureau"},
   {"cmd": "agrandir"|"pleinEcran"|"dessus"|"tousBureaux", "id": ...}, {"cmd": "versBureau", "id": ..., "bureau": ...}
-  ou {"cmd": "tuer", "pid": ...}.
+  {"cmd": "tuer", "pid": ...}, {"cmd": "quitterIcone"|"tuerIcone", "id": <Id de l'icône>},
+  {"cmd": "creerBureau", "nom": ...}, {"cmd": "supprimerBureau", "id": ...}, {"cmd": "renommerBureau", "id": ..., "nom": ...}.
 """
 import json
 import os
 import sys
 import tempfile
+import time
 
 import warnings
 
@@ -55,11 +57,23 @@ def kwin(chemin, interface, methode, params=None, retour=None):
                          Gio.DBusCallFlags.NONE, 2000, None)
 
 
+def script_charge(nom):
+    return kwin("/Scripting", "org.kde.kwin.Scripting", "isScriptLoaded", GLib.Variant("(s)", (nom,)), "(b)")[0]
+
+
 def charger_script(chemin, nom):
-    if kwin("/Scripting", "org.kde.kwin.Scripting", "isScriptLoaded", GLib.Variant("(s)", (nom,)), "(b)")[0]:
+    # l'ancienne version (pont tué sans nettoyage) doit être déchargée avant, sinon loadScript échoue
+    # et c'est elle qui reste active
+    for _ in range(20):
+        if not script_charge(nom):
+            break
         kwin("/Scripting", "org.kde.kwin.Scripting", "unloadScript", GLib.Variant("(s)", (nom,)), "(b)")
+        time.sleep(0.05)
     ident = kwin("/Scripting", "org.kde.kwin.Scripting", "loadScript",
                  GLib.Variant("(ss)", (chemin, nom)), "(i)")[0]
+    if ident < 0:
+        sys.stderr.write(f"pont : KWin refuse de charger {nom}\n")
+        return
     kwin(f"/Scripting/Script{ident}", "org.kde.kwin.Script", "run")
 
 
@@ -80,6 +94,48 @@ def executer_une_fois(code):
         GLib.timeout_add(500, lambda: (decharger_script("basti-shell-action"), os.unlink(f.name), False)[-1])
 
 
+def bureaux_dbus(methode, params):
+    try:
+        kwin("/VirtualDesktopManager", "org.kde.KWin.VirtualDesktopManager", methode, params)
+    except GLib.Error as e:
+        sys.stderr.write(f"pont : {methode} a échoué : {e.message}\n")
+
+
+def pid_du_service(service):
+    """PID du processus qui possède un nom DBus (ex. :1.42 ou org.kde.StatusNotifierItem-1234-1)."""
+    if not service:
+        return None
+    try:
+        return bus.call_sync("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus",
+                             "GetConnectionUnixProcessID", GLib.Variant("(s)", (service,)),
+                             GLib.VariantType("(u)"), Gio.DBusCallFlags.NONE, 1000, None)[0]
+    except GLib.Error:
+        return None
+
+
+def pid_de_l_icone(ident):
+    """PID de l'appli dont l'icône (StatusNotifierItem) a cet Id, via le StatusNotifierWatcher de KDE."""
+    try:
+        items = bus.call_sync("org.kde.StatusNotifierWatcher", "/StatusNotifierWatcher",
+                              "org.freedesktop.DBus.Properties", "Get",
+                              GLib.Variant("(ss)", ("org.kde.StatusNotifierWatcher", "RegisteredStatusNotifierItems")),
+                              GLib.VariantType("(v)"), Gio.DBusCallFlags.NONE, 1000, None)[0]
+    except GLib.Error:
+        return None
+    for item in items:
+        service, _, chemin = item.partition("/")
+        try:
+            item_id = bus.call_sync(service, "/" + chemin if chemin else "/StatusNotifierItem",
+                                    "org.freedesktop.DBus.Properties", "Get",
+                                    GLib.Variant("(ss)", ("org.kde.StatusNotifierItem", "Id")),
+                                    GLib.VariantType("(v)"), Gio.DBusCallFlags.NONE, 500, None)[0]
+        except GLib.Error:
+            continue
+        if item_id == ident:
+            return pid_du_service(service)
+    return None
+
+
 ACTIONS = {
     "activer": "w.minimized = false; workspace.activeWindow = w;",
     "fermer": "w.closeWindow();",
@@ -97,7 +153,20 @@ def commande(ligne):
     except json.JSONDecodeError:
         return
     ident = json.dumps(str(c.get("id", "")))
-    if c.get("cmd") == "tuer" and str(c.get("pid", "")).isdigit():   # forcer la fermeture (appli figée)
+    if c.get("cmd") in ("quitterIcone", "tuerIcone"):   # appli d'une icône de la zone de notification
+        pid = pid_de_l_icone(str(c.get("id", "")))
+        if pid:
+            try:
+                os.kill(pid, 15 if c["cmd"] == "quitterIcone" else 9)
+            except OSError:
+                pass
+    elif c.get("cmd") == "creerBureau":
+        bureaux_dbus("createDesktop", GLib.Variant("(us)", (int(c.get("position", 999)), str(c.get("nom", "")))))
+    elif c.get("cmd") == "supprimerBureau":
+        bureaux_dbus("removeDesktop", GLib.Variant("(s)", (str(c.get("id", "")),)))
+    elif c.get("cmd") == "renommerBureau":
+        bureaux_dbus("setDesktopName", GLib.Variant("(ss)", (str(c.get("id", "")), str(c.get("nom", "")))))
+    elif c.get("cmd") == "tuer" and str(c.get("pid", "")).isdigit():   # forcer la fermeture (appli figée)
         try:
             os.kill(int(c["pid"]), 9)
         except OSError:
@@ -158,6 +227,7 @@ Gio.bus_own_name_on_connection(bus, "org.basti.shell", Gio.BusNameOwnerFlags.NON
 GLib.io_add_watch(sys.stdin, GLib.IO_IN | GLib.IO_HUP, lire_stdin)
 
 boucle = GLib.MainLoop()
+GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, 15, lambda: (boucle.quit(), False)[1])
 try:
     boucle.run()
 finally:

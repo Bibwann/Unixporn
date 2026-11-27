@@ -16,6 +16,11 @@ Singleton {
     }
 
     function basculer(nom) {
+        if (nom === "personnaliser") {
+            personnaliser = !personnaliser;
+            panneau = "";
+            return;
+        }
         panneau = panneau === nom ? "" : nom;
     }
 
