@@ -1,0 +1,72 @@
+.TH UI 1 "octobre 2026" "ui" "Commandes personnelles"
+.SH NOM
+ui \- change d'un coup toute l'apparence du bureau KDE Plasma
+.SH SYNOPSIS
+.B ui
+.RI [ style ]
+.br
+.B ui
+.RB { list | status | menu | help }
+.SH DESCRIPTION
+.B ui
+applique un style complet : thème global et couleurs, icônes, curseur, fond d'écran
+(bureau et écran de verrouillage), barres et dock (scripts de disposition de Plasma), style Qt et GTK,
+police, décorations de fenêtres et position des boutons (suivie par les applis GTK/Electron),
+effets KWin, raccourcis, terminal Konsole et position des notifications.
+Sans argument, il affiche le style actif et l'aide.
+.SH COMMANDES
+.TP
+.B list
+Liste les styles avec une courte description. Le style actif est marqué d'une étoile.
+.TP
+.B status
+Affiche le style actif (mémorisé dans \fI~/.config/ui\-style\fR).
+.TP
+.B menu
+Ouvre le sélecteur visuel avec aperçus (même fenêtre que l'entrée « Style du bureau » du menu).
+.TP
+.B help
+Affiche l'aide courte.
+.TP
+.BR perso " (personnaliser)"
+Ouvre la fenêtre Personnaliser de basti\-shell (couleurs, barre, bordures, animations, police).
+Réglages dans ~/.config/basti\-shell/reglages.json.
+.SH STYLES
+.TP
+.BR basti\-shell " (bastishell, basti)"
+Shell maison écrit avec Quickshell (~/.config/quickshell/basti\-shell) par\-dessus KWin :
+barre verticale à gauche, lanceur (Meta), tableau de bord, réglages rapides, notifications.
+Palette tirée du fond d'écran (matugen), appliquée aussi aux fenêtres (schéma BastiShell).
+Service systemd utilisateur basti\-shell.service, arrêté par tout autre style.
+.TP
+.BR mac " (macos)"
+macOS Tahoe : barre de menus avec « Finder », dock liquide en verre, icônes Tahoe, fond selon l'heure,
+Ctrl+Haut = Mission Control.
+.TP
+.BR tokyonight " (tokyo)"
+Bleu nuit et néon pastel, Kvantum Tokyo\-Night, icônes Papirus.
+.TP
+.BR fedora " (kde, breeze)"
+Réglages d'origine de Fedora KDE (Breeze sombre) ; remet aussi les effets KWin par défaut.
+.TP
+.B tokybreeze
+Tokyo Night avec la décoration Breeze.
+.SH FICHIERS
+.TP
+.I ~/.local/bin/ui
+Le script.
+.TP
+.I ~/.local/share/ui\-styles/
+Scripts de disposition (mac.js, fedora.js, commun.js) et sauvegardes (ui-styles/sauvegardes).
+.TP
+.I ~/.local/share/ui\-previews/
+Aperçus du sélecteur.
+.TP
+.I ~/.config/quickshell/basti\-shell/
+Code du shell basti\-shell (QML) et son pont KWin (bridge/).
+.TP
+.I ~/.config/ui\-style
+Nom du style actif.
+.SH VOIR AUSSI
+.BR kwriteconfig6 (1),
+.BR plasma\-apply\-colorscheme (1)

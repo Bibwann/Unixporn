@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Service
+Exec=@HOME@/.local/bin/ui perso
+Icon=preferences-desktop-color
+X-KDE-ServiceTypes=SystemSettingsExternalApp
+X-KDE-System-Settings-Parent-Category=appearance
+X-KDE-Weight=2
+Name=basti-shell : personnaliser
+Comment=Couleurs, barre, bordures, animations et police de basti-shell
+X-KDE-Keywords=basti-shell,personnaliser,couleur,barre,bordure,animation,police

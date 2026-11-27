@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Pose les liens symboliques de ce dépôt aux endroits attendus par Plasma, systemd et Quickshell.
+# Relançable sans risque : un fichier existant qui n'est pas déjà un lien est sauvegardé en .avant-unixporn.
+set -euo pipefail
+R=$(cd "$(dirname "$0")" && pwd)
+
+lier() {  # $1 source dans le dépôt, $2 destination
+    mkdir -p "$(dirname "$2")"
+    if [[ -e $2 && ! -L $2 ]]; then mv "$2" "$2.avant-unixporn"; fi
+    ln -sfn "$R/$1" "$2"
+}
+
+lier basti-shell                    ~/.config/quickshell/basti-shell
+lier ui/bin/ui                      ~/.local/bin/ui
+lier ui/bin/ui-picker               ~/.local/bin/ui-picker
+lier ui/bin/ui-caelestia            ~/.local/bin/ui-caelestia
+lier ui/man/ui.1                    ~/.local/share/man/man1/ui.1
+for f in "$R"/ui/styles/*; do lier "ui/styles/$(basename "$f")" ~/.local/share/ui-styles/"$(basename "$f")"; done
+lier systemd/basti-shell.service    ~/.config/systemd/user/basti-shell.service
+lier systemd/basti-shell-echec.service ~/.config/systemd/user/basti-shell-echec.service
+lier systemd/plasma-plasmashell.service.d/basti-shell.conf ~/.config/systemd/user/plasma-plasmashell.service.d/basti-shell.conf
+
+# .desktop : pas de variables dans Exec, on remplace @HOME@ à la copie
+copier() { mkdir -p "$(dirname "$2")"; sed "s#@HOME@#$HOME#g" "$R/$1" > "$2"; }
+copier ui/applications/style-du-bureau.desktop ~/.local/share/applications/style-du-bureau.desktop
+for f in "$R"/ui/systemsettings/*.desktop; do
+    copier "ui/systemsettings/$(basename "$f")" ~/.local/share/plasma/systemsettings/externalmodules/"$(basename "$f")"
+done
+
+systemctl --user daemon-reload
+echo "Installé. Appliquer le style : ui basti-shell"

@@ -1,0 +1,39 @@
+[Desktop Entry]
+Type=Application
+Name=Style du bureau
+GenericName=Changer d'apparence (basti-shell, macOS, Tokyo Night, Fedora)
+Comment=Bascule le bureau entre basti-shell, macOS Tahoe, Tokyo Night et Fedora KDE
+Keywords=theme;style;basti-shell;tokyonight;fedora;mac;macos;apparence;ui;
+Icon=preferences-desktop-theme-global
+Exec=@HOME@/.local/bin/ui menu
+Terminal=false
+Categories=Settings;DesktopSettings;Qt;KDE;
+Actions=perso;bastishell;mac;tokyonight;tokybreeze;fedora;retour;
+
+[Desktop Action perso]
+Name=Personnaliser basti-shell
+Exec=@HOME@/.local/bin/ui perso
+
+[Desktop Action bastishell]
+Name=basti-shell
+Exec=@HOME@/.local/bin/ui basti-shell
+
+[Desktop Action mac]
+Name=macOS Tahoe
+Exec=@HOME@/.local/bin/ui mac
+
+[Desktop Action tokyonight]
+Name=Tokyo Night
+Exec=@HOME@/.local/bin/ui tokyonight
+
+[Desktop Action tokybreeze]
+Name=Tokyo Night (Breeze)
+Exec=@HOME@/.local/bin/ui tokybreeze
+
+[Desktop Action fedora]
+Name=Fedora KDE (Breeze)
+Exec=@HOME@/.local/bin/ui fedora
+
+[Desktop Action retour]
+Name=Style précédent
+Exec=@HOME@/.local/bin/ui retour

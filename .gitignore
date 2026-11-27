@@ -1,2 +1,4 @@
+basti-shell/ref/
 __pycache__/
-ref/
+/target/
+basti-shell/bridge/pont-rs/target/

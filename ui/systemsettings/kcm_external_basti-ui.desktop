@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Service
+Exec=@HOME@/.local/bin/ui menu
+Icon=preferences-desktop-theme-global
+X-KDE-ServiceTypes=SystemSettingsExternalApp
+X-KDE-System-Settings-Parent-Category=appearance
+X-KDE-Weight=1
+Name=Style du bureau (ui)
+Comment=Choisir le style complet du bureau : basti-shell, macOS, Tokyo Night, Fedora…
+X-KDE-Keywords=ui,style,basti-shell,thème,bureau,apparence

@@ -1,0 +1,231 @@
+#!/usr/bin/env python3
+"""
+ui-picker — Sélecteur visuel de styles de bureau avec vignettes d'aperçu
+"""
+
+import sys
+import os
+import gi
+
+gi.require_version("Gtk", "3.0")
+gi.require_version("GdkPixbuf", "2.0")
+from gi.repository import Gtk, GdkPixbuf, Gdk, GLib
+
+STYLES = [
+    {
+        "id": "bastishell",
+        "title": "basti-shell",
+        "desc": "Shell maison : barre verticale, lanceur, tableau de bord, couleurs du fond d'écran",
+        "image": os.path.expanduser("~/.local/share/ui-previews/bastishell.png"),
+    },
+    {
+        "id": "tokyonight",
+        "title": "Tokyo Night",
+        "desc": "Bleu nuit et néons pastel, Kvantum, icônes Papirus",
+        "image": os.path.expanduser("~/.local/share/ui-previews/tokyonight.png"),
+    },
+    {
+        "id": "fedora",
+        "title": "Fedora KDE",
+        "desc": "Thème officiel Breeze sombre d'origine de Plasma",
+        "image": os.path.expanduser("~/.local/share/ui-previews/fedora.png"),
+    },
+    {
+        "id": "mac",
+        "title": "macOS Tahoe",
+        "desc": "Barre de menus haute, dock liquide en verre, SF Pro",
+        "image": os.path.expanduser("~/.local/share/ui-previews/mac.png"),
+    },
+    {
+        "id": "tokybreeze",
+        "title": "Tokyo Night (Breeze)",
+        "desc": "Tokyo Night avec la décoration Breeze : boutons bien placés dans les coins arrondis",
+        "image": os.path.expanduser("~/.local/share/ui-previews/tokybreeze.png"),
+    },
+]
+
+CSS = b"""
+window {
+    background-color: #1a1b26;
+}
+.header-box {
+    padding: 16px 20px 8px 20px;
+}
+.header-title {
+    font-size: 18px;
+    font-weight: bold;
+    color: #c0caf5;
+}
+.header-subtitle {
+    font-size: 13px;
+    color: #7aa2f7;
+    margin-top: 4px;
+}
+.card {
+    background-color: #24283b;
+    border-radius: 12px;
+    border: 2px solid #2f3549;
+    padding: 12px;
+    transition: all 150ms ease;
+}
+.card:hover {
+    border-color: #7aa2f7;
+    background-color: #292e42;
+}
+.card-active {
+    border-color: #7dcfff;
+    background-color: #242b45;
+}
+.card-title {
+    font-size: 15px;
+    font-weight: 600;
+    color: #ffffff;
+    margin-top: 8px;
+}
+.card-desc {
+    font-size: 12px;
+    color: #9aa5ce;
+    margin-top: 2px;
+}
+.badge-active {
+    background-color: #7dcfff;
+    color: #15161e;
+    font-size: 11px;
+    font-weight: bold;
+    border-radius: 6px;
+    padding: 2px 8px;
+}
+.btn-apply {
+    background-color: #7aa2f7;
+    color: #15161e;
+    font-weight: bold;
+    border-radius: 8px;
+    padding: 6px 14px;
+    border: none;
+}
+.btn-apply:hover {
+    background-color: #89b4fa;
+}
+"""
+
+
+class StylePickerWindow(Gtk.Window):
+    def __init__(self, current_style):
+        super().__init__(title="Style du bureau")
+        self.set_default_size(1120, 680)
+        self.set_position(Gtk.WindowPosition.CENTER)
+        self.set_resizable(True)
+        self.selected_style = None
+        self.current_style = current_style
+
+        # CSS
+        provider = Gtk.CssProvider()
+        provider.load_from_data(CSS)
+        Gtk.StyleContext.add_provider_for_screen(
+            Gdk.Screen.get_default(),
+            provider,
+            Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION,
+        )
+
+        main_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        self.add(main_box)
+
+        # Header
+        header = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        header.get_style_context().add_class("header-box")
+        title = Gtk.Label(label="Sélection du style de bureau", xalign=0)
+        title.get_style_context().add_class("header-title")
+        subtitle = Gtk.Label(
+            label="Clique sur un style pour l'appliquer immédiatement",
+            xalign=0,
+        )
+        subtitle.get_style_context().add_class("header-subtitle")
+        header.pack_start(title, False, False, 0)
+        header.pack_start(subtitle, False, False, 0)
+        main_box.pack_start(header, False, False, 0)
+
+        # Grille de 3 colonnes (6 entrées = 2 lignes)
+        grid = Gtk.Grid()
+        grid.set_column_spacing(14)
+        grid.set_row_spacing(14)
+        grid.set_margin_start(20)
+        grid.set_margin_end(20)
+        grid.set_margin_bottom(20)
+        grid.set_column_homogeneous(True)
+        grid.set_row_homogeneous(True)
+        main_box.pack_start(grid, True, True, 0)
+
+        for i, style in enumerate(STYLES):
+            col = i % 3
+            row = i // 3
+            card = self.create_card(style)
+            grid.attach(card, col, row, 1, 1)
+
+        self.connect("key-press-event", self.on_key_press)
+        self.connect("destroy", Gtk.main_quit)
+
+    def create_card(self, style):
+        btn = Gtk.Button()
+        btn.get_style_context().add_class("card")
+        if style["id"] == self.current_style:
+            btn.get_style_context().add_class("card-active")
+
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        btn.add(box)
+
+        # Thumbnail
+        if os.path.exists(style["image"]):
+            try:
+                pixbuf = GdkPixbuf.Pixbuf.new_from_file_at_scale(
+                    style["image"], width=300, height=150, preserve_aspect_ratio=True
+                )
+                img = Gtk.Image.new_from_pixbuf(pixbuf)
+                img.set_halign(Gtk.Align.CENTER)
+                box.pack_start(img, False, False, 0)
+            except Exception:
+                pass
+
+        # Title row + active badge
+        title_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        title_lbl = Gtk.Label(label=style["title"], xalign=0)
+        title_lbl.get_style_context().add_class("card-title")
+        title_row.pack_start(title_lbl, True, True, 0)
+
+        if style["id"] == self.current_style:
+            badge = Gtk.Label(label="ACTIF")
+            badge.get_style_context().add_class("badge-active")
+            title_row.pack_end(badge, False, False, 0)
+
+        box.pack_start(title_row, False, False, 0)
+
+        # Description
+        desc_lbl = Gtk.Label(label=style["desc"], xalign=0)
+        desc_lbl.set_line_wrap(True)
+        desc_lbl.get_style_context().add_class("card-desc")
+        box.pack_start(desc_lbl, False, False, 0)
+
+        btn.connect("clicked", lambda w: self.on_select(style["id"]))
+        return btn
+
+    def on_select(self, style_id):
+        self.selected_style = style_id
+        print(style_id)
+        Gtk.main_quit()
+
+    def on_key_press(self, widget, event):
+        if event.keyval == Gdk.KEY_Escape:
+            Gtk.main_quit()
+
+
+def main():
+    current_style = sys.argv[1] if len(sys.argv) > 1 else ""
+    win = StylePickerWindow(current_style)
+    win.show_all()
+    Gtk.main()
+    if win.selected_style:
+        sys.exit(0)
+    sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

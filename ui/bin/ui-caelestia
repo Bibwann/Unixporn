@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# ui-caelestia — Hyprland + shell Caelestia dans une fenêtre sous Plasma (rien n'est modifié dans Plasma ni dans ~/.config)
+# Quitter : ALT+MAJ+Q dans la fenêtre, ou la fermer. ALT+Q = terminal, ALT+C = fermer la fenêtre active.
+set -euo pipefail
+[[ -n ${WAYLAND_DISPLAY:-} && -z ${HYPRLAND_INSTANCE_SIGNATURE:-} ]] || { echo "À lancer depuis Plasma (Wayland), pas depuis un TTY." >&2; exit 1; }
+D=$HOME/.local/share/ui-caelestia; P=$HOME/.local/opt/caelestia
+export XDG_CONFIG_HOME=$D/config XDG_STATE_HOME=$D/state XDG_CACHE_HOME=$D/cache
+export XDG_CURRENT_DESKTOP=Hyprland XDG_SESSION_DESKTOP=Hyprland
+export LD_LIBRARY_PATH=$P/lib64${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
+export QML_IMPORT_PATH=$P/lib64/qt6/qml CAELESTIA_LIB_DIR=$P/lib64/caelestia
+export PATH=$HOME/.local/share/caelestia-venv/bin:$PATH
+exec dbus-run-session -- Hyprland -c $D/hyprland.lua

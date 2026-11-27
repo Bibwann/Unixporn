@@ -1,0 +1,599 @@
+#!/usr/bin/env bash
+# ui — bascule l'apparence du bureau Plasma entre styles complets
+#
+#   ui mac         macOS Tahoe : barre de menus (Pomme, Control Center, Spotlight), dock en verre, SF Pro, sons Tahoe
+#   ui tokyonight  Tokyo Night : bleu nuit et néon pastel, Kvantum Tokyo-Night
+#   ui basti-shell shell maison Quickshell (~/.config/quickshell/basti-shell) : barre gauche, palette du fond
+#   ui fedora      Fedora KDE d'origine (Breeze sombre)
+#   ui perso       ouvre la fenêtre Personnaliser de basti-shell (alias : personnaliser)
+#   ui menu        fenêtre de choix (lancée par l'entrée « Style du bureau » du menu)
+#   ui list        liste les styles (actif marqué *) ; ui status = style actif ; ui help = aide ; man ui
+#   ui             affiche le style actif et l'aide
+#
+# Chaque style règle : thème global, disposition des barres, couleurs, icônes, curseur, décorations
+# et bordures des fenêtres, style Qt (Kvantum), thème GTK 3/4 + Flatpak, police, fond d'écran,
+# effets et animations KWin (tables EFFETS_*), flou, coins, Alt+Tab, Spotlight, touche Meta, notifications,
+# fond de l'écran de verrouillage.
+#
+# Effets tiers (dépôts COPR) : Better Blur DX (flou + réfraction), KDE-Rounded-Corners.
+# Thèmes : macos-tahoe-liquid-kde (macOS : thème, icônes, curseurs, sons, SF Pro, Launchpad, corbeille).
+#
+# Dispositions des barres : ~/.local/share/ui-styles/<style>.js (fonctions communes dans commun.js,
+# applis épinglées dans LANCEURS). Widgets maison : org.basti.menupomme, org.basti.nomappli (plasmoïdes).
+# Dock mac compilé (dépôt macos-tahoe-liquid-kde) : ~/.local/lib64/plugins, chargé via
+# ~/.config/plasma-workspace/env/ui-plugins.sh. À recompiler après une mise à jour de Plasma :
+#   cmake --build ~/.cache/ui-build/tahoe-taskmanager && cmake --install ~/.cache/ui-build/tahoe-taskmanager
+# Le style Windows 11 a été retiré le 2026-10-20 : fichiers et ancienne version de ce script dans
+# ~/.local/share/ui-styles/sauvegardes/2026-10-20/ (windows-retire/, ui.avant-suppression-windows).
+
+set -euo pipefail
+
+readonly STYLES=~/.local/share/ui-styles
+readonly ETAT=~/.config/ui-style
+readonly GTK4=~/.config/gtk-4.0
+readonly FOND_CAELESTIA=~/Pictures/Wallpapers/caelestia.webp   # fond fourni avec Caelestia
+readonly FOND=~/Pictures/Wallpapers/outer-wilds.jpg   # fond d'écran commun à tous les styles
+
+# --- Réglages élémentaires ---------------------------------------------------------------------
+
+theme_global() {  # $1 thème global, $2 disposition (fichier .js)
+    if [[ $2 == fedora ]]; then
+        # fedora.js retouche la disposition du thème : on la laisse recréer ses panneaux avant de les modifier
+        plasma-apply-lookandfeel -a "$1" --resetLayout >/dev/null
+        sleep 3
+    else
+        # mac.js reconstruit toutes les barres : inutile (et source de widgets cassés)
+        # de charger d'abord la disposition du thème
+        plasma-apply-lookandfeel -a "$1" >/dev/null
+    fi
+    DISPOSITION=$2
+    disposition
+}
+
+disposition() {  # (re)construit les barres du style : refait après le thème d'icônes, sinon les widgets gardent les anciennes icônes
+    busctl --user call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell evaluateScript s \
+        "$(cat "$STYLES/commun.js" "$STYLES/$DISPOSITION.js" | sed "s#@HOME@#$HOME#g")" >/dev/null \
+        || echo "Erreur dans la disposition $DISPOSITION.js (voir ci-dessus)" >&2
+}
+
+apparence() {  # $1 couleurs, $2 icônes, $3 curseur, $4 fond d'écran (bureau et écran de verrouillage)
+    plasma-apply-colorscheme "$1" >/dev/null 2>&1 || true
+    /usr/libexec/plasma-changeicons "$2" >/dev/null 2>&1 || true
+    plasma-apply-cursortheme "$3" >/dev/null 2>&1 || true
+    plasma-apply-wallpaperimage "$4" >/dev/null 2>&1 || true
+    kwriteconfig6 --file kscreenlockerrc --group Greeter --key WallpaperPlugin org.kde.image
+    kwriteconfig6 --file kscreenlockerrc --group Greeter --group Wallpaper --group org.kde.image --group General \
+        --key Image "file://$4"
+}
+
+style_qt() {  # $1 Breeze | kvantum ; pour kvantum : $2 thème, $3 dossier, $4 % de transparence des fenêtres
+    local style=$1
+    case $style in
+        kvantum)
+            kvantummanager --set "$2" >/dev/null 2>&1 || true
+            kwriteconfig6 --file ~/.config/Kvantum/"$3"/"$2".kvconfig --group %General \
+                --key reduce_window_opacity "$4"
+            style=kvantum-dark ;;
+    esac
+    kwriteconfig6 --file kdeglobals --group KDE --key widgetStyle "$style"
+}
+
+theme_plasma() {  # $1 thème des barres et menus Plasma (après le thème global, qui impose le sien)
+    plasma-apply-desktoptheme "$1" >/dev/null 2>&1 || true
+}
+
+fenetres() {  # $1 bibliothèque, $2 thème, $3 boutons à gauche, $4 boutons à droite, $5 bordures ("" = défaut)
+    local k=(kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key)
+    "${k[@]}" library "$1"
+    "${k[@]}" theme "$2"
+    "${k[@]}" ButtonsOnLeft "$3"
+    "${k[@]}" ButtonsOnRight "$4"
+    if [[ -n $5 ]]; then
+        "${k[@]}" BorderSize "$5"
+        "${k[@]}" BorderSizeAuto false
+    else
+        "${k[@]}" BorderSize --delete
+        "${k[@]}" BorderSizeAuto --delete
+    fi
+}
+
+gtk() {  # $1 thème GTK (dans ~/.themes pour mac, Breeze pour fedora)
+    dbus-send --session --dest=org.kde.GtkConfig --type=method_call /GtkConfig \
+        org.kde.GtkConfig.setGtkTheme "string:$1" 2>/dev/null || true
+    flatpak override --user --env=GTK_THEME="$1" \
+        --filesystem=xdg-config/gtk-3.0:ro --filesystem=xdg-config/gtk-4.0:ro \
+        --filesystem=~/.themes:ro --filesystem=~/.local/share/icons:ro 2>/dev/null || true
+
+    # GTK 4 / libadwaita ignore les thèmes : on relie les feuilles de style du thème dans ~/.config/gtk-4.0
+    local f source=~/.themes/$1/gtk-4.0
+    mkdir -p "$GTK4"
+    for f in gtk.css gtk-dark.css assets windows-assets; do rm -rf "${GTK4:?}/$f"; done
+    if [[ -d $source ]]; then
+        for f in gtk.css gtk-dark.css assets windows-assets; do
+            if [[ -e $source/$f ]]; then ln -s "$source/$f" "$GTK4/$f"; fi
+        done
+    else
+        echo "@import 'colors.css';" > "$GTK4/gtk.css"   # ce qu'écrit Plasma pour Breeze
+    fi
+}
+
+boutons_gtk() {  # reprend la place des boutons de KWin (ButtonsOnLeft/Right) pour GTK, Electron, Chromium, Flatpak
+    local k=(kreadconfig6 --file kwinrc --group org.kde.kdecoration2 --key)
+    local cote lettre nom sortie=() disposition
+    for cote in ButtonsOnLeft ButtonsOnRight; do
+        local noms=()
+        local lettres; lettres=$("${k[@]}" "$cote")
+        for ((i = 0; i < ${#lettres}; i++)); do
+            lettre=${lettres:i:1}
+            case $lettre in
+                X) nom=close ;; I) nom=minimize ;; A) nom=maximize ;; M) nom=icon ;; *) continue ;;
+            esac
+            noms+=("$nom")
+        done
+        sortie+=("$(IFS=,; echo "${noms[*]:-}")")
+    done
+    disposition="${sortie[0]}:${sortie[1]}"
+    local f
+    for f in gtk-3.0 gtk-4.0; do
+        kwriteconfig6 --file ~/.config/$f/settings.ini --group Settings --key gtk-decoration-layout "$disposition"
+    done
+    gsettings set org.gnome.desktop.wm.preferences button-layout "$disposition" 2>/dev/null || true
+}
+
+police() {  # $1 police de l'interface, ou "" pour la police par défaut de Fedora
+    local cle
+    for cle in font menuFont toolBarFont; do
+        if [[ -n $1 ]]; then
+            kwriteconfig6 --file kdeglobals --group General --key "$cle" "$1,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
+        else
+            kwriteconfig6 --file kdeglobals --group General --key "$cle" --delete
+        fi
+    done
+    if [[ -n $1 ]]; then
+        kwriteconfig6 --file kdeglobals --group General --key smallestReadableFont "$1,8,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
+        kwriteconfig6 --file kdeglobals --group WM --key activeFont "$1,10,-1,5,600,0,0,0,0,0,0,0,0,0,0,1"
+    else
+        kwriteconfig6 --file kdeglobals --group General --key smallestReadableFont --delete
+        kwriteconfig6 --file kdeglobals --group WM --key activeFont --delete
+    fi
+}
+
+sons() {  # $1 thème sonore ("" = sons d'origine de Plasma)
+    if [[ -n $1 ]]; then
+        kwriteconfig6 --file kdeglobals --group Sounds --key Theme "$1"
+    else
+        kwriteconfig6 --file kdeglobals --group Sounds --key Theme --delete
+    fi
+}
+
+notifications() {  # $1 position des notifications : TopRight, BottomRight ou CloseToWidget
+    kwriteconfig6 --file plasmanotifyrc --group Notifications --key PopupPosition "$1"
+}
+
+terminal() {  # $1 profil Konsole ("" = profil intégré d'origine), appliqué aussi aux onglets ouverts
+    local service session profil=${1:-Built-in}
+    if [[ -n $1 ]]; then
+        kwriteconfig6 --file konsolerc --group "Desktop Entry" --key DefaultProfile "$1.profile"
+    else
+        kwriteconfig6 --file konsolerc --group "Desktop Entry" --key DefaultProfile --delete
+    fi
+    for service in $(busctl --user list --no-legend | awk '$1 ~ /^org\.kde\.konsole/ {print $1}'); do
+        for session in $(busctl --user tree --list "$service" | grep -E '^/Sessions/[0-9]+$'); do
+            busctl --user call "$service" "$session" org.kde.konsole.Session setProfile s "$profil" 2>/dev/null || true
+        done
+    done
+}
+
+raccourci() {  # $1 composant:action (kwin par défaut), puis ses touches (codes Qt) : appliqué et enregistré
+    local composant=kwin action=$1 touche; shift
+    if [[ $action == *:* ]]; then composant=${action%%:*}; action=${action#*:}; fi
+    local args=("asa(ai)" 4 "$composant" "$action" "$composant" "$action" $#)
+    for touche in "$@"; do args+=(4 "$touche" 0 0 0); done
+    busctl --user call org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel setForeignShortcutKeys "${args[@]}" \
+        2>/dev/null || true
+}
+
+# Codes Qt des touches (modificateur + touche)
+readonly META_TAB=285212673 META_M=268435533 META_PGDOWN=285212758 META_W=268435543 ALT_TAB=150994945 META_Q=268435537 ALT_F4=150994995
+readonly CTRL_HAUT=83886099   # Ctrl+↑ : Mission Control sous mac
+
+splash_mac() {  # $1 on|off : écran de démarrage macOS (AppleSplash, KDE Store) sous mac, sinon celui de Plasma
+    if [[ $1 == on ]]; then
+        kwriteconfig6 --file ksplashrc --group KSplash --key Theme AppleSplash
+    else
+        kwriteconfig6 --file ksplashrc --group KSplash --key Theme --delete
+    fi
+}
+
+clavier_cmd() {  # $1 on|off : sous mac, la touche Alt (position d'Option) devient Meta (Cmd) et Win devient Alt, comme sur Mac
+    if [[ $1 == on ]]; then
+        kwriteconfig6 --file kxkbrc --group Layout --key Options "altwin:swap_alt_win"
+    else
+        kwriteconfig6 --file kxkbrc --group Layout --key Options --delete
+    fi
+}
+
+raccourcis() {  # $1 style : Cmd+Q = fermer et Ctrl+↑ = Mission Control sous mac, sinon défauts de Plasma
+    if [[ $1 == mac ]]; then
+        raccourci "plasmashell:manage activities"                 # libère Meta+Q
+    else
+        raccourci "Window Close" "$ALT_F4"
+        raccourci "plasmashell:manage activities" "$META_Q"
+    fi
+    # fenêtres comme sur Mac : Cmd+W ferme, Cmd+M réduit ; la vue d'ensemble reste sur Ctrl+↑ (Cmd+W n'est pas Mission Control)
+    if [[ $1 == mac ]]; then
+        raccourci "Window Close" "$ALT_F4" "$META_Q" "$META_W"
+        raccourci "Window Minimize" "$META_M"
+        raccourci "Overview" "$CTRL_HAUT"
+    else
+        raccourci "Window Minimize" "$META_PGDOWN"
+        raccourci "Overview" "$META_W"
+    fi
+    if [[ $1 != bastishell ]]; then   # rend Meta+1…9 aux entrées de la barre des tâches de Plasma
+        local n
+        for n in 1 2 3 4 5 6 7 8 9; do raccourci "plasmashell:activate task manager entry $n" $((268435456 + 48 + n)); done
+    fi
+    raccourci "Walk Through Windows" "$ALT_TAB" "$META_TAB"
+    # captures d'écran (codes Qt) : Cmd+Maj+3 plein écran, Cmd+Maj+4 zone, Cmd+Maj+5 options ; sinon touches d'origine de Spectacle
+    local meta=268435456 maj=33554432 impr=16777225 ctrl=67108864
+    if [[ $1 == mac ]]; then
+        raccourci "org.kde.spectacle.desktop:FullScreenScreenShot" $((meta + maj + 51))    # Cmd+Maj+3
+        raccourci "org.kde.spectacle.desktop:RectangularRegionScreenShot" $((meta + maj + 52))   # Cmd+Maj+4
+        raccourci "org.kde.spectacle.desktop:_launch" $((meta + maj + 53))                  # Cmd+Maj+5
+    else
+        raccourci "org.kde.spectacle.desktop:_launch" "$impr"
+        raccourci "org.kde.spectacle.desktop:FullScreenScreenShot" $((maj + impr))
+        raccourci "org.kde.spectacle.desktop:RectangularRegionScreenShot" $((ctrl + impr))
+    fi
+}
+
+effet() {  # $1 on|off, $2 identifiant de l'effet KWin : enregistre le choix et l'applique tout de suite
+    local kwin=(dbus-send --session --type=method_call --dest=org.kde.KWin /Effects)
+    if [[ $1 == on ]]; then
+        kwriteconfig6 --file kwinrc --group Plugins --key "${2}Enabled" true
+        "${kwin[@]}" org.kde.kwin.Effects.loadEffect "string:$2"
+        "${kwin[@]}" org.kde.kwin.Effects.reconfigureEffect "string:$2"   # relit ses réglages s'il tournait déjà
+    else
+        kwriteconfig6 --file kwinrc --group Plugins --key "${2}Enabled" false
+        "${kwin[@]}" org.kde.kwin.Effects.unloadEffect "string:$2"
+    fi
+}
+
+# Animations et effets KWin par style (on = chargé, off = déchargé).
+# fedora = valeurs d'origine de Plasma 6.
+declare -A EFFETS_MAC=(      # macOS Tahoe
+    [magiclamp]=on           # réduction « Genie »
+    [squash]=off
+    [kinetic_squash]=on      # réduction (KDE Store, Kinetic Animations 6) : doublon du squash d'origine, retiré
+    [kinetic_scale]=on       # ouverture / fermeture en zoom (Kinetic Animations 6)
+    [scale]=off
+    [kinetic_maximize]=on    # agrandissement (Kinetic Animations 6)
+    [maximize]=off
+    [kinetic_fadingpopups]=on  # menus en fondu (Kinetic Animations 6)
+    [fadingpopups]=off
+    [sheet]=on               # dialogues en feuille qui descendent de la barre de titre
+    [dialogparent]=on        # fenêtre parente assombrie derrière la feuille
+    [fullscreen]=on
+    [slide]=on               # glissement entre bureaux (Mission Control)
+    [windowaperture]=on      # « Afficher le bureau » écarte les fenêtres sur les bords
+    [slidingpopups]=off
+    [startupfeedback]=off    # pas de curseur « occupé » qui rebondit
+    [blur]=off [better_blur_dx]=on [kwin4_effect_shapecorners]=on
+    [glide]=off [wobblywindows]=off [cube]=off [diminactive]=off
+)
+declare -A EFFETS_BASTISHELL=(   # basti-shell : animations Kinetic (ressorts), flou léger, coins arrondis
+    [kinetic_scale]=on [scale]=off
+    [kinetic_squash]=on [squash]=off
+    [kinetic_maximize]=on [maximize]=off
+    [kinetic_fadingpopups]=on [fadingpopups]=off
+    [slidingpopups]=off [sheet]=off [dialogparent]=on [fullscreen]=on [slide]=on
+    [windowaperture]=off [startupfeedback]=off [magiclamp]=off
+    [blur]=off [better_blur_dx]=on [kwin4_effect_shapecorners]=on
+    [glide]=off [wobblywindows]=off [cube]=off [diminactive]=off
+)
+declare -A EFFETS_FEDORA=(   # défauts de Plasma
+    [magiclamp]=off [squash]=on [scale]=on [sheet]=off [dialogparent]=on [maximize]=on
+    [fullscreen]=on [slide]=on [windowaperture]=off [fadingpopups]=on [slidingpopups]=on
+    [startupfeedback]=on
+    [blur]=on [better_blur_dx]=off [kwin4_effect_shapecorners]=off
+    [glide]=off [wobblywindows]=off [cube]=off [diminactive]=off
+    [kinetic_scale]=off [kinetic_squash]=off [kinetic_maximize]=off [kinetic_fadingpopups]=off
+    [kwin4_effect_shapecorners]=on   # coins arrondis (rayon 12, ombre légère)
+)
+
+effets() {  # $1 mac | fedora | bastishell
+    local flou=(kwriteconfig6 --file kwinrc --group Effect-better-blur-dx --key)
+    local coins=(kwriteconfig6 --file kwinrc --group Round-Corners --key)
+    local meta=(kwriteconfig6 --file kwinrc --group ModifierOnlyShortcuts --key Meta)
+    local altTab=(kwriteconfig6 --file kwinrc --group TabBox --key LayoutName)
+    local krunner=(kwriteconfig6 --file krunnerrc --group General --key FreeFloating)
+    local vitesse=(kwriteconfig6 --file kdeglobals --group KDE --key AnimationDurationFactor)
+
+    # 1. Réglages (avant le chargement des effets, pour qu'ils démarrent avec)
+    case $1 in
+        mac)
+            "${flou[@]}" BlurStrength 12
+            "${flou[@]}" Saturation 180
+            "${flou[@]}" CornerRadius 28
+            "${flou[@]}" RefractionStrength 12          # bord « Liquid Glass »
+            "${flou[@]}" BlurDocks true                 # dock en verre dépoli
+            "${coins[@]}" Size 28                       # rayon des fenêtres Tahoe (macos-tahoe-liquid-kde)
+            "${coins[@]}" InactiveCornerRadius 28
+            "${coins[@]}" UseSquircleShape false        # même forme que la zone floutée par Better Blur
+            "${coins[@]}" ShadowSize 60
+            "${coins[@]}" DisableRoundMaximize false    # macOS arrondit aussi les fenêtres agrandies
+            "${coins[@]}" DisableOutlineMaximize false
+            "${meta[@]}" --delete                        # Meta = menu Pomme (Spotlight : Meta+Espace)
+            "${altTab[@]}" big_icons                    # Cmd+Tab : rangée de grandes icônes
+            "${krunner[@]}" true                        # Spotlight centré à l'écran
+            "${vitesse[@]}" 0.75
+            ;;
+        bastishell)
+            "${flou[@]}" BlurStrength 8
+            "${flou[@]}" Saturation 120
+            "${flou[@]}" CornerRadius 14
+            "${flou[@]}" RefractionStrength 0
+            "${flou[@]}" BlurDocks true
+            "${coins[@]}" Size 14
+            "${coins[@]}" InactiveCornerRadius 14
+            "${coins[@]}" UseSquircleShape true
+            "${coins[@]}" ShadowSize 40
+            "${coins[@]}" DisableRoundMaximize true
+            "${coins[@]}" DisableOutlineMaximize true
+            "${meta[@]}" "org.basti.shell,/Shell,org.basti.shell,Lanceur"   # Meta = lanceur de basti-shell
+            "${altTab[@]}" --delete
+            "${krunner[@]}" true
+            "${vitesse[@]}" --delete
+            ;;
+        fedora)
+            "${meta[@]}" --delete
+            "${altTab[@]}" --delete
+            "${krunner[@]}" --delete
+            "${vitesse[@]}" --delete
+            # valeurs d'origine de Plasma : on retire les réglages qu'ont laissés mac et les anciens styles
+            for cle in BlurStrength Saturation CornerRadius RefractionStrength BlurDocks; do
+                kwriteconfig6 --file kwinrc --group Effect-better-blur-dx --key "$cle" --delete
+            done
+            kwriteconfig6 --file kwinrc --group Round-Corners --key UseSquircleShape --delete
+            kwriteconfig6 --file kwinrc --group Round-Corners --key DisableRoundMaximize false   # les fenêtres agrandies gardent leurs coins arrondis
+            kwriteconfig6 --file kwinrc --group Round-Corners --key DisableOutlineMaximize false
+            kwriteconfig6 --file kwinrc --group Round-Corners --key Size 32
+            kwriteconfig6 --file kwinrc --group Round-Corners --key InactiveCornerRadius 32
+            kwriteconfig6 --file kwinrc --group Round-Corners --key ShadowSize 30
+            kwriteconfig6 --file kwinrc --group Effect-diminactive --key Strength --delete
+            kwriteconfig6 --file kwinrc --group Effect-diminactive --key Panels --delete
+            for cle in Stiffness Drag MoveFactor; do kwriteconfig6 --file kwinrc --group Effect-wobblywindows --key "$cle" --delete; done
+            ;;
+    esac
+    "${coins[@]}" UseNativeDecorationShadows false       # ombre dessinée au bon rayon (celle du thème n'y est pas)
+    "${flou[@]}" WindowClasses ""                        # flou sur toutes les fenêtres translucides
+    "${flou[@]}" BlurMatching false
+    "${flou[@]}" BlurNonMatching true
+    "${flou[@]}" BlurMenus true
+    "${flou[@]}" BlurDecorations false
+
+    kquitapp6 krunner >/dev/null 2>&1 || true            # KRunner relira sa position au prochain appel
+
+    # 2. Chargement / déchargement des effets
+    local -n table="EFFETS_${1^^}"
+    local nom
+    for nom in "${!table[@]}"; do effet "${table[$nom]}" "$nom"; done
+    if [[ $1 == fedora ]]; then rm -f ~/.config/breezerc; fi   # réécrit par Rounded Corners en se déchargeant
+}
+
+# --- Styles ------------------------------------------------------------------------------------
+
+fond_mac() {  # même fond partout : celui de l'utilisateur ($FOND)
+    echo "$FOND"
+}
+
+fond_mac_anime() {  # le même fond, animé : boucle vidéo légère (zoom lent) faite à partir de ce fond, lue par Smart Video Wallpaper
+    local clip=~/.local/share/wallpapers-animes/outer-wilds.mp4
+    [[ -f $clip ]] || return 1
+    local json
+    json=$(python3 -c 'import json,sys; print(json.dumps([{"filename": "file://" + sys.argv[1], "enabled": True, "duration": 0, "customDuration": False, "playbackRate": 1, "loop": True}]))' "$clip")
+    busctl --user call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell evaluateScript s "
+var videos = $json;
+desktops().forEach(function (d) {
+    d.wallpaperPlugin = 'luisbocanegra.smart.video.wallpaper.reborn';
+    d.currentConfigGroup = ['Wallpaper', 'luisbocanegra.smart.video.wallpaper.reborn', 'General'];
+    d.writeConfig('VideoUrls', JSON.stringify(videos));
+});" >/dev/null
+}
+
+style_mac() {
+    theme_global org.kde.mac-tahoe-liquid-kde.dark mac
+    apparence MacTahoeLiquidKdeDark MacOS-Like-Dark MacTahoeLiquidKde-Dark "$(fond_mac)"
+    fond_mac_anime || true   # fond animé ; sans clip, le fond reste fixe
+    style_qt kvantum mac-tahoe-liquid-kdeDark mac-tahoe-liquid-kde 10
+    fenetres org.kde.kwin.aurorae __aurorae__svg__MacTahoeLiquidKde-Dark XIA "" NoSides
+    gtk MacTahoeLiquidKde-Dark
+    police "SF Pro Text"
+    sons MacTahoeLiquidKde
+    terminal MacOpaque
+    notifications TopRight
+    raccourcis mac
+    effets mac
+}
+
+style_tokyonight() {
+    theme_global org.kde.tokyonight fedora
+    theme_plasma Tokyo-Night
+    apparence TokyoNight Papirus-Dark breeze_cursors "$FOND"
+    style_qt kvantum Kvantum-Tokyo-Night Kvantum-Tokyo-Night 0
+    fenetres org.kde.kwin.aurorae __aurorae__svg__TokyoNight "" IAX None
+    gtk Breeze
+    police Inter
+    sons ""
+    terminal Built-in
+    notifications CloseToWidget
+    raccourcis fedora
+    effets fedora
+    kwriteconfig6 --file kwinrc --group Round-Corners --key Size 32          # coins arrondis (32) ; les pastilles Aurorae débordent un peu : le style tokybreeze les évite
+    kwriteconfig6 --file kwinrc --group Round-Corners --key InactiveCornerRadius 32
+    busctl --user call org.kde.KWin /Effects org.kde.kwin.Effects reconfigureEffect s kwin4_effect_shapecorners >/dev/null 2>&1 || true
+}
+
+style_tokybreeze() {   # tokyonight (couleurs, icônes, fond), décoration Breeze : boutons bien placés dans les coins arrondis
+    style_tokyonight
+    fenetres org.kde.breeze Breeze "" IAX None
+    kwriteconfig6 --file kwinrc --group Round-Corners --key Size 32
+    kwriteconfig6 --file kwinrc --group Round-Corners --key InactiveCornerRadius 32
+    busctl --user call org.kde.KWin /Effects org.kde.kwin.Effects reconfigureEffect s kwin4_effect_shapecorners >/dev/null 2>&1 || true
+}
+
+style_caelestia() {   # look + disposition Caelestia sur Plasma : barre verticale flottante à gauche, palette Material You du fond, Rubik, coins arrondis
+    theme_global org.kde.breezedark.desktop caelestia    # sans --resetLayout : bureau et dossiers ne bougent pas
+    apparence Caelestia Papirus-Dark breeze_cursors "$FOND_CAELESTIA"
+    style_qt Breeze
+    fenetres org.kde.breeze Breeze "" IAX ""
+    gtk Breeze
+    police Rubik
+    sons ""
+    terminal ""
+    notifications TopRight
+    raccourcis fedora
+    effets fedora
+    kwriteconfig6 --file kwinrc --group ModifierOnlyShortcuts --key Meta "org.kde.krunner,/App,org.kde.krunner.App,toggleDisplay"   # Meta = lanceur (KRunner), comme le lanceur de Caelestia
+    kwriteconfig6 --file kwinrc --group Round-Corners --key Size 28
+    kwriteconfig6 --file kwinrc --group Round-Corners --key InactiveCornerRadius 28
+    busctl --user call org.kde.KWin /Effects org.kde.kwin.Effects reconfigureEffect s kwin4_effect_shapecorners >/dev/null 2>&1 || true
+}
+style_bastishell() {   # shell maison Quickshell (barre gauche, lanceur, tableau de bord, réglages, notifications), palette du fond
+    systemctl --user stop basti-shell.service 2>/dev/null || true
+    ~/.config/quickshell/basti-shell/bridge/couleurs.sh "$FOND" >/dev/null
+    python3 "$STYLES/basti-shell-couleurs.py" >/dev/null
+    theme_global org.kde.breezedark.desktop basti-shell
+    apparence BastiShell Papirus-Dark breeze_cursors "$FOND"
+    style_qt Breeze
+    fenetres org.kde.breeze Breeze "" IAX None
+    gtk Breeze
+    police Inter   # Rubik : texte invisible dans les champs de saisie QML de Plasma (mot de passe affiché, KRunner) ; le shell la garde
+    sons ""
+    terminal ""
+    notifications TopRight
+    raccourcis fedora
+    effets bastishell
+    # Meta+1…9 et Meta+Q vont aux raccourcis de basti-shell (bureaux, fermer) : on les retire à plasmashell
+    local n
+    for n in 1 2 3 4 5 6 7 8 9; do raccourci "plasmashell:activate task manager entry $n"; done
+    raccourci "plasmashell:manage activities"
+    # le shell dessine son propre flou : KWin ne floute plus d'office ses surfaces (classe quickshell)
+    kwriteconfig6 --file kwinrc --group Effect-better-blur-dx --key WindowClasses quickshell
+    kwriteconfig6 --file kwinrc --group Effect-better-blur-dx --key BlurMatching false
+    busctl --user call org.kde.KWin /Effects org.kde.kwin.Effects reconfigureEffect s better_blur_dx >/dev/null 2>&1 || true
+    # le shell maison dessine le fond et prend les notifications : plasmashell s'arrête et ne redémarre plus
+    # sous ce style (condition dans ~/.config/systemd/user/plasma-plasmashell.service.d/basti-shell.conf)
+    echo bastishell > "$ETAT"
+    systemctl --user stop plasma-plasmashell.service
+    systemctl --user enable --now basti-shell.service >/dev/null 2>&1
+}
+
+style_fedora() {
+    theme_global org.kde.breezedark.desktop fedora
+    apparence BreezeDark breeze-dark breeze_cursors "$FOND"
+    style_qt Breeze
+    fenetres org.kde.breeze Breeze MS HIAX ""
+    gtk Breeze
+    police ""
+    sons ""
+    terminal ""
+    notifications CloseToWidget
+    raccourcis fedora
+    effets fedora
+}
+
+verrouillage() {  # retire la surcouche d'écran de verrouillage (lien) laissée par l'ancien style Windows, s'il en reste une
+    local surcouche=~/.local/share/plasma/shells/org.kde.plasma.desktop
+    if [[ -L $surcouche ]]; then rm "$surcouche"; fi
+}
+
+choisir() {  # sélecteur visuel avec vignettes ; fermé sans choix, il sort en erreur et ui s'arrête (pas d'autre menu)
+    local actuel
+    actuel=$(cat "$ETAT" 2>/dev/null || echo fedora)
+    "$HOME/.local/bin/ui-picker" "$actuel"
+}
+
+# --- Point d'entrée ----------------------------------------------------------------------------
+
+STYLES_LISTE=(   # nom|alias|description
+    "mac|macos|macOS Tahoe : barre de menus, dock liquide en verre, SF Pro"
+    "tokyonight|tokyo|Tokyo Night : bleu nuit et néon pastel, Kvantum"
+    "fedora|kde, breeze|Fedora KDE d'origine (Breeze sombre)"
+    "bastishell|basti-shell, basti|basti-shell : shell maison, barre verticale, couleurs du fond d'écran"
+    "tokybreeze|-|Tokyo Night avec la décoration Breeze (boutons bien placés dans les coins arrondis)"
+)
+
+usage() {
+    cat <<EOT
+Usage : ui <style>     applique un style complet (thème, icônes, barres, effets, fond)
+        ui list        liste les styles ; le style actif est marqué d'une *
+        ui status      affiche le style actif
+        ui menu        fenêtre de choix avec aperçus
+        ui perso       personnaliser basti-shell (couleurs, barre, bordures, animations)
+        ui retour      revient au style précédent
+        ui help        cette aide        (plus de détails : man ui)
+Styles : basti-shell, mac, tokyonight, fedora, tokybreeze
+EOT
+}
+
+liste() {
+    local actif ligne nom alias desc
+    actif=$(cat "$ETAT" 2>/dev/null || echo "")
+    for ligne in "${STYLES_LISTE[@]}"; do
+        IFS='|' read -r nom alias desc <<< "$ligne"
+        printf '%s %-11s %s\n' "$([[ $nom == "$actif" ]] && echo '*' || echo ' ')" "$nom" "$desc"
+    done
+}
+
+style=${1:-}
+PREC=~/.config/ui-style-precedent
+[[ $style == retour || $style == back ]] && style=$(cat "$PREC" 2>/dev/null || echo fedora)
+if [[ $style == menu ]]; then
+    style=$(choisir) || exit 0
+    [[ $style == "$(cat "$ETAT" 2>/dev/null)" ]] && exit 0
+fi
+
+case $style in   # noms courts → nom du style
+    mac|macos)          style=mac ;;
+    tokyonight|tokyo)   style=tokyonight ;;
+    tokybreeze)         style=tokybreeze ;;
+    basti-shell|bastishell|basti) style=bastishell ;;
+    caelestia)          style=caelestia ;;
+    caelestia-shell)    exec ~/.local/bin/ui-caelestia ;;
+    fedora|kde|breeze)  style=fedora ;;
+    personnaliser|perso)
+        pid=$(systemctl --user show -p MainPID --value basti-shell.service)
+        if [[ ${pid:-0} == 0 ]]; then
+            echo "basti-shell n'est pas lancé : ui basti-shell d'abord." >&2; exit 1
+        fi
+        exec qs ipc --pid "$pid" call panneaux personnaliser ;;
+    list|ls)            liste; exit 0 ;;
+    help|-h|--help)     usage; exit 0 ;;
+    status|"")
+        echo "Style actif : $(cat "$ETAT" 2>/dev/null || echo inconnu)"
+        [[ -z $style ]] && { echo; usage; }
+        exit 0 ;;
+    *)
+        echo "Style inconnu : $style" >&2
+        usage >&2
+        exit 1 ;;
+esac
+
+[[ -f $ETAT && $(cat "$ETAT") != "$style" ]] && cp "$ETAT" "$PREC"
+if [[ $style != bastishell ]] && systemctl --user is-enabled -q basti-shell.service 2>/dev/null; then
+    systemctl --user disable --now basti-shell.service >/dev/null 2>&1 || true
+    RELANCER_PLASMA=1   # Plasma doit reprendre les notifications que tenait basti-shell
+fi
+"style_$style"
+if [[ $style == mac ]]; then disposition; fi   # barres refaites avec les icônes du style
+clavier_cmd $([[ $style == mac ]] && echo on || echo off)
+splash_mac $([[ $style == mac ]] && echo on || echo off)
+boutons_gtk
+verrouillage "$style"
+dbus-send --session --dest=org.kde.KWin --type=method_call /KWin org.kde.KWin.reconfigure
+if [[ -n ${RELANCER_PLASMA:-} ]]; then echo "$style" > "$ETAT"; systemctl --user restart plasma-plasmashell.service; fi
+echo "$style" > "$ETAT"
+notify-send -a "Style du bureau" -i preferences-desktop-theme-global \
+    "Style « $style » appliqué" "Les applis déjà ouvertes prendront le thème au prochain lancement." 2>/dev/null || true
+echo "Style « $style » appliqué."

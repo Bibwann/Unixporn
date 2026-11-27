@@ -1,0 +1,8 @@
+[Unit]
+Description=basti-shell est tombé : relance plasmashell en secours et prévient
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/touch %t/basti-shell-secours
+ExecStart=/usr/bin/systemctl --user start plasma-plasmashell.service
+ExecStart=/usr/bin/notify-send -u critical -a basti-shell -i dialog-error "basti-shell s'est arrêté" "Plasma a pris le relais. Voir : journalctl --user -u basti-shell. Relancer : ui basti-shell"
