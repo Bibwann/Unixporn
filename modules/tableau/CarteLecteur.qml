@@ -9,6 +9,23 @@ Carte {
 
     visible: lecteur !== null
 
+    property bool surA: true
+    readonly property string urlPochette: lecteur?.trackArtUrl ?? ""
+
+    function pochettePrete(image) {
+        if (image === (surA ? imageB : imageA) && image.status === Image.Ready && image.source == urlPochette)
+            surA = !surA;
+    }
+
+    onUrlPochetteChanged: {
+        const cible = surA ? imageB : imageA;
+        cible.source = urlPochette;
+        if (urlPochette === "")
+            surA = !surA;
+    }
+
+    Component.onCompleted: imageA.source = urlPochette
+
     function formater(secondes) {
         const s = Math.max(0, Math.floor(secondes));
         return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
@@ -29,18 +46,36 @@ Carte {
         color: Theme.surfaceContainerHigh
         clip: true
 
+        // fondu enchaîné : la nouvelle pochette se charge dans l'image cachée, puis les deux s'échangent
         Image {
-            id: image
+            id: imageA
             anchors.fill: parent
-            source: racine.lecteur?.trackArtUrl ?? ""
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
-            visible: status === Image.Ready
+            opacity: racine.surA && status === Image.Ready ? 1 : 0
+            onStatusChanged: racine.pochettePrete(imageA)
+
+            Behavior on opacity {
+                NumberAnimation { duration: Theme.dureeLente; easing.type: Theme.courbeDouce }
+            }
+        }
+
+        Image {
+            id: imageB
+            anchors.fill: parent
+            fillMode: Image.PreserveAspectCrop
+            asynchronous: true
+            opacity: !racine.surA && status === Image.Ready ? 1 : 0
+            onStatusChanged: racine.pochettePrete(imageB)
+
+            Behavior on opacity {
+                NumberAnimation { duration: Theme.dureeLente; easing.type: Theme.courbeDouce }
+            }
         }
 
         Text {
             anchors.centerIn: parent
-            visible: image.status !== Image.Ready
+            opacity: 1 - Math.max(imageA.opacity, imageB.opacity)
             text: "music_note"
             color: Theme.texteSecondaire
             font.family: Theme.policeIcones

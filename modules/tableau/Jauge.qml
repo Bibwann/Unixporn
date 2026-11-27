@@ -10,6 +10,8 @@ Item {
     property string etiquette: ""
     property color couleur: Theme.primary
     property real affichee: valeur
+    // 0 -> 1 : remplissage à l'ouverture du tableau
+    property real entree: 1
 
     implicitHeight: 96 + etiquetteTexte.implicitHeight + Theme.espaceMoyen
 
@@ -18,6 +20,7 @@ Item {
     }
 
     onAfficheeChanged: arc.requestPaint()
+    onEntreeChanged: arc.requestPaint()
     onCouleurChanged: arc.requestPaint()
 
     Canvas {
@@ -39,10 +42,10 @@ Item {
             ctx.arc(width / 2, height / 2, rayon, 0, 2 * Math.PI);
             ctx.stroke();
 
-            if (racine.affichee > 0.005) {
+            if (racine.affichee * racine.entree > 0.005) {
                 ctx.strokeStyle = racine.couleur;
                 ctx.beginPath();
-                ctx.arc(width / 2, height / 2, rayon, debut, debut + 2 * Math.PI * Math.min(1, racine.affichee));
+                ctx.arc(width / 2, height / 2, rayon, debut, debut + 2 * Math.PI * Math.min(1, racine.affichee * racine.entree));
                 ctx.stroke();
             }
         }
