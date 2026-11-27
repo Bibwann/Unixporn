@@ -1,0 +1,104 @@
+import QtQuick
+import qs.services
+
+Page {
+    id: racine
+
+    titre: "Couleurs"
+
+    function ecrire(cle, v) {
+        Parametres.ecrire(cle, v);
+        if (fenetre)
+            fenetre.regenerer();
+    }
+
+    Ligne {
+        titre: "Source de la palette"
+        description: "Tirée du fond d'écran ou d'une couleur choisie."
+        Segments {
+            modele: [{ "v": "fond", "t": "Fond d'écran" }, { "v": "fixe", "t": "Couleur fixe" }]
+            valeur: Parametres.valeur("couleurs.source")
+            onChoisi: v => racine.ecrire("couleurs.source", v)
+        }
+    }
+
+    Ligne {
+        titre: "Couleur fixe"
+        description: "Utilisée quand la source est « Couleur fixe »."
+        pleine: true
+        actif: Parametres.valeur("couleurs.source") === "fixe"
+        SelecteurCouleur {
+            valeur: Parametres.valeur("couleurs.accentFixe")
+            onChoisie: c => racine.ecrire("couleurs.accentFixe", c)
+        }
+    }
+
+    Ligne {
+        titre: "Schéma"
+        description: "Façon dont matugen décline la couleur de base."
+        pleine: true
+        Segments {
+            largeurMax: 560
+            valeur: Parametres.valeur("couleurs.schema")
+            modele: [
+                { "v": "scheme-tonal-spot", "t": "Équilibré" },
+                { "v": "scheme-vibrant", "t": "Vibrant" },
+                { "v": "scheme-expressive", "t": "Expressif" },
+                { "v": "scheme-fidelity", "t": "Fidèle" },
+                { "v": "scheme-content", "t": "Contenu" },
+                { "v": "scheme-rainbow", "t": "Arc-en-ciel" },
+                { "v": "scheme-fruit-salad", "t": "Salade de fruits" },
+                { "v": "scheme-monochrome", "t": "Monochrome" },
+                { "v": "scheme-neutral", "t": "Neutre" }
+            ]
+            onChoisi: v => racine.ecrire("couleurs.schema", v)
+        }
+    }
+
+    Ligne {
+        titre: "Contraste"
+        description: "De -1 (doux) à 1 (marqué)."
+        CurseurValeur {
+            min: -1
+            max: 1
+            pas: 0.1
+            decimales: 1
+            valeur: Parametres.valeur("couleurs.contraste")
+            onChange: v => racine.ecrire("couleurs.contraste", v)
+        }
+    }
+
+    Ligne {
+        titre: "L'accent suit l'appli active"
+        description: "L'accent prend la couleur de l'icône de la fenêtre active."
+        Interrupteur {
+            valeur: Parametres.valeur("couleurs.suivreAppliActive")
+            onBascule: v => Parametres.ecrire("couleurs.suivreAppliActive", v)
+        }
+    }
+
+    Ligne {
+        titre: "Aperçu"
+        description: racine.fenetre && racine.fenetre.generation ? "Génération de la palette…" : "Palette courante."
+        pleine: true
+        Row {
+            spacing: 8
+            Repeater {
+                model: [Theme.primary, Theme.secondary, Theme.tertiary, Theme.primaryContainer, Theme.surfaceContainerHighest,
+                    Theme.surfaceContainerHigh, Theme.surfaceContainer, Theme.surface]
+                delegate: Rectangle {
+                    required property var modelData
+                    width: 44
+                    height: 44
+                    radius: Theme.rayonPetit
+                    color: modelData
+                    border.width: 1
+                    border.color: Theme.outlineVariant
+                    Behavior on color {
+                        ColorAnimation { duration: Theme.dureeNormale; easing.type: Theme.courbeDouce }
+                    }
+                }
+            }
+        }
+    }
+}
