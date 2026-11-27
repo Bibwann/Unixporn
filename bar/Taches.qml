@@ -1,15 +1,116 @@
 import QtQuick
 import qs.services
 
-Row {
+// Icônes des fenêtres du bureau courant. Modèle stable (réconcilié par identifiant) pour que
+// l'apparition, la disparition et le réordonnancement soient animés au lieu de tout recréer.
+ListView {
+    id: racine
+
+    property var menu
+    property real xActif: 0
+    property bool aActif: false
+
+    orientation: ListView.Horizontal
+    interactive: false
     spacing: 2
+    width: contentWidth
+    height: Theme.hauteurBarre
+    model: modele
 
-    Repeater {
-        model: Kwin.fenetresDuBureau
+    ListModel { id: modele }
 
-        Tache {
-            required property var modelData
-            fenetre: modelData
+    function champs(f) {
+        return {
+            "ident": f.id, "titre": f.titre ?? "", "classe": f.classe ?? "", "appli": f.appli ?? "",
+            "reduite": f.reduite, "active": f.active, "dessus": f.dessus ?? false,
+            "agrandissable": f.agrandissable ?? true, "pleinEcran": f.pleinEcran ?? false,
+            "tous": f.bureaux.length === 0, "pid": f.pid ?? 0
+        };
+    }
+
+    function synchroniser() {
+        const liste = Kwin.fenetresDuBureau;
+        const ids = liste.map(f => f.id);
+        for (let i = modele.count - 1; i >= 0; i--) {
+            if (!ids.includes(modele.get(i).ident))
+                modele.remove(i);
+        }
+        liste.forEach((f, i) => {
+            let j = -1;
+            for (let k = 0; k < modele.count; k++) {
+                if (modele.get(k).ident === f.id) {
+                    j = k;
+                    break;
+                }
+            }
+            if (j < 0) {
+                modele.insert(i, champs(f));
+            } else {
+                if (j !== i)
+                    modele.move(j, i, 1);
+                modele.set(i, champs(f));
+            }
+        });
+        aActif = liste.some(f => f.active);
+    }
+
+    Component.onCompleted: synchroniser()
+    Connections {
+        target: Kwin
+        function onFenetresChanged() { racine.synchroniser(); }
+        function onBureauChanged() { racine.synchroniser(); }
+    }
+
+    delegate: Tache {
+        menu: racine.menu
+        Binding {
+            target: racine
+            property: "xActif"
+            value: x + (width - 18) / 2
+            when: active
+        }
+    }
+
+    add: Transition {
+        ParallelAnimation {
+            NumberAnimation { property: "scale"; from: 0.6; to: 1; duration: Theme.dureeNormale; easing.type: Theme.courbe; easing.overshoot: Theme.rebond }
+            NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Theme.dureeNormale; easing.type: Theme.courbeDouce }
+            NumberAnimation {
+                property: "y"; from: Theme.niveauAnim >= 3 ? -10 : 0; to: 0
+                duration: Theme.dureeLente; easing.type: Easing.OutBounce
+            }
+        }
+    }
+    remove: Transition {
+        ParallelAnimation {
+            NumberAnimation { property: "scale"; to: 0.6; duration: Theme.dureeNormale; easing.type: Theme.courbeDouce }
+            NumberAnimation { property: "opacity"; to: 0; duration: Theme.dureeNormale; easing.type: Theme.courbeDouce }
+        }
+    }
+    displaced: Transition {
+        NumberAnimation { properties: "x"; duration: Theme.dureeNormale; easing.type: Theme.courbe; easing.overshoot: Theme.rebond }
+    }
+    move: displaced
+
+    // indicateur de l'appli active : un seul trait qui glisse sous l'icône
+    Rectangle {
+        z: 2
+        y: racine.height - height
+        height: 3
+        width: 18
+        radius: 2
+        x: racine.xActif
+        color: Theme.primary
+        opacity: racine.aActif ? 1 : 0
+
+        Behavior on x {
+            NumberAnimation { duration: Theme.dureeNormale; easing.type: Theme.courbe; easing.overshoot: Theme.rebond }
+        }
+        Behavior on opacity {
+            NumberAnimation { duration: Theme.dureeNormale; easing.type: Theme.courbeDouce }
+        }
+        Behavior on color {
+            ColorAnimation { duration: Theme.dureeNormale; easing.type: Theme.courbeDouce }
         }
     }
 }

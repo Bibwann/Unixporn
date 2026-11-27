@@ -27,6 +27,7 @@ Singleton {
             "flou": true,
             "contenuSelonAppli": true,
             "titre": true,
+            "etiquettes": "survol",       // survol | toujours | jamais : nom, titre et lecteur à côté de l'icône de l'appli active
             "taches": true,
             "tray": true,
             "horloge": "centre",          // centre | droite
