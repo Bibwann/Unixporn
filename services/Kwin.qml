@@ -33,6 +33,18 @@ Singleton {
         envoyer({ "cmd": "fermer", "id": id });
     }
 
+    function action(nom, id) {   // agrandir | pleinEcran | dessus | tousBureaux
+        envoyer({ "cmd": nom, "id": id });
+    }
+
+    function versBureau(id, bureauCible) {
+        envoyer({ "cmd": "versBureau", "id": id, "bureau": bureauCible });
+    }
+
+    function tuer(pid) {
+        envoyer({ "cmd": "tuer", "pid": pid });
+    }
+
     function montrerBureau() {
         envoyer({ "cmd": "montrerBureau" });
     }

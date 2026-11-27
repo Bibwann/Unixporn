@@ -11,6 +11,9 @@ function fenetre(w) {
         x: w.frameGeometry.x, y: w.frameGeometry.y,
         largeur: w.frameGeometry.width, hauteur: w.frameGeometry.height,
         pleinEcran: w.fullScreen,
+        pid: w.pid,
+        dessus: w.keepAbove,
+        agrandissable: w.maximizable,
         ecran: w.output ? w.output.name : ""
     };
 }

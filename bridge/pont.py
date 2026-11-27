@@ -5,7 +5,9 @@ KWin n'offre pas à Quickshell la liste des fenêtres ni les bureaux virtuels. C
 - possède le nom DBus org.basti.shell (méthodes Etat, Basculer, Renvoyer, et Lanceur, Tableau, Reglages sans argument) ;
 - charge kwin_script.js dans KWin, qui lui envoie l'état à chaque changement ;
 - écrit sur stdout une ligne JSON par événement (lue par services/Kwin.qml) ;
-- lit sur stdin des commandes JSON : {"cmd": "activer"|"fermer"|"reduire", "id": ...}, {"cmd": "bureau", "id": ...} ou {"cmd": "montrerBureau"}.
+- lit sur stdin des commandes JSON : {"cmd": "activer"|"fermer"|"reduire", "id": ...}, {"cmd": "bureau", "id": ...} {"cmd": "montrerBureau"},
+  {"cmd": "agrandir"|"pleinEcran"|"dessus"|"tousBureaux", "id": ...}, {"cmd": "versBureau", "id": ..., "bureau": ...}
+  ou {"cmd": "tuer", "pid": ...}.
 """
 import json
 import os
@@ -82,6 +84,10 @@ ACTIONS = {
     "activer": "w.minimized = false; workspace.activeWindow = w;",
     "fermer": "w.closeWindow();",
     "reduire": "w.minimized = !w.minimized;",
+    "agrandir": "w.setMaximize(!(w.width >= w.output.geometry.width - 2), !(w.width >= w.output.geometry.width - 2));",
+    "pleinEcran": "w.fullScreen = !w.fullScreen;",
+    "dessus": "w.keepAbove = !w.keepAbove;",
+    "tousBureaux": "w.onAllDesktops = !w.onAllDesktops;",
 }
 
 
@@ -91,7 +97,18 @@ def commande(ligne):
     except json.JSONDecodeError:
         return
     ident = json.dumps(str(c.get("id", "")))
-    if c.get("cmd") == "montrerBureau":
+    if c.get("cmd") == "tuer" and str(c.get("pid", "")).isdigit():   # forcer la fermeture (appli figée)
+        try:
+            os.kill(int(c["pid"]), 9)
+        except OSError:
+            pass
+    elif c.get("cmd") == "versBureau":
+        bureau = json.dumps(str(c.get("bureau", "")))
+        executer_une_fois(
+            f"var w = workspace.windowList().filter(function (w) {{ return w.internalId.toString() == {ident}; }})[0];"
+            f" var d = workspace.desktops.filter(function (d) {{ return d.id == {bureau}; }})[0];"
+            " if (w && d) w.desktops = [d];")
+    elif c.get("cmd") == "montrerBureau":
         executer_une_fois("workspace.showDesktop(!workspace.showingDesktop);")
     elif c.get("cmd") == "bureau":
         executer_une_fois(
