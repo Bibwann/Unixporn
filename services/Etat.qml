@@ -8,6 +8,12 @@ Singleton {
     id: racine
 
     property string panneau: ""
+    property bool personnaliser: false
+
+    function ouvrirPersonnaliser() {
+        panneau = "";
+        personnaliser = true;
+    }
 
     function basculer(nom) {
         panneau = panneau === nom ? "" : nom;
@@ -30,6 +36,10 @@ Singleton {
 
         function basculer(nom: string): void {
             racine.basculer(nom);
+        }
+
+        function personnaliser(): void {
+            racine.ouvrirPersonnaliser();
         }
     }
 }
