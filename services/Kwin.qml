@@ -1,0 +1,72 @@
+pragma Singleton
+
+import QtQuick
+import Quickshell
+import Quickshell.Io
+
+Singleton {
+    id: racine
+
+    property string bureau: ""
+    property var bureaux: []
+    property var fenetres: []
+
+    readonly property var fenetreActive: fenetres.find(f => f.active) ?? null
+    readonly property var fenetresDuBureau: fenetres.filter(f => f.bureaux.length === 0 || f.bureaux.includes(bureau))
+
+    signal basculer(string panneau)
+
+    function envoyer(commande) {
+        if (pont.running)
+            pont.write(JSON.stringify(commande) + "\n");
+    }
+
+    function activer(id) {
+        envoyer({ "cmd": "activer", "id": id });
+    }
+
+    function reduire(id) {
+        envoyer({ "cmd": "reduire", "id": id });
+    }
+
+    function fermer(id) {
+        envoyer({ "cmd": "fermer", "id": id });
+    }
+
+    function allerAuBureau(id) {
+        envoyer({ "cmd": "bureau", "id": id });
+    }
+
+    function traiter(ligne) {
+        let evenement;
+        try {
+            evenement = JSON.parse(ligne);
+        } catch (e) {
+            return;
+        }
+        if (evenement.type === "etat") {
+            bureau = evenement.bureau;
+            bureaux = evenement.bureaux;
+            fenetres = evenement.fenetres;
+        } else if (evenement.type === "basculer") {
+            basculer(evenement.panneau);
+        }
+    }
+
+    Process {
+        id: pont
+        command: ["python3", Quickshell.shellDir + "/bridge/pont.py"]
+        running: true
+        stdinEnabled: true
+        stdout: SplitParser {
+            onRead: ligne => racine.traiter(ligne)
+        }
+        onExited: relance.restart()
+    }
+
+    Timer {
+        id: relance
+        interval: 1000
+        onTriggered: pont.running = true
+    }
+}

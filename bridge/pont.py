@@ -2,7 +2,7 @@
 """Pont entre KWin et basti-shell.
 
 KWin n'offre pas à Quickshell la liste des fenêtres ni les bureaux virtuels. Ce pont :
-- possède le nom DBus org.basti.shell (méthodes Etat, Basculer, Renvoyer) ;
+- possède le nom DBus org.basti.shell (méthodes Etat, Basculer, Renvoyer, et Lanceur, Tableau, Reglages sans argument) ;
 - charge kwin_script.js dans KWin, qui lui envoie l'état à chaque changement ;
 - écrit sur stdout une ligne JSON par événement (lue par services/Kwin.qml) ;
 - lit sur stdin des commandes JSON : {"cmd": "activer"|"fermer"|"reduire", "id": ...} ou {"cmd": "bureau", "id": ...}.
@@ -31,6 +31,9 @@ INTERFACE = """
     <method name="Etat"><arg type="s" name="json" direction="in"/></method>
     <method name="Basculer"><arg type="s" name="panneau" direction="in"/></method>
     <method name="Renvoyer"/>
+    <method name="Lanceur"/>
+    <method name="Tableau"/>
+    <method name="Reglages"/>
   </interface>
 </node>
 """
@@ -114,6 +117,8 @@ def appel(connexion, expediteur, chemin, interface, methode, params, invocation)
         emettre(dernier_etat)
     elif methode == "Basculer":
         emettre({"type": "basculer", "panneau": params.unpack()[0]})
+    elif methode in ("Lanceur", "Tableau", "Reglages"):   # sans argument : appelables par ModifierOnlyShortcuts de KWin
+        emettre({"type": "basculer", "panneau": methode.lower()})
     elif methode == "Renvoyer" and dernier_etat:
         emettre(dernier_etat)
     invocation.return_value(None)
