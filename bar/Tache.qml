@@ -20,7 +20,10 @@ Item {
 
     property var menu
 
-    implicitWidth: 40
+    readonly property int tailleIcone: Parametres.valeur("barre.tailleIcones")
+    readonly property bool surFond: Parametres.valeur("barre.indicateurAppli") === "fond"
+
+    implicitWidth: tailleIcone + 18
     implicitHeight: Theme.hauteurBarre
 
     readonly property var fenetreBrute: ({ "appli": appli, "classe": classe })
@@ -72,10 +75,10 @@ Item {
 
     Rectangle {
         anchors.centerIn: parent
-        width: 34
-        height: 34
+        width: racine.tailleIcone + 12
+        height: width
         radius: (zone.containsMouse || racine.menuOuvert) ? Theme.rayonMoyen : Theme.rayonPetit
-        color: racine.menuOuvert ? Theme.primaryContainer : (zone.containsMouse ? Theme.surfaceContainerHigh : "transparent")
+        color: racine.menuOuvert ? Theme.primaryContainer : (zone.containsMouse ? Theme.surfaceContainerHigh : (racine.surFond && racine.active ? Theme.primaryContainer : "transparent"))
         clip: true
 
         Behavior on color {
@@ -91,9 +94,9 @@ Item {
     Image {
         id: icone
         anchors.centerIn: parent
-        width: 22
-        height: 22
-        sourceSize: Qt.size(48, 48)
+        width: racine.tailleIcone
+        height: racine.tailleIcone
+        sourceSize: Qt.size(racine.tailleIcone * 2, racine.tailleIcone * 2)
         source: racine.cheminIcone()
         opacity: racine.reduite ? 0.4 : 1
         scale: zone.pressed ? 0.88 : (zone.containsMouse && Theme.niveauAnim >= 3 ? 1.22 : 1)

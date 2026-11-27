@@ -83,4 +83,40 @@ Page {
             onChoisi: v => Parametres.ecrire("barre.boutonBureau", v)
         }
     }
+    Ligne {
+        titre: "Taille des icônes"
+        description: "Icônes des tâches ; celles de la zone de notification sont un peu plus petites."
+        CurseurValeur { min: 16; max: 30; valeur: racine.b("barre.tailleIcones"); suffixe: " px"; onChange: v => Parametres.ecrire("barre.tailleIcones", v) }
+    }
+    Ligne {
+        titre: "Espacement des icônes"
+        CurseurValeur { min: 0; max: 12; valeur: racine.b("barre.espacementIcones"); suffixe: " px"; onChange: v => Parametres.ecrire("barre.espacementIcones", v) }
+    }
+    Ligne {
+        titre: "Marque de l'appli active"
+        description: "Trait ou point sous l'icône, ou fond coloré."
+        Segments {
+            modele: [{ "v": "trait", "t": "Trait" }, { "v": "point", "t": "Point" }, { "v": "fond", "t": "Fond" }]
+            valeur: racine.b("barre.indicateurAppli")
+            onChoisi: v => Parametres.ecrire("barre.indicateurAppli", v)
+        }
+    }
+    Ligne {
+        titre: "Date"
+        description: "Date à côté de l'heure."
+        Segments {
+            modele: [{ "v": "courte", "t": "Courte" }, { "v": "longue", "t": "Longue" }, { "v": "aucune", "t": "Aucune" }]
+            valeur: racine.b("barre.date")
+            onChoisi: v => Parametres.ecrire("barre.date", v)
+        }
+    }
+    Ligne {
+        titre: "Heure sur 24 h"
+        description: "Désactivé : 12 h avec AM/PM."
+        Interrupteur { valeur: racine.b("barre.format24h"); onBascule: v => Parametres.ecrire("barre.format24h", v) }
+    }
+    Ligne {
+        titre: "Ombre de la barre flottante"
+        Interrupteur { valeur: racine.b("barre.ombre"); onBascule: v => Parametres.ecrire("barre.ombre", v) }
+    }
 }

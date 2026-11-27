@@ -10,6 +10,7 @@ import Quickshell.Services.Pipewire
 import Quickshell.Services.UPower
 import qs.services
 import qs.modules.notifications
+import qs.modules.panneau
 
 PanelWindow {
     id: racine
@@ -152,6 +153,23 @@ PanelWindow {
     }
 
     readonly property var commandeDeconnexion: ["dbus-send", "--session", "--dest=org.kde.Shutdown", "--type=method_call", "/Shutdown", "org.kde.Shutdown.logout"]
+
+    Voile {
+        id: voile
+        progression: racine.progression
+    }
+
+    BackgroundEffect.blurRegion: voile.flou ? regionVoile : regionVide
+
+    Region {
+        id: regionVoile
+        item: voile
+    }
+    Region {
+        id: regionVide
+        width: 0
+        height: 0
+    }
 
     MouseArea {
         anchors.fill: parent

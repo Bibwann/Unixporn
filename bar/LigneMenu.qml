@@ -12,6 +12,7 @@ Item {
     signal choisi(var e)
 
     readonly property bool separateur: entree.sep === true
+    readonly property bool desactive: entree.desactive === true
     readonly property color couleurTexte: entree.danger ? Theme.error : Theme.texte
 
     width: parent ? parent.width : 232
@@ -38,7 +39,8 @@ Item {
         width: parent.width
         height: 34
         radius: Theme.rayonPetit
-        color: zone.containsMouse ? (racine.entree.danger ? Theme.errorContainer : Theme.surfaceContainerHighest) : "transparent"
+        opacity: racine.desactive ? 0.4 : 1
+        color: zone.containsMouse && !racine.desactive ? (racine.entree.danger ? Theme.errorContainer : Theme.surfaceContainerHighest) : "transparent"
 
         Behavior on color {
             ColorAnimation { duration: Theme.dureeRapide; easing.type: Theme.courbeDouce }
@@ -64,7 +66,7 @@ Item {
             anchors.leftMargin: Theme.espaceMoyen
             anchors.right: fin.left
             anchors.verticalCenter: parent.verticalCenter
-            text: racine.confirme ? "Confirmer : " + racine.entree.texte.toLowerCase() : racine.entree.texte
+            text: racine.confirme ? "Confirmer : " + (racine.entree.texte ?? "").toLowerCase() : (racine.entree.texte ?? "")
             elide: Text.ElideRight
             color: racine.couleurTexte
             font.family: Theme.policeTexte
@@ -92,9 +94,11 @@ Item {
             id: zone
             anchors.fill: parent
             hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
+            cursorShape: racine.desactive ? Qt.ArrowCursor : Qt.PointingHandCursor
             onClicked: {
-                if (racine.entree.sous) {
+                if (racine.desactive) {
+                    return;
+                } else if (racine.entree.sous) {
                     racine.deplie = !racine.deplie;
                 } else if (racine.entree.confirmer && !racine.confirme) {
                     racine.confirme = true;

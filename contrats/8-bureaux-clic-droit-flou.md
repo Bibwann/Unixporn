@@ -1,0 +1,25 @@
+# Contrat 8 — bureaux multiples, clics droits partout, flou du fond en option, audit
+
+Lis d'abord `contrats/00-commun.md` (règles, socle, pièges, vérification). Tu es seul à travailler sur le shell pendant ce contrat.
+
+## Nouveau dans le socle (déjà fait, ne pas modifier `bridge/` ni `services/Kwin.qml`)
+- `Kwin.creerBureau(nom)`, `Kwin.supprimerBureau(id)`, `Kwin.renommerBureau(id, nom)` (KWin crée/supprime vraiment le bureau ; l'état revient par `Kwin.bureaux`).
+- `Kwin.quitterIcone(id, forcer)` : ferme l'appli d'une icône de la zone de notification à partir de `SystemTrayItem.id` (SIGTERM ; `forcer` = SIGKILL).
+- Raccourcis globaux enregistrés par le script KWin (modifiables dans Paramètres système → Raccourcis → KWin) : Meta (seul) et Meta+Espace = lanceur, Meta+A = tableau, Meta+N = réglages/notifications, Meta+virgule = Personnaliser, Meta+Q = fermer la fenêtre, Meta+1…9 = aller au bureau N, Meta+Maj+1…9 = envoyer la fenêtre au bureau N (et y aller), Meta+Ctrl+N = nouveau bureau, Meta+Ctrl+W = supprimer le bureau courant, Meta+Ctrl+←/→ = bureau précédent/suivant (KWin).
+- Le shell n'est plus flouté d'office par KWin : seul `BackgroundEffect.blurRegion` floute. Une fenêtre du shell transparente n'est donc plus floutée.
+
+## Fichiers autorisés
+`bar/`, `modules/` (tous), `services/Parametres.qml` (clés dans `defauts` seulement), `services/Etat.qml` si nécessaire (le dire), `shell.qml` (insertion minimale).
+
+## À faire
+1. **Plusieurs bureaux** (`bar/Bureaux.qml`) : une pastille par bureau (l'indicateur actif qui glisse existe déjà) ; au survol de la zone, un bouton « + » apparaît en fondu à la fin → `Kwin.creerBureau("")` ; clic droit sur une pastille → menu (même composant de menu que les tâches) : Renommer (champ en place, Entrée valide, Échap annule ; texte en Rubik avec `renderType: Text.NativeRendering`), Supprimer (désactivé s'il n'y a qu'un bureau), Nouveau bureau ; molette = bureau suivant/précédent (existe, vérifier) ; au survol d'une pastille, bulle avec le nom du bureau et le nombre de fenêtres. Animations d'ajout/suppression de pastille (largeur + fondu, niveau ≥ 2 ressort). Option `bureaux.numeros` (bool, défaut false) : afficher le numéro dans la pastille active.
+2. **Clic droit sur les icônes de la zone de notification** (`bar/Tray.qml`, `bar/IconeTray.qml`) : aujourd'hui le menu de l'appli ne s'ouvre pas de façon fiable et on ne peut pas fermer une appli comme Mica. Ouvre le menu propre à l'appli (`QsMenuOpener` sur `item.menu`, rendu dans le menu maison de la barre pour un style cohérent ; à défaut `item.display(...)`) et ajoute toujours en bas, après un séparateur : « Quitter <titre> » (`Kwin.quitterIcone(item.id, false)`) et « Forcer la fermeture » (rouge, confirmation, `Kwin.quitterIcone(item.id, true)`). Clic milieu = `secondaryActivate()`, molette = `scroll`.
+3. **Flou du fond en option** : nouvelle clé `panneaux.flouFond` (bool, défaut true) + `panneaux.voile` (0 à 0.5, défaut 0.15). Quand un panneau (lanceur, tableau, réglages) ou un menu contextuel est ouvert, le capteur plein écran floute le bureau derrière via `BackgroundEffect.blurRegion` (région plein écran, qui apparaît/disparaît avec l'animation du panneau : flou seulement quand la progression > 0.05) et dessine le voile noir à l'opacité réglée. Sans l'option : voile seul. Ajoute ces deux réglages dans Personnaliser (onglet Barre ou nouvel onglet « Panneaux »).
+4. **Personnaliser → nouvel onglet « Bureaux et raccourcis »** : nombre de bureaux avec boutons + / −, liste des bureaux renommables, option `bureaux.numeros` ; tableau des raccourcis ci-dessus (lecture seule, touches dessinées comme des petites touches de clavier) ; bouton « Modifier les raccourcis… » qui lance `systemsettings kcm_keys` (`Process`). Remplace la ligne « Raccourcis » de l'onglet À propos par un renvoi vers cet onglet.
+5. **Audit « est-ce que tout marche »** : relis chaque fonction du shell et corrige ce qui est cassé ou bancal (bindings qui lisent des clés inexistantes, propriétés jamais mises à jour, panneaux qui restent ouverts, états qui ne se resynchronisent pas après un redémarrage du pont, éléments qui sautent au lieu de s'animer, textes coupés, icônes Material Symbols inexistantes affichées en texte — vérifie chaque nom d'icône utilisé en le rendant en capture). Liste dans le rapport tout ce que tu as trouvé et corrigé, et ce qui reste.
+
+## Vérification spécifique
+- Bureaux : crée un 2ᵉ bureau avec `busctl --user call org.kde.KWin /VirtualDesktopManager org.kde.KWin.VirtualDesktopManager createDesktop us 1 "Test"`, capture la barre (2 pastilles), puis **supprime-le** (`removeDesktop s <id>`, id via la propriété `desktops`) et vérifie le retour à 1 pastille. Ne laisse aucun bureau de test.
+- Flou : captures d'un panneau ouvert avec `panneaux.flouFond` true puis false (remets la valeur d'origine).
+- Onglet Bureaux et raccourcis : capture.
+- Ne ferme aucune appli de l'utilisateur pendant tes tests (le menu de la zone de notification se vérifie en capture, sans cliquer sur Quitter).

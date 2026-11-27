@@ -6,7 +6,7 @@ CadrePanneau {
     id: racine
 
     nom: "tableau"
-    largeurPanneau: 420
+    largeurPanneau: Parametres.valeur("tableau.largeur")
     alignement: "centre"
     hauteurPanneau: colonne.height + 2 * Theme.espaceGrand
 

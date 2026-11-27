@@ -8,8 +8,10 @@ PanelWindow {
     id: racine
 
     readonly property bool flottante: Parametres.valeur("barre.forme") === "flottante"
-    readonly property bool surBureauVide: Parametres.valeur("barre.transparenteSurBureauVide") && !Adaptatif.contactSur(screen)
-    readonly property real alphaCible: surBureauVide ? 0 : Parametres.valeur("barre.opacite")
+    // un panneau ou un menu ouvert prolonge la barre : elle prend alors le fond plein du panneau (Theme.surface)
+    readonly property bool panneauOuvert: Etat.panneau !== "" || menu.ouvert
+    readonly property bool surBureauVide: Parametres.valeur("barre.transparenteSurBureauVide") && !panneauOuvert && !Adaptatif.contactSur(screen)
+    readonly property real alphaCible: surBureauVide ? 0 : (panneauOuvert ? 1 : Parametres.valeur("barre.opacite"))
     property real alphaFond: alphaCible
     property real marge: flottante ? Theme.espaceMoyen : 0
     readonly property int basOmbre: 12          // place sous la barre flottante pour son ombre
@@ -77,7 +79,7 @@ PanelWindow {
         Behavior on border.width {
             NumberAnimation { duration: Theme.dureeNormale; easing.type: Theme.courbeDouce }
         }
-        layer.enabled: racine.flottante && racine.alphaFond > 0.05
+        layer.enabled: racine.flottante && Parametres.valeur("barre.ombre") && racine.alphaFond > 0.05
         layer.effect: MultiEffect {
             shadowEnabled: true
             shadowColor: "#000000"
@@ -143,7 +145,9 @@ PanelWindow {
                 onClique: Etat.basculer("lanceur")
             }
 
-            Bureaux {}
+            Bureaux {
+                menu: menu
+            }
 
             Pli {
                 montre: Parametres.valeur("barre.taches")
@@ -184,7 +188,9 @@ PanelWindow {
 
             Pli {
                 montre: Parametres.valeur("barre.tray")
-                Tray {}
+                Tray {
+                    menu: menu
+                }
             }
 
             BoutonIcone {

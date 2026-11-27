@@ -19,7 +19,9 @@ Item {
         precision: racine.secondes ? SystemClock.Seconds : SystemClock.Minutes
     }
 
-    readonly property string heure: Qt.formatDateTime(horloge.date, racine.secondes ? "HH:mm:ss" : "HH:mm")
+    readonly property bool h24: Parametres.valeur("barre.format24h")
+    readonly property string modeDate: Parametres.valeur("barre.date")
+    readonly property string heure: Qt.formatDateTime(horloge.date, (h24 ? "HH:mm" : "h:mm") + (racine.secondes ? ":ss" : "") + (h24 ? "" : " AP"))
 
     Rectangle {
         anchors.centerIn: parent
@@ -46,7 +48,8 @@ Item {
 
         Text {
             anchors.verticalCenter: parent.verticalCenter
-            text: Qt.locale("fr_FR").toString(horloge.date, "ddd d MMM") + "   "
+            visible: racine.modeDate !== "aucune"
+            text: racine.modeDate === "aucune" ? "" : Qt.locale("fr_FR").toString(horloge.date, racine.modeDate === "longue" ? "dddd d MMMM" : "ddd d MMM") + "   "
             color: racine.actif ? Theme.surPrimaryContainer : Theme.texte
             font.family: Theme.policeTexte
             font.weight: Font.Medium

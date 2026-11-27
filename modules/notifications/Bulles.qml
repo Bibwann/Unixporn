@@ -14,11 +14,11 @@ PanelWindow {
     exclusionMode: ExclusionMode.Ignore
     anchors {
         top: true
-        right: true
+        right: Parametres.valeur("notifications.position") === "droite"
     }
     margins {
         top: Theme.hauteurBarre + Theme.espaceMoyen
-        right: Theme.espaceGrand
+        right: Parametres.valeur("notifications.position") === "droite" ? Theme.espaceGrand : 0
     }
     implicitWidth: 380
     // fenêtre exactement à la taille des bulles : une fenêtre transparente plus grande serait floutée par KWin

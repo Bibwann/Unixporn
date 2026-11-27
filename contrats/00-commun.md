@@ -1,7 +1,7 @@
 # Règles communes aux contrats 4 à 7 (lot « fluidité et personnalisation »)
 
 ## Contexte
-basti-shell : shell Quickshell 0.3.2 (git) écrit de zéro, par-dessus KWin (Plasma 6.8, Wayland). Il tourne comme service : `systemctl --user restart basti-shell` le relance (c'est le shell réel de Bastien, il le voit en direct). Barre pleine largeur collée **en haut**, panneaux qui descendent dessous. Lis `contrats/1-barre.md` puis le code (`shell.qml`, `services/`, `bar/`, `modules/`).
+basti-shell : shell Quickshell 0.3.2 (git) écrit de zéro, par-dessus KWin (Plasma 6.8, Wayland). Il tourne comme service (c'est le shell réel de Bastien, il le voit en direct) et se recharge tout seul à chaque enregistrement de fichier. Barre pleine largeur collée **en haut**, panneaux qui descendent dessous. Lis `contrats/1-barre.md` puis le code (`shell.qml`, `services/`, `bar/`, `modules/`).
 
 Demande de Bastien : « améliore la sensation et la fluidité, de l'animation de fou, un moyen de personnaliser ce thème avec des sous-options (couleur, bordures, animations…), et qu'il s'adapte à la fenêtre actuelle avec une option ». Il juge au ressenti : tout doit être fluide (pas de saut, pas de saccade, pas de clignotement), cohérent, soigné.
 
@@ -26,7 +26,8 @@ Demande de Bastien : « améliore la sensation et la fluidité, de l'animation d
 Aucune commande git, aucune installation, pas de sudo. Ne lis pas `~/.local/opt/caelestia` ni `~/.local/share/ui-caelestia`. Ne touche qu'aux fichiers de ton contrat. Quatre agents travaillent en même temps : n'édite jamais les fichiers d'un autre ; `shell.qml` seulement par insertion minimale (Edit sur une ligne, relu juste avant). Ne déclenche aucune action d'alimentation. Ne tue que les processus `qs` que tu as lancés toi-même.
 
 ## Vérification
-- Instance de test isolée : `qs -p /home/basti/.config/quickshell/basti-shell` lance une **deuxième** instance par-dessus le shell réel (doublons visibles, normal) ; préfère `systemctl --user restart basti-shell` puis `journalctl --user -u basti-shell --since -20s -o cat | grep -E "WARN|ERROR" | grep -v desktopentry` : aucune ligne venant de tes fichiers. Les autres agents relancent aussi le service : en cas d'erreur dans un fichier qui n'est pas à toi, attends 1 min et relance.
+- **Interdit absolu : `systemctl --user restart/stop basti-shell`.** Arrêter le service retire le serveur de notifications au bureau de Bastien et fait planter son navigateur. Quickshell recharge la config tout seul à chaque enregistrement de fichier ; lis les erreurs avec `journalctl --user -u basti-shell --since -20s -o cat | grep -E "WARN|ERROR" | grep -v desktopentry`. Pour un essai isolé : config de test dans `/tmp/claude-1000/` sans NotificationServer ni SystemTray.
+- Instance de test isolée : `qs -p /home/basti/.config/quickshell/basti-shell` lance une **deuxième** instance par-dessus le shell réel (doublons visibles, normal) ; après enregistrement, `journalctl --user -u basti-shell --since -20s -o cat | grep -E "WARN|ERROR" | grep -v desktopentry` : aucune ligne venant de tes fichiers. Les autres agents relancent aussi le service : en cas d'erreur dans un fichier qui n'est pas à toi, attends 1 min et relance.
 - IPC : `qs ipc --pid $(systemctl --user show -p MainPID --value basti-shell) call panneaux basculer tableau` (ou `personnaliser`).
 - Changer un réglage pour tester : éditer `~/.config/basti-shell/reglages.json` (rechargé à chaud) ; **remets-le comme tu l'as trouvé** à la fin.
 - Captures : `spectacle -b -n -f -o /tmp/claude-1000/<nom>.png` puis lis l'image ; pour une animation, plusieurs captures espacées de 80 ms.

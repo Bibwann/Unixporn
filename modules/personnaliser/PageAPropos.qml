@@ -35,6 +35,6 @@ Page {
     }
     Ligne {
         titre: "Raccourcis"
-        description: "Meta : lanceur d'applications."
+        description: "Voir l'onglet « Bureaux et raccourcis »."
     }
 }

@@ -31,7 +31,28 @@ Singleton {
             "taches": true,
             "tray": true,
             "horloge": "centre",          // centre | droite
-            "secondes": false
+            "secondes": false,
+            "format24h": true,            // false : 12 h avec AM/PM
+            "date": "courte",             // courte | longue | aucune : date à côté de l'heure
+            "tailleIcones": 22,           // icônes des tâches (celles de la zone de notification : 4 px de moins)
+            "espacementIcones": 2,        // espace entre icônes (px)
+            "indicateurAppli": "trait",   // trait | point | fond : marque de l'appli active
+            "ombre": true                 // ombre de la barre flottante
+        },
+        "bureaux": {
+            "numeros": false,             // numéro du bureau affiché dans la pastille active
+            "style": "pastilles"          // pastilles | chiffres | points
+        },
+        "tableau": {
+            "largeur": 420                // largeur du tableau de bord (px)
+        },
+        "notifications": {
+            "duree": 6,                   // secondes d'affichage quand l'appli n'impose pas la sienne
+            "position": "droite"          // droite | centre (en haut)
+        },
+        "panneaux": {
+            "flouFond": true,             // flou du bureau derrière un panneau ou un menu ouvert
+            "voile": 0.15                 // opacité du voile noir derrière (0 à 0.5)
         },
         "bordures": {
             "rayon": 14,                  // panneaux et cartes du shell

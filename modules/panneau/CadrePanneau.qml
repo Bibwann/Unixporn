@@ -92,6 +92,18 @@ PanelWindow {
         }
     }
 
+    BackgroundEffect.blurRegion: voile.flou ? regionVoile : regionVide
+
+    Region {
+        id: regionVoile
+        item: voile
+    }
+    Region {
+        id: regionVide
+        width: 0
+        height: 0
+    }
+
     visible: ouvert || pHaut > 0.001
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
@@ -131,11 +143,9 @@ PanelWindow {
             onClicked: Etat.fermer()
         }
 
-        // voile très léger derrière le panneau (niveau 2 et plus)
-        Rectangle {
-            anchors.fill: parent
-            color: "black"
-            opacity: Theme.niveauAnim >= 2 ? 0.15 * Math.max(0, Math.min(1, racine.pHaut)) : 0
+        Voile {
+            id: voile
+            progression: racine.pHaut
         }
 
         Item {

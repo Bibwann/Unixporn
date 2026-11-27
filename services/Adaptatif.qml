@@ -13,7 +13,12 @@ Singleton {
     readonly property bool barreFlottante: Parametres.valeur("barre.forme") === "flottante"
 
     // vrai si une fenêtre visible du bureau courant touche la barre de cet écran, ou est agrandie/plein écran
+    // aucun état reçu du pont (pas de bureau connu) : on ne sait rien, la barre reste pleine
+    readonly property bool etatRecu: Kwin.bureaux.length > 0
+
     function contactSur(ecran) {
+        if (!etatRecu)
+            return true;
         const seuil = (ecran ? ecran.y : 0) + Theme.hauteurBarre + (barreFlottante ? Theme.espaceMoyen * 2 : 0) + 4;
         return Kwin.fenetres.some(f => !f.reduite
             && (f.bureaux.length === 0 || f.bureaux.includes(Kwin.bureau))

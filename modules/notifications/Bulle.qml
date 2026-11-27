@@ -29,7 +29,7 @@ Item {
     readonly property string grandeIcone: image !== "" ? image : iconeAppli
 
     // temps d'affichage : celui demandé par l'appli (en secondes) sinon 6 s
-    readonly property int duree: (notif?.expireTimeout ?? 0) > 0 ? notif.expireTimeout * 1000 : 6000
+    readonly property int duree: (notif?.expireTimeout ?? 0) > 0 ? notif.expireTimeout * 1000 : Parametres.valeur("notifications.duree") * 1000
 
     width: ListView.view ? ListView.view.width : 380
     height: carte.y + carte.height

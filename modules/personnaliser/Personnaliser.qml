@@ -13,6 +13,8 @@ FloatingWindow {
     readonly property var onglets: [
         { "icone": "palette", "nom": "Couleurs", "page": "PageCouleurs.qml" },
         { "icone": "toolbar", "nom": "Barre", "page": "PageBarre.qml" },
+        { "icone": "desktop_windows", "nom": "Bureaux", "page": "PageBureaux.qml" },
+        { "icone": "web_asset", "nom": "Panneaux", "page": "PagePanneaux.qml" },
         { "icone": "rounded_corner", "nom": "Bordures", "page": "PageBordures.qml" },
         { "icone": "animation", "nom": "Animations", "page": "PageAnimations.qml" },
         { "icone": "text_fields", "nom": "Police", "page": "PagePolice.qml" },

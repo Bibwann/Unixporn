@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
+import qs.modules.panneau
 import qs.services
 
 // Menu contextuel maison : PopupWindow animée sous un élément, fermée par clic dehors ou Échap.
@@ -28,13 +29,34 @@ Item {
     PanelWindow {
         id: capteur
         screen: racine.ecran
-        visible: racine.ouvert
+        visible: racine.ouvert || voile.opacity > 0.002
         anchors { top: true; bottom: true; left: true; right: true }
         exclusionMode: ExclusionMode.Ignore
         color: "transparent"
         WlrLayershell.layer: WlrLayer.Top
         WlrLayershell.namespace: "basti-menu-capteur"
         WlrLayershell.keyboardFocus: racine.ouvert ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+
+        BackgroundEffect.blurRegion: voile.flou ? regionVoile : regionVide
+
+        Region {
+            id: regionVoile
+            item: voile
+        }
+        Region {
+            id: regionVide
+            width: 0
+            height: 0
+        }
+
+        Voile {
+            id: voile
+            progression: racine.ouvert ? 1 : 0
+
+            Behavior on progression {
+                NumberAnimation { duration: Theme.dureeRapide; easing.type: Theme.courbeDouce }
+            }
+        }
 
         Item {
             anchors.fill: parent

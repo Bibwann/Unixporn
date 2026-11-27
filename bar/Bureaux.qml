@@ -1,39 +1,108 @@
 import QtQuick
+import Quickshell
+import Quickshell.Wayland
 import qs.services
 
+// Pastilles des bureaux virtuels : un indicateur unique glisse de l'une à l'autre, les pastilles
+// apparaissent et disparaissent en largeur + fondu, un « + » se déplie au survol.
 Item {
     id: racine
 
-    readonly property int pas: 20
+    property var menu
+
+    readonly property int pas: 22
+    readonly property string style: Parametres.valeur("bureaux.style")
+    readonly property bool numeros: Parametres.valeur("bureaux.numeros") || style === "chiffres"
     readonly property int indexActif: Math.max(0, Kwin.bureaux.findIndex(b => b.id === Kwin.bureau))
-    readonly property real origine: (width - Kwin.bureaux.length * pas) / 2
 
-    property int precedent: 0
-    property real bordGauche: 0
-    property real bordDroit: 0
+    // modèle stable (réconcilié par identifiant) : une pastille retirée reste le temps de se replier
+    ListModel { id: modele }
+    property bool demarre: false
 
-    implicitWidth: Kwin.bureaux.length * pas + 2 * Theme.espaceMoyen
+    function synchroniser() {
+        const liste = Kwin.bureaux;
+        const ids = liste.map(b => b.id);
+        for (let i = 0; i < modele.count; i++) {
+            if (!ids.includes(modele.get(i).ident) && modele.get(i).vivant)
+                modele.setProperty(i, "vivant", false);
+        }
+        let position = 0;
+        liste.forEach(b => {
+            let j = -1;
+            for (let k = 0; k < modele.count; k++) {
+                if (modele.get(k).ident === b.id) {
+                    j = k;
+                    break;
+                }
+            }
+            if (j < 0) {
+                modele.insert(Math.min(position, modele.count), { "ident": b.id, "nom": b.nom, "vivant": true, "neuf": demarre });
+            } else {
+                modele.setProperty(j, "nom", b.nom);
+                modele.setProperty(j, "vivant", true);
+                position = j + 1;
+            }
+            if (j < 0)
+                position++;
+        });
+    }
+
+    function retirer(ident) {
+        for (let i = 0; i < modele.count; i++) {
+            if (modele.get(i).ident === ident && !modele.get(i).vivant) {
+                modele.remove(i);
+                return;
+            }
+        }
+    }
+
+    Component.onCompleted: {
+        synchroniser();
+        demarre = true;
+        placer();
+    }
+    Connections {
+        target: Kwin
+        function onBureauxChanged() { racine.synchroniser(); }
+    }
+
+    // survol de toute la zone : le « + » se déplie
+    HoverHandler { id: survol }
+    property real largeurPlus: survol.hovered ? 22 : 0
+    Behavior on largeurPlus {
+        NumberAnimation { duration: Theme.dureeNormale; easing.type: Theme.courbe; easing.overshoot: Theme.rebond }
+    }
+
+    implicitWidth: rangee.width + Math.max(0, largeurPlus) + 2 * Theme.espaceMoyen
     implicitHeight: Theme.hauteurBarre
 
     function decaler(sens) {
         const liste = Kwin.bureaux;
-        if (liste.length < 2)
+        if (liste.length < 2 || limite.running)
             return;
+        limite.restart();
         const suivant = (indexActif + sens + liste.length) % liste.length;
         Kwin.allerAuBureau(liste[suivant].id);
     }
 
+    Timer { id: limite; interval: 140 }
+
     // un seul indicateur : son bord avant part vite, son bord arrière suit (il s'étire pendant le trajet)
+    property real xActif: 0
+    property real largeurActif: pas
+    property real precedent: 0
+    property real bordGauche: 0
+    property real bordDroit: 0
     property bool versDroite: true
+
     function placer() {
-        versDroite = indexActif >= precedent;
-        precedent = indexActif;
-        bordGauche = origine + indexActif * pas;
-        bordDroit = bordGauche + pas;
+        versDroite = xActif >= precedent;
+        precedent = xActif;
+        bordGauche = rangee.x + xActif;
+        bordDroit = bordGauche + largeurActif;
     }
-    onIndexActifChanged: placer()
-    onOrigineChanged: placer()
-    Component.onCompleted: placer()
+    onXActifChanged: placer()
+    onLargeurActifChanged: placer()
 
     readonly property int dureeAvant: Theme.niveauAnim >= 3 ? Theme.dureeRapide : Theme.dureeNormale
     readonly property int dureeArriere: Theme.niveauAnim >= 3 ? Theme.dureeNormale * 1.4 : Theme.dureeNormale
@@ -51,45 +120,150 @@ Item {
         }
     }
 
-    Repeater {
-        model: Kwin.bureaux
+    // champ de renommage en place
+    property string renommeId: ""
+    property real renommeX: 0
+    property real renommeY: 0
 
-        Rectangle {
-            id: pastille
-            required property var modelData
-            required property int index
+    function renommer(ident, item) {
+        const fenetre = QsWindow.window;
+        const p = item.mapToItem(null, 0, item.height);
+        renommeX = p.x + (fenetre ? fenetre.margins.left : 0);
+        renommeY = p.y + (fenetre ? fenetre.margins.top : 0) + 4;
+        const b = Kwin.bureaux.find(x => x.id === ident);
+        saisie.text = b ? b.nom : "";
+        renommeId = ident;
+    }
 
-            x: racine.origine + index * racine.pas + (racine.pas - width) / 2
-            anchors.verticalCenter: parent.verticalCenter
-            width: 8
-            height: 8
-            radius: 4
-            color: zone.containsMouse ? Theme.outline : Theme.outlineVariant
+    function validerNom() {
+        if (renommeId === "")
+            return;
+        const nom = saisie.text.trim();
+        if (nom !== "")
+            Kwin.renommerBureau(renommeId, nom);
+        renommeId = "";
+    }
 
-            Behavior on color {
-                ColorAnimation { duration: Theme.dureeNormale; easing.type: Theme.courbeDouce }
-            }
-            Behavior on x {
-                NumberAnimation { duration: Theme.dureeNormale; easing.type: Theme.courbeDouce }
-            }
+    Row {
+        id: rangee
+        x: Theme.espaceMoyen
+        height: parent.height
 
-            MouseArea {
-                id: zone
-                anchors.centerIn: parent
-                width: racine.pas
-                height: racine.height
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: Kwin.allerAuBureau(pastille.modelData.id)
+        Repeater {
+            model: modele
+
+            Item {
+                id: pastille
+                required property int index
+                required property string ident
+                required property string nom
+                required property bool vivant
+                required property bool neuf
+
+                property bool entre: !neuf
+                property real vivantPresence: (vivant && entre) ? 1 : 0
+                readonly property bool actif: ident === Kwin.bureau
+                readonly property int nbFenetres: Kwin.fenetres.filter(f => f.bureaux.length === 0 || f.bureaux.includes(ident)).length
+                readonly property bool menuOuvert: racine.menu !== undefined && racine.menu !== null && racine.menu.ouvert && racine.menu.cible === pastille
+
+                width: racine.pas * Math.max(0, vivantPresence)
+                implicitWidth: width
+                height: parent.height
+
+                Component.onCompleted: entre = true
+
+                Behavior on vivantPresence {
+                    NumberAnimation {
+                        duration: Theme.dureeNormale
+                        easing.type: pastille.vivant ? Theme.courbe : Theme.courbeDouce
+                        easing.overshoot: Theme.rebond
+                    }
+                }
+                onVivantPresenceChanged: {
+                    if (!vivant && vivantPresence < 0.002)
+                        Qt.callLater(() => racine.retirer(pastille.ident));
+                }
+
+                Binding {
+                    target: racine
+                    property: "xActif"
+                    value: pastille.x
+                    when: pastille.actif && pastille.vivant
+                }
+                Binding {
+                    target: racine
+                    property: "largeurActif"
+                    value: pastille.width
+                    when: pastille.actif && pastille.vivant
+                }
+
+                Text {
+                    anchors.centerIn: parent
+                    visible: racine.style === "chiffres"
+                    text: pastille.index + 1
+                    opacity: Math.min(1, Math.max(0, pastille.vivantPresence))
+                    color: (zone.containsMouse || pastille.menuOuvert) ? Theme.texte : Theme.texteSecondaire
+                    font.family: Theme.policeTexte
+                    font.pixelSize: 11
+                    font.weight: Font.Medium
+                    renderType: Text.NativeRendering
+                }
+
+                Rectangle {
+                    visible: racine.style !== "chiffres"
+                    anchors.centerIn: parent
+                    width: 8
+                    height: 8
+                    radius: 4
+                    opacity: Math.min(1, Math.max(0, pastille.vivantPresence))
+                    scale: Math.max(0, pastille.vivantPresence)
+                    color: (zone.containsMouse || pastille.menuOuvert) ? Theme.outline : Theme.outlineVariant
+
+                    Behavior on color {
+                        ColorAnimation { duration: Theme.dureeNormale; easing.type: Theme.courbeDouce }
+                    }
+                }
+
+                MouseArea {
+                    id: zone
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    enabled: pastille.vivant
+                    acceptedButtons: Qt.LeftButton | Qt.RightButton
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: mouse => {
+                        if (mouse.button === Qt.LeftButton) {
+                            Kwin.allerAuBureau(pastille.ident);
+                            return;
+                        }
+                        if (!racine.menu)
+                            return;
+                        racine.menu.cible = pastille;
+                        racine.menu.ouvrir(pastille, [
+                            { "icone": "edit", "texte": "Renommer", "action": () => racine.renommer(pastille.ident, pastille) },
+                            { "icone": "add", "texte": "Nouveau bureau", "action": () => Kwin.creerBureau("") },
+                            { "sep": true },
+                            { "icone": "delete", "texte": "Supprimer", "danger": true, "desactive": Kwin.bureaux.length < 2, "action": () => Kwin.supprimerBureau(pastille.ident) }
+                        ], 0, pastille.height + 4);
+                    }
+                }
+
+                Bulle {
+                    cible: pastille
+                    visible: zone.containsMouse && !pastille.menuOuvert && racine.renommeId === ""
+                    texte: pastille.nom + " · " + pastille.nbFenetres + (pastille.nbFenetres > 1 ? " fenêtres" : " fenêtre")
+                }
             }
         }
     }
 
+    // indicateur actif (avec le numéro du bureau si bureaux.numeros)
     Rectangle {
-        x: racine.bordGauche + 1
-        width: Math.max(8, racine.bordDroit - racine.bordGauche - 2)
-        height: 8
-        radius: 4
+        id: indicateur
+        x: racine.style === "points" ? (racine.bordGauche + racine.bordDroit) / 2 - width / 2 : racine.bordGauche + 1
+        width: racine.style === "points" ? 8 : Math.max(racine.numeros ? 16 : 8, racine.bordDroit - racine.bordGauche - 2)
+        height: racine.numeros ? 16 : 8
+        radius: height / 2
         anchors.verticalCenter: parent.verticalCenter
         color: Theme.primary
         visible: Kwin.bureaux.length > 0
@@ -97,10 +271,125 @@ Item {
         Behavior on color {
             ColorAnimation { duration: Theme.dureeNormale; easing.type: Theme.courbeDouce }
         }
+        Behavior on height {
+            NumberAnimation { duration: Theme.dureeNormale; easing.type: Theme.courbe; easing.overshoot: Theme.rebond }
+        }
+
+        Text {
+            anchors.centerIn: parent
+            text: racine.indexActif + 1
+            color: Theme.surPrimary
+            font.family: Theme.policeTexte
+            font.pixelSize: 11
+            font.weight: Font.Medium
+            renderType: Text.NativeRendering
+            opacity: racine.numeros ? 1 : 0
+
+            Behavior on opacity {
+                NumberAnimation { duration: Theme.dureeNormale; easing.type: Theme.courbeDouce }
+            }
+        }
+    }
+
+    // « + » : se déplie au survol de la zone
+    Item {
+        id: plus
+        x: rangee.x + rangee.width
+        width: Math.max(0, racine.largeurPlus)
+        height: parent.height
+        clip: true
+
+        Rectangle {
+            anchors.centerIn: parent
+            width: 18
+            height: 18
+            radius: zonePlus.containsMouse ? 6 : 9
+            color: zonePlus.containsMouse ? Theme.surfaceContainerHighest : "transparent"
+            opacity: Math.max(0, Math.min(1, racine.largeurPlus / 22))
+            scale: zonePlus.pressed ? 0.85 : 1
+
+            Behavior on color {
+                ColorAnimation { duration: Theme.dureeRapide; easing.type: Theme.courbeDouce }
+            }
+            Behavior on radius {
+                NumberAnimation { duration: Theme.dureeRapide; easing.type: Theme.courbeDouce }
+            }
+            Behavior on scale {
+                NumberAnimation { duration: Theme.dureeRapide; easing.type: Theme.courbe; easing.overshoot: Theme.rebond }
+            }
+
+            Text {
+                anchors.centerIn: parent
+                text: "add"
+                color: Theme.texteSecondaire
+                font.family: Theme.policeIcones
+                font.pixelSize: 16
+                renderType: Text.NativeRendering
+            }
+        }
+
+        MouseArea {
+            id: zonePlus
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: Kwin.creerBureau("")
+        }
     }
 
     WheelHandler {
         acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
         onWheel: event => racine.decaler(event.angleDelta.y < 0 ? 1 : -1)
+    }
+
+    // capteur + champ de renommage : Entrée valide, Échap annule, un clic dehors valide
+    PanelWindow {
+        screen: QsWindow.window ? QsWindow.window.screen : null
+        visible: racine.renommeId !== ""
+        anchors { top: true; bottom: true; left: true; right: true }
+        exclusionMode: ExclusionMode.Ignore
+        color: "transparent"
+        WlrLayershell.layer: WlrLayer.Top
+        WlrLayershell.namespace: "basti-renommer"
+        WlrLayershell.keyboardFocus: racine.renommeId !== "" ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+
+        onVisibleChanged: if (visible) saisie.forceActiveFocus()
+
+        MouseArea {
+            anchors.fill: parent
+            acceptedButtons: Qt.AllButtons
+            onPressed: racine.validerNom()
+        }
+
+        Rectangle {
+            x: Math.max(8, racine.renommeX - 8)
+            y: racine.renommeY
+            width: 200
+            height: 38
+            radius: Theme.rayonMoyen
+            color: Theme.surfaceContainer
+            border.width: 1
+            border.color: Theme.primary
+
+            TextInput {
+                id: saisie
+                anchors.fill: parent
+                anchors.leftMargin: Theme.espaceMoyen
+                anchors.rightMargin: Theme.espaceMoyen
+                verticalAlignment: TextInput.AlignVCenter
+                color: Theme.texte
+                selectionColor: Theme.primary
+                selectedTextColor: Theme.surPrimary
+                font.family: Theme.policeTexte
+                font.pixelSize: 13
+                renderType: Text.NativeRendering
+                clip: true
+                selectByMouse: true
+                maximumLength: 40
+                onAccepted: racine.validerNom()
+                Keys.onEscapePressed: racine.renommeId = ""
+                onVisibleChanged: if (visible) { forceActiveFocus(); selectAll(); }
+            }
+        }
     }
 }

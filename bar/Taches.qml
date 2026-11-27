@@ -12,7 +12,7 @@ ListView {
 
     orientation: ListView.Horizontal
     interactive: false
-    spacing: 2
+    spacing: Parametres.valeur("barre.espacementIcones")
     width: contentWidth
     height: Theme.hauteurBarre
     model: modele
@@ -66,7 +66,7 @@ ListView {
         Binding {
             target: racine
             property: "xActif"
-            value: x + (width - 18) / 2
+            value: x + width / 2
             when: active
         }
     }
@@ -92,16 +92,17 @@ ListView {
     }
     move: displaced
 
-    // indicateur de l'appli active : un seul trait qui glisse sous l'icône
+    // indicateur de l'appli active (barre.indicateurAppli) : un seul trait ou point qui glisse sous l'icône
     Rectangle {
+        readonly property string style: Parametres.valeur("barre.indicateurAppli")
         z: 2
-        y: racine.height - height
-        height: 3
-        width: 18
-        radius: 2
-        x: racine.xActif
+        height: style === "point" ? 5 : 3
+        width: style === "point" ? 5 : 18
+        y: racine.height - height - (style === "point" ? 2 : 0)
+        radius: height / 2
+        x: racine.xActif - width / 2
         color: Theme.primary
-        opacity: racine.aActif ? 1 : 0
+        opacity: racine.aActif && style !== "fond" ? 1 : 0
 
         Behavior on x {
             NumberAnimation { duration: Theme.dureeNormale; easing.type: Theme.courbe; easing.overshoot: Theme.rebond }
