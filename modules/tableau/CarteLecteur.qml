@@ -1,0 +1,169 @@
+import QtQuick
+import Quickshell.Services.Mpris
+import qs.services
+
+Carte {
+    id: racine
+
+    readonly property var lecteur: Mpris.players.values.find(p => p.isPlaying) ?? Mpris.players.values[0] ?? null
+
+    visible: lecteur !== null
+
+    function formater(secondes) {
+        const s = Math.max(0, Math.floor(secondes));
+        return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+    }
+
+    Timer {
+        interval: 1000
+        repeat: true
+        running: racine.visible && racine.lecteur !== null && racine.lecteur.isPlaying
+        onTriggered: racine.lecteur.positionChanged()
+    }
+
+    Rectangle {
+        id: pochette
+        width: 72
+        height: 72
+        radius: Theme.rayonMoyen
+        color: Theme.surfaceContainerHigh
+        clip: true
+
+        Image {
+            id: image
+            anchors.fill: parent
+            source: racine.lecteur?.trackArtUrl ?? ""
+            fillMode: Image.PreserveAspectCrop
+            asynchronous: true
+            visible: status === Image.Ready
+        }
+
+        Text {
+            anchors.centerIn: parent
+            visible: image.status !== Image.Ready
+            text: "music_note"
+            color: Theme.texteSecondaire
+            font.family: Theme.policeIcones
+            font.pixelSize: 30
+        }
+    }
+
+    Column {
+        anchors.left: pochette.right
+        anchors.leftMargin: Theme.espaceGrand
+        anchors.right: parent.right
+        anchors.verticalCenter: pochette.verticalCenter
+        spacing: 2
+
+        Text {
+            width: parent.width
+            text: racine.lecteur?.trackTitle ?? ""
+            elide: Text.ElideRight
+            color: Theme.texte
+            font.family: Theme.policeTexte
+            renderType: Text.NativeRendering
+            font.weight: Font.Medium
+            font.pixelSize: 16
+        }
+
+        Text {
+            width: parent.width
+            text: racine.lecteur?.trackArtist ?? ""
+            elide: Text.ElideRight
+            color: Theme.texteSecondaire
+            font.family: Theme.policeTexte
+            renderType: Text.NativeRendering
+            font.pixelSize: 13
+        }
+    }
+
+    Item {
+        id: progression
+        anchors.top: pochette.bottom
+        anchors.topMargin: Theme.espaceGrand
+        width: parent.width
+        height: 16
+
+        readonly property real fraction: racine.lecteur && racine.lecteur.lengthSupported && racine.lecteur.length > 0
+            ? Math.min(1, racine.lecteur.position / racine.lecteur.length) : 0
+
+        Rectangle {
+            anchors.verticalCenter: parent.verticalCenter
+            width: parent.width
+            height: 6
+            radius: 3
+            color: Theme.surfaceContainerHighest
+
+            Rectangle {
+                width: parent.width * progression.fraction
+                height: parent.height
+                radius: 3
+                color: Theme.primary
+
+                Behavior on width {
+                    NumberAnimation { duration: 900; easing.type: Easing.Linear }
+                }
+            }
+        }
+    }
+
+    Row {
+        id: temps
+        anchors.top: progression.bottom
+        width: parent.width
+        visible: racine.lecteur !== null && racine.lecteur.lengthSupported
+
+        Text {
+            width: parent.width / 2
+            text: racine.lecteur ? racine.formater(racine.lecteur.position) : ""
+            color: Theme.outline
+            font.family: Theme.policeTexte
+            renderType: Text.NativeRendering
+            font.pixelSize: 11
+        }
+
+        Text {
+            width: parent.width / 2
+            horizontalAlignment: Text.AlignRight
+            text: racine.lecteur ? racine.formater(racine.lecteur.length) : ""
+            color: Theme.outline
+            font.family: Theme.policeTexte
+            renderType: Text.NativeRendering
+            font.pixelSize: 11
+        }
+    }
+
+    Row {
+        anchors.top: temps.bottom
+        anchors.topMargin: Theme.espaceMoyen
+        anchors.horizontalCenter: parent.horizontalCenter
+        spacing: Theme.espaceGrand
+
+        BoutonRond {
+            anchors.verticalCenter: parent.verticalCenter
+            icone: "skip_previous"
+            tailleIcone: 26
+            actif: racine.lecteur?.canGoPrevious ?? false
+            onClique: racine.lecteur.previous()
+        }
+
+        BoutonRond {
+            width: 52
+            height: 52
+            icone: racine.lecteur?.isPlaying ? "pause" : "play_arrow"
+            tailleIcone: 30
+            couleurIcone: Theme.surPrimary
+            couleurFond: Theme.primary
+            actif: racine.lecteur?.canTogglePlaying ?? false
+            onClique: racine.lecteur.togglePlaying()
+        }
+
+        BoutonRond {
+            anchors.verticalCenter: parent.verticalCenter
+            icone: "skip_next"
+            tailleIcone: 26
+            actif: racine.lecteur?.canGoNext ?? false
+            onClique: racine.lecteur.next()
+        }
+    }
+}
