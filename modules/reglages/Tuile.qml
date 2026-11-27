@@ -12,6 +12,11 @@ Item {
     signal clique
 
     implicitHeight: 64
+
+    onActiveChanged: {
+        if (Theme.niveauAnim >= 2 && active)
+            rebond.restart();
+    }
     opacity: disponible ? 1 : 0.4
 
     Rectangle {
@@ -37,11 +42,27 @@ Item {
             spacing: Theme.espaceMoyen
 
             Text {
+                id: pictogramme
+
                 anchors.verticalCenter: parent.verticalCenter
                 text: racine.icone
                 color: racine.active ? Theme.surPrimaryContainer : Theme.texte
                 font.family: Theme.policeIcones
                 font.pixelSize: 24
+
+                // à l'activation : petit rebond (niveau 2), tour complet en plus (niveau 3)
+                SequentialAnimation {
+                    id: rebond
+
+                    ParallelAnimation {
+                        NumberAnimation { target: pictogramme; property: "scale"; to: 0.6; duration: 0 }
+                        NumberAnimation { target: pictogramme; property: "rotation"; to: Theme.niveauAnim >= 3 ? -180 : -25; duration: 0 }
+                    }
+                    ParallelAnimation {
+                        NumberAnimation { target: pictogramme; property: "scale"; to: 1; duration: Theme.dureeNormale * 1.5; easing.type: Easing.OutBack; easing.overshoot: Theme.rebond + 1 }
+                        NumberAnimation { target: pictogramme; property: "rotation"; to: 0; duration: Theme.dureeNormale * 1.5; easing.type: Easing.OutBack; easing.overshoot: Theme.rebond }
+                    }
+                }
 
                 Behavior on color {
                     ColorAnimation { duration: Theme.dureeNormale; easing.type: Theme.courbeDouce }

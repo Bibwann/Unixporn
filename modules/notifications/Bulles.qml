@@ -6,6 +6,9 @@ import qs.services
 PanelWindow {
     id: racine
 
+    // vrai tant qu'une bulle est affichée ou en train de sortir
+    property bool occupee: false
+
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "basti-notifications"
     exclusionMode: ExclusionMode.Ignore
@@ -18,14 +21,30 @@ PanelWindow {
         right: Theme.espaceGrand
     }
     implicitWidth: 380
-    // fenêtre à la taille des bulles : une fenêtre transparente plus grande serait floutée par KWin
+    // fenêtre exactement à la taille des bulles : une fenêtre transparente plus grande serait floutée par KWin
     implicitHeight: Math.max(1, vue.contentHeight)
-    visible: vue.count > 0
+    visible: occupee
     color: "transparent"
-    mask: Region { item: vue }
+    mask: Region { item: zoneBulles }
+
+    Timer {
+        id: retombee
+
+        interval: Theme.dureeNormale + 60
+        onTriggered: racine.occupee = vue.count > 0
+    }
 
     ListModel {
         id: modele
+
+        onCountChanged: {
+            if (count > 0) {
+                racine.occupee = true;
+                retombee.stop();
+            } else {
+                retombee.restart();
+            }
+        }
     }
 
     function retirer(id) {
@@ -35,6 +54,18 @@ PanelWindow {
                 return;
             }
         }
+    }
+
+    // nombre de bulles de la même appli situées au-dessus de la bulle i
+    function rangDe(i, total) {
+        const nom = Notifs.trouver(modele.get(i)?.nid)?.appName ?? "";
+        let rang = 0;
+        for (let j = i - 1; j >= 0 && nom !== ""; j--) {
+            if ((Notifs.trouver(modele.get(j).nid)?.appName ?? "") !== nom)
+                break;
+            rang++;
+        }
+        return rang;
     }
 
     Connections {
@@ -57,37 +88,69 @@ PanelWindow {
         }
     }
 
-    ListView {
-        id: vue
+    Item {
+        id: zoneBulles
 
         width: parent.width
-        height: contentHeight
-        interactive: false
-        model: modele
-        spacing: 0
+        height: vue.contentHeight
 
-        add: Transition {
-            ParallelAnimation {
-                NumberAnimation { property: "x"; from: 400; duration: Theme.dureeNormale; easing.type: Theme.courbeEmphase.type; easing.bezierCurve: Theme.courbeEmphase.bezierCurve }
-                NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Theme.dureeNormale }
+        // la liste est plus haute que la fenêtre (le contenu est rogné par la fenêtre) :
+        // une liste de hauteur nulle ne crée aucun délégué, donc aucune bulle
+        ListView {
+            id: vue
+
+            width: parent.width
+            height: 1200
+            interactive: false
+            model: modele
+            spacing: 0
+
+            add: Transition {
+                ParallelAnimation {
+                    NumberAnimation {
+                        property: "x"
+                        from: 400
+                        to: 0
+                        duration: Theme.dureeNormale
+                        easing.type: Theme.courbeEmphase.type
+                        easing.bezierCurve: Theme.courbeEmphase.bezierCurve
+                    }
+                    NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Theme.dureeNormale; easing.type: Theme.courbeDouce }
+                    NumberAnimation {
+                        property: "scale"
+                        from: Theme.niveauAnim >= 2 ? 0.88 : 1
+                        to: 1
+                        duration: Theme.dureeNormale * 1.3
+                        easing.type: Theme.courbe
+                        easing.overshoot: Theme.rebond
+                    }
+                }
             }
-        }
-        remove: Transition {
-            ParallelAnimation {
-                NumberAnimation { property: "x"; to: 400; duration: Theme.dureeNormale; easing.type: Theme.courbe }
-                NumberAnimation { property: "opacity"; to: 0; duration: Theme.dureeNormale }
+            remove: Transition {
+                ParallelAnimation {
+                    NumberAnimation { property: "x"; to: 400; duration: Theme.dureeNormale; easing.type: Easing.InCubic }
+                    NumberAnimation { property: "opacity"; to: 0; duration: Theme.dureeNormale }
+                }
             }
-        }
-        displaced: Transition {
-            NumberAnimation { properties: "y"; duration: Theme.dureeNormale; easing.type: Theme.courbeEmphase.type; easing.bezierCurve: Theme.courbeEmphase.bezierCurve }
-        }
+            displaced: Transition {
+                NumberAnimation {
+                    properties: "x,y"
+                    duration: Theme.dureeNormale
+                    easing.type: Theme.courbeEmphase.type
+                    easing.bezierCurve: Theme.courbeEmphase.bezierCurve
+                }
+            }
 
-        delegate: Bulle {
-            id: bulle
+            delegate: Bulle {
+                id: bulle
 
-            required property int nid
-            notif: Notifs.trouver(nid)
-            onFermer: racine.retirer(nid)
+                required property int index
+
+                notif: Notifs.trouver(nid)
+                rang: racine.rangDe(index, modele.count)
+                premiere: index === 0
+                onFermer: racine.retirer(nid)
+            }
         }
     }
 }

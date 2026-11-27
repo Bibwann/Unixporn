@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Shapes
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
@@ -26,13 +27,26 @@ PanelWindow {
     property bool modeNuit: false
     property real luminositeEnvoyee: -1
 
+    // ouverture en ressort depuis le bouton alimentation, fermeture plus courte
     Behavior on progression {
         NumberAnimation {
-            duration: Theme.dureeLente
-            easing.type: Theme.courbeEmphase.type
+            duration: racine.ouvert ? Theme.dureeLente : Theme.dureeNormale * 0.65
+            easing.type: racine.ouvert ? (Theme.niveauAnim >= 2 ? Theme.courbe : Easing.BezierSpline) : Easing.InOutCubic
             easing.bezierCurve: Theme.courbeEmphase.bezierCurve
+            easing.overshoot: Theme.rebond
         }
     }
+
+    // apparition en cascade du contenu (niveau 3) : 0 avant son tour, 1 une fois en place
+    function etape(i) {
+        if (Theme.niveauAnim < 3)
+            return 1;
+        return Math.max(0, Math.min(1, (progression - 0.2 - i * 0.07) / 0.45));
+    }
+
+    // le bouton alimentation est à 8 px du bord droit de l'écran, large de 34 px
+    readonly property int largeurBouton: 34
+    readonly property int margeBouton: Theme.espaceMoyen
 
     visible: progression > 0.001
     color: "transparent"
@@ -51,6 +65,7 @@ PanelWindow {
         if (ouvert) {
             lireLuminosite.running = true;
             lireNuit.running = true;
+            Notifs.toutMarquerLu();
         } else {
             for (let i = 0; i < puissance.children.length; i++)
                 puissance.children[i].reinitialiser?.();
@@ -143,6 +158,15 @@ PanelWindow {
         onClicked: Etat.fermer()
     }
 
+    Connections {
+        target: Notifs.liste
+
+        function onValuesChanged() {
+            if (racine.ouvert)
+                Notifs.toutMarquerLu();
+        }
+    }
+
     Item {
         id: zone
 
@@ -150,16 +174,46 @@ PanelWindow {
         focus: racine.ouvert
         Keys.onEscapePressed: Etat.fermer()
 
+        // coin inversé : raccord concave entre la barre et le bord gauche du panneau
+        Shape {
+            x: panneau.x - Theme.rayonGrand
+            y: 0
+            width: Theme.rayonGrand
+            height: Theme.rayonGrand
+            opacity: Math.max(0, Math.min(1, (racine.progression - 0.4) * 2.5))
+            preferredRendererType: Shape.CurveRenderer
+
+            ShapePath {
+                strokeWidth: -1
+                fillColor: Theme.surface
+                startX: 0
+                startY: 0
+                PathLine { x: Theme.rayonGrand; y: 0 }
+                PathLine { x: Theme.rayonGrand; y: Theme.rayonGrand }
+                PathArc {
+                    x: 0
+                    y: 0
+                    radiusX: Theme.rayonGrand
+                    radiusY: Theme.rayonGrand
+                    direction: PathArc.Counterclockwise
+                }
+            }
+        }
+
         Item {
             id: panneau
 
-            readonly property int largeurPanneau: 340
+            readonly property int largeurPleine: 340
+            readonly property real p: racine.progression
+            readonly property real hauteurPleine: contenu.implicitHeight + 2 * Theme.espaceGrand
 
-            width: largeurPanneau
-            height: contenu.implicitHeight + 2 * Theme.espaceGrand
             anchors.right: parent.right
-            y: -height * (1 - racine.progression)
-            opacity: racine.progression
+            anchors.rightMargin: Theme.niveauAnim >= 3 ? Math.max(0, racine.margeBouton * (1 - p)) : 0
+            // niveau 3 : naît à la taille du bouton ; niveau 2 : se déroule en ressort ; niveau 1 : glisse
+            width: Theme.niveauAnim >= 3 ? racine.largeurBouton + (largeurPleine - racine.largeurBouton) * p : largeurPleine
+            height: Theme.niveauAnim >= 2 ? Math.max(0, hauteurPleine * p) : hauteurPleine
+            y: Theme.niveauAnim >= 2 ? 0 : -height * (1 - p)
+            opacity: Theme.niveauAnim >= 2 ? Math.min(1, p * 4) : Math.min(1, p)
             clip: true
 
             Rectangle {
@@ -168,6 +222,8 @@ PanelWindow {
                 height: parent.height + Theme.rayonGrand
                 radius: Theme.rayonGrand
                 color: Theme.surface
+                border.width: Theme.epaisseurBordure
+                border.color: Theme.couleurBordure
             }
 
             MouseArea {
@@ -177,13 +233,15 @@ PanelWindow {
             ColumnLayout {
                 id: contenu
 
-                x: Theme.espaceGrand
+                x: panneau.width - panneau.largeurPleine + Theme.espaceGrand
                 y: Theme.espaceGrand
-                width: panneau.largeurPanneau - 2 * Theme.espaceGrand
+                width: panneau.largeurPleine - 2 * Theme.espaceGrand
                 spacing: Theme.espaceMoyen
 
                 Curseur {
                     Layout.fillWidth: true
+                    opacity: racine.etape(0)
+                    transform: Translate { y: (1 - racine.etape(0)) * 14 }
                     icone: racine.sortie?.audio?.muted ? "volume_off" : ((racine.sortie?.audio?.volume ?? 0) < 0.4 ? "volume_down" : "volume_up")
                     valeur: racine.sortie?.audio?.volume ?? 0
                     grise: racine.sortie?.audio?.muted ?? false
@@ -201,6 +259,8 @@ PanelWindow {
                 Curseur {
                     Layout.fillWidth: true
                     visible: racine.aLuminosite
+                    opacity: racine.etape(1)
+                    transform: Translate { y: (1 - racine.etape(1)) * 14 }
                     icone: "brightness_6"
                     valeur: racine.luminosite
                     onChange: v => {
@@ -211,6 +271,8 @@ PanelWindow {
 
                 GridLayout {
                     Layout.fillWidth: true
+                    opacity: racine.etape(2)
+                    transform: Translate { y: (1 - racine.etape(2)) * 14 }
                     columns: 2
                     columnSpacing: Theme.espaceMoyen
                     rowSpacing: Theme.espaceMoyen
@@ -253,9 +315,16 @@ PanelWindow {
                     }
                 }
 
+                CentreNotifs {
+                    Layout.fillWidth: true
+                    opacity: racine.etape(3)
+                    transform: Translate { y: (1 - racine.etape(3)) * 14 }
+                }
+
                 RowLayout {
                     Layout.fillWidth: true
                     visible: racine.aBatterie
+                    opacity: racine.etape(4)
                     spacing: Theme.espaceMoyen
 
                     Text {
@@ -275,10 +344,21 @@ PanelWindow {
                     }
                 }
 
+                BoutonLarge {
+                    Layout.fillWidth: true
+                    opacity: racine.etape(5)
+                    transform: Translate { y: (1 - racine.etape(5)) * 14 }
+                    icone: "palette"
+                    etiquette: "Personnaliser…"
+                    onClique: Etat.ouvrirPersonnaliser()
+                }
+
                 RowLayout {
                     id: puissance
 
                     Layout.fillWidth: true
+                    opacity: racine.etape(6)
+                    transform: Translate { y: (1 - racine.etape(6)) * 14 }
                     spacing: Theme.espaceMoyen
 
                     BoutonPuissance {

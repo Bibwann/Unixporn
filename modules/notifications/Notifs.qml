@@ -29,6 +29,11 @@ Singleton {
         recompter();
     }
 
+    function toutEffacer() {
+        for (const notif of [...serveur.trackedNotifications.values])
+            notif.dismiss();
+    }
+
     function trouver(id) {
         for (const notif of serveur.trackedNotifications.values)
             if (notif.id === id)
