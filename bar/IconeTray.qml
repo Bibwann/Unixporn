@@ -8,8 +8,8 @@ Item {
 
     required property SystemTrayItem item
 
-    implicitWidth: Theme.largeurBarre
-    implicitHeight: visible ? 28 : 0
+    implicitWidth: visible ? 28 : 0
+    implicitHeight: Theme.hauteurBarre
     visible: item.status !== Status.Passive
 
     Image {
@@ -33,8 +33,8 @@ Item {
         id: menu
         menu: racine.item.menu
         anchor.item: racine
-        anchor.edges: Edges.Right
-        anchor.gravity: Edges.Right
+        anchor.edges: Edges.Bottom
+        anchor.gravity: Edges.Bottom
     }
 
     MouseArea {

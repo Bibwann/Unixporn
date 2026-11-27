@@ -2,6 +2,8 @@ import QtQuick
 import Quickshell
 import qs.bar
 import qs.modules.lanceur
+import qs.modules.notifications
+import qs.modules.reglages
 import qs.modules.tableau
 import qs.services
 
@@ -17,6 +19,8 @@ ShellRoot {
 
     Lanceur {}
     Tableau {}
+    Reglages {}
+    Bulles {}
 
     // Emplacements des modules futurs, pilotés par Etat.panneau :
     // lanceur, tableau, reglages, notifications (dossier modules/).

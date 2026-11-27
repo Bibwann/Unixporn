@@ -5,8 +5,8 @@ import qs.services
 Item {
     id: racine
 
-    implicitWidth: Theme.largeurBarre
-    implicitHeight: 52
+    implicitWidth: libelle.implicitWidth + 2 * Theme.espaceGrand
+    implicitHeight: Theme.hauteurBarre
 
     signal clique
 
@@ -17,8 +17,8 @@ Item {
 
     Rectangle {
         anchors.centerIn: parent
-        width: 40
-        height: 46
+        width: parent.width
+        height: 32
         radius: zone.containsMouse ? Theme.rayonMoyen : Theme.rayonPetit
         color: zone.containsMouse ? Theme.surfaceContainerHigh : "transparent"
 
@@ -31,15 +31,14 @@ Item {
     }
 
     Text {
+        id: libelle
         anchors.centerIn: parent
-        horizontalAlignment: Text.AlignHCenter
-        text: Qt.formatDateTime(horloge.date, "HH\nmm")
+        text: Qt.locale("fr_FR").toString(horloge.date, "ddd d MMM") + "   " + Qt.formatDateTime(horloge.date, "HH:mm")
         color: Theme.texte
         font.family: Theme.policeTexte
         font.weight: Font.Medium
         renderType: Text.NativeRendering
-        font.pixelSize: 17
-        lineHeight: 0.95
+        font.pixelSize: 14
     }
 
     MouseArea {

@@ -1,7 +1,7 @@
 import QtQuick
 import qs.services
 
-Column {
+Row {
     spacing: 2
 
     Repeater {

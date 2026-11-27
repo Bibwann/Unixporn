@@ -8,8 +8,8 @@ Item {
     required property var fenetre
     readonly property bool active: fenetre.active
 
-    implicitWidth: Theme.largeurBarre
-    implicitHeight: 40
+    implicitWidth: 40
+    implicitHeight: Theme.hauteurBarre
 
     function cheminIcone() {
         const entree = (fenetre.appli ? DesktopEntries.heuristicLookup(fenetre.appli) : null)
@@ -20,8 +20,8 @@ Item {
 
     Rectangle {
         anchors.centerIn: parent
-        width: 36
-        height: 36
+        width: 34
+        height: 34
         radius: zone.containsMouse ? Theme.rayonMoyen : Theme.rayonPetit
         color: zone.containsMouse ? Theme.surfaceContainerHigh : "transparent"
 
@@ -34,17 +34,17 @@ Item {
     }
 
     Rectangle {
-        anchors.left: parent.left
-        anchors.verticalCenter: parent.verticalCenter
-        width: 3
-        height: racine.active ? 22 : 6
+        anchors.bottom: parent.bottom
+        anchors.horizontalCenter: parent.horizontalCenter
+        height: 3
+        width: racine.active ? 18 : 6
         radius: 2
-        topLeftRadius: 0
         bottomLeftRadius: 0
+        bottomRightRadius: 0
         color: Theme.primary
         opacity: racine.active ? 1 : 0
 
-        Behavior on height {
+        Behavior on width {
             NumberAnimation { duration: Theme.dureeNormale; easing.type: Theme.courbe }
         }
         Behavior on opacity {
@@ -54,8 +54,8 @@ Item {
 
     Image {
         anchors.centerIn: parent
-        width: 24
-        height: 24
+        width: 22
+        height: 22
         sourceSize: Qt.size(48, 48)
         source: racine.cheminIcone()
         opacity: racine.fenetre.reduite ? 0.4 : 1

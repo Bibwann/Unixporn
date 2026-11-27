@@ -27,15 +27,13 @@ Item {
 
     Text {
         id: libelle
-        anchors.centerIn: parent
-        width: racine.height
-        rotation: -90
+        anchors.verticalCenter: parent.verticalCenter
+        width: racine.width
         text: racine.affiche
         elide: Text.ElideRight
-        horizontalAlignment: Text.AlignHCenter
         color: Theme.texteSecondaire
         font.family: Theme.policeTexte
         renderType: Text.NativeRendering
-        font.pixelSize: 12
+        font.pixelSize: 13
     }
 }

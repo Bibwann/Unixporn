@@ -9,9 +9,9 @@ PopupWindow {
     property string texte: ""
 
     anchor.item: cible
-    anchor.edges: Edges.Right
-    anchor.gravity: Edges.Right
-    anchor.margins.left: Theme.espaceMoyen
+    anchor.edges: Edges.Bottom
+    anchor.gravity: Edges.Bottom
+    anchor.margins.top: Theme.espaceMoyen
 
     implicitWidth: etiquette.implicitWidth + 2 * Theme.espaceGrand
     implicitHeight: etiquette.implicitHeight + 2 * Theme.espaceMoyen

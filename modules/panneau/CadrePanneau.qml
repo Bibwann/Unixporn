@@ -9,6 +9,7 @@ PanelWindow {
     required property string nom
     property int largeurPanneau: 420
     property int hauteurPanneau: 0
+    property string alignement: "gauche"
     default property alias contenu: zone.data
 
     readonly property bool ouvert: Etat.panneau === nom
@@ -37,7 +38,7 @@ PanelWindow {
         left: true
         right: true
     }
-    margins.left: Theme.largeurBarre
+    margins.top: Theme.hauteurBarre
 
     onOuvertChanged: {
         if (ouvert) {
@@ -61,17 +62,19 @@ PanelWindow {
         Item {
             id: panneau
             width: racine.largeurPanneau
-            height: racine.hauteurPanneau > 0 ? racine.hauteurPanneau : parent.height
-            y: (parent.height - height) / 2
-            x: -width * (1 - racine.progression)
+            height: Math.min(racine.hauteurPanneau > 0 ? racine.hauteurPanneau : parent.height, parent.height)
+            x: racine.alignement === "droite" ? parent.width - width
+               : racine.alignement === "centre" ? (parent.width - width) / 2 : 0
+            y: -height * (1 - racine.progression)
             opacity: racine.progression
             clip: true
 
             Rectangle {
-                x: -Theme.rayonGrand
-                width: parent.width + Theme.rayonGrand
-                height: parent.height
-                radius: Theme.rayonGrand
+                anchors.fill: parent
+                topLeftRadius: 0
+                topRightRadius: 0
+                bottomLeftRadius: racine.alignement === "gauche" ? 0 : Theme.rayonGrand
+                bottomRightRadius: racine.alignement === "droite" ? 0 : Theme.rayonGrand
                 color: Theme.surface
             }
 

@@ -53,7 +53,7 @@ Singleton {
     readonly property int espaceMoyen: 8
     readonly property int espaceGrand: 16
 
-    readonly property int largeurBarre: 52
+    readonly property int hauteurBarre: 40
 
     readonly property int dureeRapide: 150
     readonly property int dureeNormale: 280

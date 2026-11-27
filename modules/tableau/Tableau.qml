@@ -7,6 +7,8 @@ CadrePanneau {
 
     nom: "tableau"
     largeurPanneau: 420
+    alignement: "centre"
+    hauteurPanneau: colonne.height + 2 * Theme.espaceGrand
 
     Flickable {
         anchors.fill: parent

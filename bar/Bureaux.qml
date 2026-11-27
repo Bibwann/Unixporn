@@ -4,8 +4,8 @@ import qs.services
 Item {
     id: racine
 
-    implicitWidth: Theme.largeurBarre
-    implicitHeight: colonne.implicitHeight + 2 * Theme.espaceMoyen
+    implicitWidth: colonne.implicitWidth + 2 * Theme.espaceMoyen
+    implicitHeight: Theme.hauteurBarre
 
     function decaler(sens) {
         const liste = Kwin.bureaux;
@@ -16,7 +16,7 @@ Item {
         Kwin.allerAuBureau(liste[suivant].id);
     }
 
-    Column {
+    Row {
         id: colonne
         anchors.centerIn: parent
         spacing: Theme.espacePetit + 2
@@ -29,13 +29,13 @@ Item {
                 required property var modelData
                 readonly property bool actif: modelData.id === Kwin.bureau
 
-                anchors.horizontalCenter: parent.horizontalCenter
-                width: 10
-                height: actif ? 28 : 10
-                radius: width / 2
+                anchors.verticalCenter: parent.verticalCenter
+                height: 10
+                width: actif ? 28 : 10
+                radius: height / 2
                 color: actif ? Theme.primary : (zone.containsMouse ? Theme.outline : Theme.outlineVariant)
 
-                Behavior on height {
+                Behavior on width {
                     NumberAnimation { duration: Theme.dureeNormale; easing.type: Theme.courbe }
                 }
                 Behavior on color {
