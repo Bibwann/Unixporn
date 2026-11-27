@@ -212,18 +212,27 @@ def appel(connexion, expediteur, chemin, interface, methode, params, invocation)
     invocation.return_value(None)
 
 
+possede_le_nom = False
+
+
 def nom_obtenu(connexion, nom):
+    global possede_le_nom
+    possede_le_nom = True
     charger_script(SCRIPT, NOM_SCRIPT)
 
 
 def nom_perdu(connexion, nom):
-    sys.stderr.write("pont : le nom org.basti.shell est déjà pris\n")
+    # un nouveau pont (rechargement du shell) a pris la place : on part sans toucher à son script KWin
+    global possede_le_nom
+    possede_le_nom = False
     boucle.quit()
 
 
 noeud = Gio.DBusNodeInfo.new_for_xml(INTERFACE)
 bus.register_object("/Shell", noeud.interfaces[0], appel, None, None)
-Gio.bus_own_name_on_connection(bus, "org.basti.shell", Gio.BusNameOwnerFlags.NONE, nom_obtenu, nom_perdu)
+Gio.bus_own_name_on_connection(bus, "org.basti.shell",
+                               Gio.BusNameOwnerFlags.ALLOW_REPLACEMENT | Gio.BusNameOwnerFlags.REPLACE,
+                               nom_obtenu, nom_perdu)
 GLib.io_add_watch(sys.stdin, GLib.IO_IN | GLib.IO_HUP, lire_stdin)
 
 boucle = GLib.MainLoop()
@@ -231,4 +240,5 @@ GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, 15, lambda: (boucle.quit(), False)[1
 try:
     boucle.run()
 finally:
-    decharger_script(NOM_SCRIPT)
+    if possede_le_nom:
+        decharger_script(NOM_SCRIPT)
