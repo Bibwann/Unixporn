@@ -205,4 +205,8 @@ PanelWindow {
         id: menu
         ecran: racine.screen
     }
+
+    CoinBureau {
+        screen: racine.screen
+    }
 }

@@ -29,6 +29,8 @@ function envoyer() {
         minuteur.start();
 }
 
+var dernierEnvoye = "";
+
 function envoyerMaintenant() {
     var fenetres = workspace.windowList()
         .filter(function (w) {
@@ -42,7 +44,11 @@ function envoyerMaintenant() {
         bureaux: workspace.desktops.map(function (d) { return { id: d.id, nom: d.name }; }),
         fenetres: fenetres
     };
-    callDBus("org.basti.shell", "/Shell", "org.basti.shell", "Etat", JSON.stringify(etat));
+    var payload = JSON.stringify(etat);
+    if (payload === dernierEnvoye)
+        return;
+    dernierEnvoye = payload;
+    callDBus("org.basti.shell", "/Shell", "org.basti.shell", "Etat", payload);
 }
 
 function suivre(w) {

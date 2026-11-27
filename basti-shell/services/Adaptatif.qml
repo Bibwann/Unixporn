@@ -44,11 +44,24 @@ Singleton {
         }) ?? null;
     }
 
+    // cache des entrées .desktop par (appli|classe) : évite heuristicLookup à chaque tick KWin
+    property var _cacheEntrees: ({})
+
+    Connections {
+        target: DesktopEntries
+        function onApplicationsChanged() { racine._cacheEntrees = {}; }
+    }
+
     function entree(f) {
         if (!f)
             return null;
-        return (f.appli ? DesktopEntries.heuristicLookup(f.appli) : null)
+        const cle = (f.appli ?? "") + "|" + (f.classe ?? "");
+        if (cle in _cacheEntrees)
+            return _cacheEntrees[cle];
+        const res = (f.appli ? DesktopEntries.heuristicLookup(f.appli) : null)
             ?? DesktopEntries.heuristicLookup((f.classe ?? "").toLowerCase());
+        _cacheEntrees[cle] = res;
+        return res;
     }
 
     function nomAppli(f) {

@@ -21,6 +21,7 @@ Singleton {
         "barre": {
             "position": "haut",           // haut | bas | gauche | droite
             "hauteur": 40,                // épaisseur de la barre (largeur si elle est verticale)
+            "boutonBureau": "bas-droite", // aucun | bas-gauche | bas-droite : bouton discret pour afficher le bureau
             "forme": "collee",            // collee | flottante
             "opacite": 1.0,
             "transparenteSurBureauVide": true,

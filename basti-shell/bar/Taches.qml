@@ -48,7 +48,13 @@ ListView {
             } else {
                 if (j !== i)
                     modele.move(j, i, 1);
-                modele.set(i, champs(f));
+                const cur = modele.get(i);
+                const ch = champs(f);
+                // n'écrit dans le ListModel que si un champ affiché a changé (évite de réévaluer les délégués en glissant une fenêtre)
+                if (cur.titre !== ch.titre || cur.reduite !== ch.reduite || cur.active !== ch.active
+                        || cur.dessus !== ch.dessus || cur.pleinEcran !== ch.pleinEcran
+                        || cur.tous !== ch.tous || cur.appli !== ch.appli || cur.classe !== ch.classe)
+                    modele.set(i, ch);
             }
         });
         aActif = liste.some(f => f.active);
