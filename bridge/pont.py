@@ -5,7 +5,7 @@ KWin n'offre pas à Quickshell la liste des fenêtres ni les bureaux virtuels. C
 - possède le nom DBus org.basti.shell (méthodes Etat, Basculer, Renvoyer, et Lanceur, Tableau, Reglages sans argument) ;
 - charge kwin_script.js dans KWin, qui lui envoie l'état à chaque changement ;
 - écrit sur stdout une ligne JSON par événement (lue par services/Kwin.qml) ;
-- lit sur stdin des commandes JSON : {"cmd": "activer"|"fermer"|"reduire", "id": ...} ou {"cmd": "bureau", "id": ...}.
+- lit sur stdin des commandes JSON : {"cmd": "activer"|"fermer"|"reduire", "id": ...}, {"cmd": "bureau", "id": ...} ou {"cmd": "montrerBureau"}.
 """
 import json
 import os
@@ -91,7 +91,9 @@ def commande(ligne):
     except json.JSONDecodeError:
         return
     ident = json.dumps(str(c.get("id", "")))
-    if c.get("cmd") == "bureau":
+    if c.get("cmd") == "montrerBureau":
+        executer_une_fois("workspace.showDesktop(!workspace.showingDesktop);")
+    elif c.get("cmd") == "bureau":
         executer_une_fois(
             f"var d = workspace.desktops.filter(function (d) {{ return d.id == {ident}; }})[0];"
             " if (d) workspace.currentDesktop = d;")

@@ -12,13 +12,15 @@ PanelWindow {
     anchors {
         top: true
         right: true
-        bottom: true
     }
     margins {
         top: Theme.hauteurBarre + Theme.espaceMoyen
         right: Theme.espaceGrand
     }
     implicitWidth: 380
+    // fenêtre à la taille des bulles : une fenêtre transparente plus grande serait floutée par KWin
+    implicitHeight: Math.max(1, vue.contentHeight)
+    visible: vue.count > 0
     color: "transparent"
     mask: Region { item: vue }
 
@@ -59,7 +61,7 @@ PanelWindow {
         id: vue
 
         width: parent.width
-        height: Math.min(contentHeight, parent.height)
+        height: contentHeight
         interactive: false
         model: modele
         spacing: 0

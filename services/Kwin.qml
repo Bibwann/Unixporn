@@ -33,6 +33,10 @@ Singleton {
         envoyer({ "cmd": "fermer", "id": id });
     }
 
+    function montrerBureau() {
+        envoyer({ "cmd": "montrerBureau" });
+    }
+
     function allerAuBureau(id) {
         envoyer({ "cmd": "bureau", "id": id });
     }

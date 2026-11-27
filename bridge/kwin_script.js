@@ -7,11 +7,26 @@ function fenetre(w) {
         appli: w.desktopFileName,
         reduite: w.minimized,
         active: w === workspace.activeWindow,
-        bureaux: w.desktops.map(function (d) { return d.id; })
+        bureaux: w.desktops.map(function (d) { return d.id; }),
+        x: w.frameGeometry.x, y: w.frameGeometry.y,
+        largeur: w.frameGeometry.width, hauteur: w.frameGeometry.height,
+        pleinEcran: w.fullScreen,
+        ecran: w.output ? w.output.name : ""
     };
 }
 
+// regroupe les rafales (déplacement, redimensionnement) en un envoi toutes les 60 ms
+var minuteur = new QTimer();
+minuteur.singleShot = true;
+minuteur.interval = 60;
+minuteur.timeout.connect(envoyerMaintenant);
+
 function envoyer() {
+    if (!minuteur.active)
+        minuteur.start();
+}
+
+function envoyerMaintenant() {
     var fenetres = workspace.windowList()
         .filter(function (w) { return w.normalWindow && !w.skipTaskbar; })
         .map(fenetre);
@@ -28,6 +43,8 @@ function suivre(w) {
     w.captionChanged.connect(envoyer);
     w.minimizedChanged.connect(envoyer);
     w.desktopsChanged.connect(envoyer);
+    w.frameGeometryChanged.connect(envoyer);
+    w.fullScreenChanged.connect(envoyer);
 }
 
 workspace.windowList().forEach(suivre);
@@ -36,4 +53,4 @@ workspace.windowRemoved.connect(envoyer);
 workspace.windowActivated.connect(envoyer);
 workspace.currentDesktopChanged.connect(envoyer);
 workspace.desktopsChanged.connect(envoyer);
-envoyer();
+envoyerMaintenant();

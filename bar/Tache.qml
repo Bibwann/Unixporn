@@ -26,7 +26,7 @@ Item {
         color: zone.containsMouse ? Theme.surfaceContainerHigh : "transparent"
 
         Behavior on color {
-            ColorAnimation { duration: Theme.dureeRapide; easing.type: Theme.courbe }
+            ColorAnimation { duration: Theme.dureeRapide; easing.type: Theme.courbeDouce }
         }
         Behavior on radius {
             NumberAnimation { duration: Theme.dureeRapide; easing.type: Theme.courbe }

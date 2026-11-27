@@ -20,7 +20,7 @@ Item {
         color: zone.containsMouse ? Theme.surfaceContainerHigh : "transparent"
 
         Behavior on color {
-            ColorAnimation { duration: Theme.dureeRapide; easing.type: Theme.courbe }
+            ColorAnimation { duration: Theme.dureeRapide; easing.type: Theme.courbeDouce }
         }
         Behavior on radius {
             NumberAnimation { duration: Theme.dureeRapide; easing.type: Theme.courbe }
@@ -36,7 +36,7 @@ Item {
         scale: zone.pressed ? 0.88 : 1
 
         Behavior on color {
-            ColorAnimation { duration: Theme.dureeRapide; easing.type: Theme.courbe }
+            ColorAnimation { duration: Theme.dureeRapide; easing.type: Theme.courbeDouce }
         }
         Behavior on scale {
             NumberAnimation { duration: Theme.dureeRapide; easing.type: Theme.courbe }

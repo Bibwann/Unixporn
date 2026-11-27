@@ -27,7 +27,7 @@ Item {
         scale: zone.pressed ? 0.94 : 1
 
         Behavior on color {
-            ColorAnimation { duration: Theme.dureeNormale; easing.type: Theme.courbe }
+            ColorAnimation { duration: Theme.dureeNormale; easing.type: Theme.courbeDouce }
         }
         Behavior on radius {
             NumberAnimation { duration: Theme.dureeNormale; easing.type: Theme.courbe }

@@ -22,7 +22,7 @@ Item {
         color: zone.containsMouse && racine.actif ? Theme.surfaceContainerHighest : racine.couleurFond
 
         Behavior on color {
-            ColorAnimation { duration: Theme.dureeRapide; easing.type: Theme.courbe }
+            ColorAnimation { duration: Theme.dureeRapide; easing.type: Theme.courbeDouce }
         }
         Behavior on radius {
             NumberAnimation { duration: Theme.dureeRapide; easing.type: Theme.courbe }

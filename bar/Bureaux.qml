@@ -39,7 +39,7 @@ Item {
                     NumberAnimation { duration: Theme.dureeNormale; easing.type: Theme.courbe }
                 }
                 Behavior on color {
-                    ColorAnimation { duration: Theme.dureeNormale; easing.type: Theme.courbe }
+                    ColorAnimation { duration: Theme.dureeNormale; easing.type: Theme.courbeDouce }
                 }
 
                 MouseArea {

@@ -35,7 +35,7 @@ Item {
                 NumberAnimation { duration: Theme.dureeNormale; easing.type: Theme.courbe }
             }
             Behavior on color {
-                ColorAnimation { duration: Theme.dureeNormale; easing.type: Theme.courbe }
+                ColorAnimation { duration: Theme.dureeNormale; easing.type: Theme.courbeDouce }
             }
         }
 
@@ -68,7 +68,7 @@ Item {
             scale: zoneIcone.pressed ? 0.85 : 1
 
             Behavior on color {
-                ColorAnimation { duration: Theme.dureeRapide; easing.type: Theme.courbe }
+                ColorAnimation { duration: Theme.dureeRapide; easing.type: Theme.courbeDouce }
             }
             Behavior on scale {
                 NumberAnimation { duration: Theme.dureeRapide; easing.type: Theme.courbe }

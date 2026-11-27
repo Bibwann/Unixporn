@@ -21,7 +21,7 @@ Item {
         scale: zone.pressed ? 0.96 : 1
 
         Behavior on color {
-            ColorAnimation { duration: Theme.dureeNormale; easing.type: Theme.courbe }
+            ColorAnimation { duration: Theme.dureeNormale; easing.type: Theme.courbeDouce }
         }
         Behavior on radius {
             NumberAnimation { duration: Theme.dureeNormale; easing.type: Theme.courbe }
@@ -44,7 +44,7 @@ Item {
                 font.pixelSize: 24
 
                 Behavior on color {
-                    ColorAnimation { duration: Theme.dureeNormale; easing.type: Theme.courbe }
+                    ColorAnimation { duration: Theme.dureeNormale; easing.type: Theme.courbeDouce }
                 }
             }
 
@@ -58,7 +58,7 @@ Item {
                 font.weight: Font.Medium
 
                 Behavior on color {
-                    ColorAnimation { duration: Theme.dureeNormale; easing.type: Theme.courbe }
+                    ColorAnimation { duration: Theme.dureeNormale; easing.type: Theme.courbeDouce }
                 }
             }
         }

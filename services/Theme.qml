@@ -23,7 +23,11 @@ Singleton {
         return lues[nom] ?? repli[nom] ?? "#ff00ff";
     }
 
-    readonly property color primary: couleur("primary")
+    // couleur d'accent prise sur l'icône de l'appli active (services/Adaptatif), "transparent" sinon
+    property color accentAppli: "transparent"
+    readonly property bool suitAppli: Parametres.valeur("couleurs.suivreAppliActive") && accentAppli.a > 0
+
+    readonly property color primary: suitAppli ? accentAppli : couleur("primary")
     readonly property color surPrimary: couleur("on_primary")
     readonly property color primaryContainer: couleur("primary_container")
     readonly property color surPrimaryContainer: couleur("on_primary_container")
@@ -42,24 +46,37 @@ Singleton {
     readonly property color errorContainer: couleur("error_container")
     readonly property color surErrorContainer: couleur("on_error_container")
 
-    readonly property string policeTexte: "Rubik"
+    readonly property string policeTexte: Parametres.valeur("police.texte")
+    readonly property int tailleTexte: Parametres.valeur("police.taille")
     readonly property string policeIcones: "Material Symbols Rounded"
 
-    readonly property int rayonPetit: 8
-    readonly property int rayonMoyen: 14
-    readonly property int rayonGrand: 22
+    readonly property int rayonMoyen: Parametres.valeur("bordures.rayon")
+    readonly property int rayonPetit: Math.round(rayonMoyen * 0.57)
+    readonly property int rayonGrand: Math.round(rayonMoyen * 1.57)
+    readonly property int epaisseurBordure: Parametres.valeur("bordures.epaisseur")
+    readonly property color couleurBordure: {
+        const c = Parametres.valeur("bordures.couleur");
+        return c === "primary" ? primary : c === "aucune" ? "transparent" : outlineVariant;
+    }
 
     readonly property int espacePetit: 4
     readonly property int espaceMoyen: 8
     readonly property int espaceGrand: 16
 
-    readonly property int hauteurBarre: 40
+    readonly property int hauteurBarre: Parametres.valeur("barre.hauteur")
 
-    readonly property int dureeRapide: 150
-    readonly property int dureeNormale: 280
-    readonly property int dureeLente: 450
+    // 0 aucune, 1 sobre, 2 expressif, 3 maximum : les composants activent leurs effets selon ce niveau
+    readonly property int niveauAnim: ["aucune", "sobre", "expressif", "maximum"].indexOf(Parametres.valeur("animations.niveau"))
+    readonly property real facteurDuree: niveauAnim <= 0 ? 0 : Parametres.valeur("animations.vitesse") * (niveauAnim === 3 ? 1.15 : 1)
 
-    readonly property int courbe: Easing.OutCubic
+    readonly property int dureeRapide: 150 * facteurDuree
+    readonly property int dureeNormale: 280 * facteurDuree
+    readonly property int dureeLente: 450 * facteurDuree
+
+    // courbe des mouvements : douce en sobre, avec léger dépassement en expressif, franc en maximum
+    readonly property int courbe: niveauAnim >= 2 ? Easing.OutBack : Easing.OutCubic
+    readonly property real rebond: niveauAnim === 3 ? 1.8 : niveauAnim === 2 ? 1.1 : 0
+    readonly property int courbeDouce: Easing.OutCubic
     readonly property var courbeEmphase: ({
         "type": Easing.BezierSpline,
         "bezierCurve": [0.2, 0, 0, 1, 1, 1]

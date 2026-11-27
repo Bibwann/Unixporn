@@ -165,7 +165,7 @@ Item {
                         color: zone.containsMouse ? Theme.primaryContainer : Theme.surfaceContainerHigh
 
                         Behavior on color {
-                            ColorAnimation { duration: Theme.dureeRapide; easing.type: Theme.courbe }
+                            ColorAnimation { duration: Theme.dureeRapide; easing.type: Theme.courbeDouce }
                         }
 
                         Text {
