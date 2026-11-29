@@ -682,7 +682,16 @@ fn traiter_commande(
             executer_une_fois(conn, actions, &code);
         }
         "montrerBureau" => {
-            executer_une_fois(conn, actions, "workspace.showingDesktop = !workspace.showingDesktop;");
+            // workspace.showingDesktop est en lecture seule dans les scripts : on déclenche le raccourci de KWin
+            if let Err(e) = conn.call_method(
+                Some("org.kde.kglobalaccel"),
+                "/component/kwin",
+                Some("org.kde.kglobalaccel.Component"),
+                "invokeShortcut",
+                &"Show Desktop",
+            ) {
+                eprintln!("montrer le bureau : {e}");
+            }
         }
         "bureau" => {
             if !changer_bureau_dbus(conn, id_brut) {
