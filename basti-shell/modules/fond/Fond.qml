@@ -1,7 +1,6 @@
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
-import Quickshell.Io
 import qs.services
 
 // Fond d'écran dessiné par le shell (plasmashell ne tourne pas sous basti-shell).
@@ -13,9 +12,15 @@ PanelWindow {
 
     // false tant que plasmashell dessine encore le bureau (icônes) : sinon ce fond les cacherait
     visible: Parametres.valeur("fond.parLeShell") !== false
+    readonly property string ecranPrincipal: Quickshell.screens.length > 0 ? Quickshell.screens[0].name : ""
+    readonly property bool afficherIcones: visible && screen && screen.name === ecranPrincipal && Parametres.valeur("fond.iconesBureau") !== false
+    readonly property size tailleDecodage: screen
+        ? Qt.size(Math.max(1, Math.round(screen.width * screen.devicePixelRatio)), Math.max(1, Math.round(screen.height * screen.devicePixelRatio)))
+        : Qt.size(1920, 1080)
 
     WlrLayershell.layer: WlrLayer.Background
-    WlrLayershell.namespace: "basti-fond"
+    WlrLayershell.namespace: "desktop"    // nom reconnu par KWin : reste visible en « montrer le bureau »
+    WlrLayershell.keyboardFocus: afficherIcones ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
     exclusionMode: ExclusionMode.Ignore
     anchors {
         top: true
@@ -23,7 +28,17 @@ PanelWindow {
         left: true
         right: true
     }
-    color: "black"
+    color: Theme.surface
+
+    // dégradé de repli si l'image du fond est introuvable ou corrompue (évite l'écran noir)
+    Rectangle {
+        anchors.fill: parent
+        visible: image.status !== Image.Ready
+        gradient: Gradient {
+            GradientStop { position: 0.0; color: Theme.surface }
+            GradientStop { position: 1.0; color: Theme.surfaceContainerHigh }
+        }
+    }
 
     // fondu enchaîné : ancienne n'est chargée que pendant la transition puis libérée (évite une 2e texture 3K en RAM)
     Image {
@@ -33,7 +48,7 @@ PanelWindow {
         fillMode: Image.PreserveAspectCrop
         asynchronous: true
         cache: false
-        sourceSize: Qt.size(racine.width * racine.screen.devicePixelRatio, racine.height * racine.screen.devicePixelRatio)
+        sourceSize: racine.tailleDecodage
     }
 
     Image {
@@ -42,8 +57,8 @@ PanelWindow {
         fillMode: Image.PreserveAspectCrop
         asynchronous: true
         cache: false
-        sourceSize: ancienne.sourceSize
-        source: "file://" + racine.chemin
+        sourceSize: racine.tailleDecodage
+        source: racine.visible ? Etat.urlFichier(racine.chemin) : ""
         opacity: status === Image.Ready ? 1 : 0
 
         onStatusChanged: if (status === Image.Ready) apparition.restart()
@@ -66,16 +81,22 @@ PanelWindow {
         if (dernierFond !== "")
             ancienne.source = dernierFond;
         if (screen === Quickshell.screens[0] && Parametres.valeur("couleurs.source") !== "fixe")
-            palette.running = true;
+            Etat.regenererPalette(racine.chemin);
     }
 
-    Process {
-        id: palette
-        command: [Quickshell.shellDir + "/bridge/couleurs.sh", racine.chemin]
+    // icônes de ~/Desktop chargées uniquement sur l'écran principal visible (0 inotifywait sur écrans secondaires)
+    // Loader de QtQuick : BureauIcones est un Item, il lui faut un parent visuel (LazyLoader n'en donne pas)
+    Loader {
+        anchors.fill: parent
+        active: racine.afficherIcones
+        sourceComponent: BureauIcones {
+            ecran: racine.screen
+        }
     }
 
     MouseArea {
         anchors.fill: parent
+        visible: !racine.afficherIcones
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         onClicked: mouse => {
             if (mouse.button === Qt.RightButton)

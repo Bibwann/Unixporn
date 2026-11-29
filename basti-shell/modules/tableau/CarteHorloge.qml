@@ -54,6 +54,6 @@ Carte {
         color: Theme.texteSecondaire
         font.family: Theme.policeTexte
         renderType: Text.NativeRendering
-        font.pixelSize: 15
+        font.pixelSize: Theme.px(15)
     }
 }

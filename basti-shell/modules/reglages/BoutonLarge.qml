@@ -37,7 +37,7 @@ Item {
                 text: racine.icone
                 color: zone.containsMouse ? Theme.surPrimaryContainer : Theme.texte
                 font.family: Theme.policeIcones
-                font.pixelSize: 20
+                font.pixelSize: Theme.px(20)
                 rotation: zone.containsMouse && Theme.niveauAnim >= 3 ? 20 : 0
 
                 Behavior on color {
@@ -54,7 +54,7 @@ Item {
                 color: zone.containsMouse ? Theme.surPrimaryContainer : Theme.texte
                 font.family: Theme.policeTexte
                 renderType: Text.NativeRendering
-                font.pixelSize: 13
+                font.pixelSize: Theme.px(13)
                 font.weight: Font.Medium
 
                 Behavior on color {

@@ -8,6 +8,7 @@ Item {
     property string etiquette: ""
     property bool confirmation: false
     property bool enAttente: false
+    readonly property bool survole: zone.containsMouse
 
     signal action
 
@@ -42,7 +43,7 @@ Item {
             text: racine.icone
             color: Theme.texte
             font.family: Theme.policeIcones
-            font.pixelSize: 24
+            font.pixelSize: Theme.px(24)
         }
 
         Text {
@@ -52,7 +53,7 @@ Item {
             color: Theme.surErrorContainer
             font.family: Theme.policeTexte
             renderType: Text.NativeRendering
-            font.pixelSize: 11
+            font.pixelSize: Theme.px(11)
             font.weight: Font.Medium
         }
 

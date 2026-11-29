@@ -1,29 +1,65 @@
-//! Pont Rust léger entre KWin et basti-shell (remplace pont.py, ~3 Mo RSS).
-//! Protocole identique : JSON ligne par ligne sur stdout/stdin, DBus org.basti.shell sur /Shell.
+//! Pont Rust léger entre KWin / DBus système et basti-shell (~4 Mo RSS, 0 % CPU au repos).
+//! - DBus session : org.basti.shell (/Shell) + org.kde.osdService (/org/kde/osdService)
+//! - DBus système : UDisks2 (clés USB / disques amovibles) + login1 PrepareForSleep
+//! - Protocole JSON ligne par ligne sur stdout/stdin.
 
 use serde_json::{json, Value};
+use std::collections::{HashMap, HashSet};
 use std::env;
 use std::fs;
 use std::io::{self, BufRead, Write};
 use std::path::PathBuf;
-use std::process::Command;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use zbus::blocking::fdo::DBusProxy;
-use zbus::blocking::Connection;
-use zbus::fdo::RequestNameFlags;
+use zbus::blocking::{Connection, Proxy};
+use zbus::fdo::{RequestNameFlags, RequestNameReply};
 use zbus::interface;
-use zbus::zvariant::OwnedValue;
+use zbus::names::BusName;
+use zbus::zvariant::{OwnedObjectPath, OwnedValue, Value as ZValue};
 
 const NOM_DBUS: &str = "org.basti.shell";
+const NOM_OSD: &str = "org.kde.osdService";
 const NOM_SCRIPT: &str = "basti-shell-pont";
+const O_CLOEXEC: i32 = 0x80000;
+
+static SIG_PIPE_WR: AtomicI32 = AtomicI32::new(-1);
+static COMPTEUR_ACTION: AtomicU64 = AtomicU64::new(1);
+static DEJA_NETTOYE: AtomicBool = AtomicBool::new(false);
+
+extern "C" {
+    fn pipe2(fds: *mut i32, flags: i32) -> i32;
+    fn read(fd: i32, buf: *mut u8, count: usize) -> isize;
+    fn write(fd: i32, buf: *const u8, count: usize) -> isize;
+    fn signal(sig: i32, handler: extern "C" fn(i32)) -> usize;
+    fn kill(pid: i32, sig: i32) -> i32;
+}
+
+extern "C" fn gerer_signal(_sig: i32) {
+    let fd = SIG_PIPE_WR.load(Ordering::Relaxed);
+    if fd >= 0 {
+        let b: u8 = 1;
+        unsafe {
+            let _ = write(fd, &b as *const u8, 1);
+        }
+    }
+}
 
 #[derive(Default)]
 struct EtatPartage {
-    dernier_etat: Option<Value>,
-    reduites_bureau: Vec<String>,
+    dernier_etat_brut: Option<String>,
+    cache_icones: HashMap<String, u32>,
+}
+
+type ActionsActives = Arc<Mutex<Vec<(String, PathBuf)>>>;
+
+fn emettre_ligne(sortie: &Arc<Mutex<io::Stdout>>, ligne: &str) {
+    if let Ok(mut out) = sortie.lock() {
+        let _ = writeln!(out, "{ligne}");
+        let _ = out.flush();
+    }
 }
 
 struct ShellIface {
@@ -31,34 +67,34 @@ struct ShellIface {
     sortie: Arc<Mutex<io::Stdout>>,
 }
 
-impl ShellIface {
-    fn emettre(&self, valeur: &Value) {
-        if let Ok(mut out) = self.sortie.lock() {
-            let _ = writeln!(out, "{}", valeur);
-            let _ = out.flush();
-        }
-    }
-}
-
 #[interface(name = "org.basti.shell")]
 impl ShellIface {
     fn etat(&self, payload: &str) {
-        if let Ok(val) = serde_json::from_str::<Value>(payload) {
-            if let Ok(mut e) = self.etat.lock() {
-                e.dernier_etat = Some(val.clone());
-            }
-            self.emettre(&val);
+        let propre = payload.trim();
+        if propre.is_empty() || propre.contains('\n') {
+            return;
         }
+        if let Ok(mut e) = self.etat.lock() {
+            e.dernier_etat_brut = Some(propre.to_string());
+        }
+        emettre_ligne(&self.sortie, propre);
     }
 
     fn basculer(&self, panneau: &str) {
-        self.emettre(&json!({ "type": "basculer", "panneau": panneau }));
+        emettre_ligne(
+            &self.sortie,
+            &json!({ "type": "basculer", "panneau": panneau }).to_string(),
+        );
     }
 
     fn renvoyer(&self) {
-        let copie = self.etat.lock().ok().and_then(|e| e.dernier_etat.clone());
-        if let Some(val) = copie {
-            self.emettre(&val);
+        let copie = self
+            .etat
+            .lock()
+            .ok()
+            .and_then(|e| e.dernier_etat_brut.clone());
+        if let Some(ligne) = copie {
+            emettre_ligne(&self.sortie, &ligne);
         }
     }
 
@@ -72,6 +108,91 @@ impl ShellIface {
 
     fn reglages(&self) {
         self.basculer("reglages");
+    }
+}
+
+struct OsdIface {
+    sortie: Arc<Mutex<io::Stdout>>,
+}
+
+impl OsdIface {
+    fn envoyer(&self, icone: &str, valeur: f64, texte: &str) {
+        emettre_ligne(
+            &self.sortie,
+            &json!({ "type": "osd", "icone": icone, "valeur": valeur, "texte": texte }).to_string(),
+        );
+    }
+}
+
+fn map_icone_osd(icon: &str) -> &'static str {
+    if icon.contains("brightness") {
+        "brightness_6"
+    } else if icon.contains("keyboard") || icon.contains("input-keyboard") {
+        "keyboard"
+    } else if icon.contains("touchpad") {
+        if icon.contains("disable") || icon.contains("off") {
+            "do_not_touch"
+        } else {
+            "touch_app"
+        }
+    } else if icon.contains("audio-volume-muted") || icon.contains("muted") {
+        "volume_off"
+    } else if icon.contains("audio-volume") {
+        "volume_up"
+    } else if icon.contains("microphone") {
+        if icon.contains("muted") || icon.contains("off") {
+            "mic_off"
+        } else {
+            "mic"
+        }
+    } else if icon.contains("battery") || icon.contains("power") {
+        "bolt"
+    } else if icon.contains("wifi") || icon.contains("network") {
+        "wifi"
+    } else if icon.contains("bluetooth") {
+        "bluetooth"
+    } else {
+        "info"
+    }
+}
+
+#[interface(name = "org.kde.osdService")]
+impl OsdIface {
+    #[zbus(name = "brightnessChanged")]
+    fn brightness_changed(&self, percent: i32) {
+        let p = percent.clamp(0, 100);
+        self.envoyer("brightness_6", p as f64 / 100.0, &format!("{p} %"));
+    }
+
+    #[zbus(name = "keyboardBrightnessChanged")]
+    fn keyboard_brightness_changed(&self, percent: i32) {
+        let p = percent.clamp(0, 100);
+        self.envoyer("keyboard", p as f64 / 100.0, &format!("Clavier {p} %"));
+    }
+
+    #[zbus(name = "touchpadEnabledChanged")]
+    fn touchpad_enabled_changed(&self, enabled: bool) {
+        self.envoyer(
+            if enabled { "touch_app" } else { "do_not_touch" },
+            if enabled { 1.0 } else { 0.0 },
+            if enabled { "Pavé actif" } else { "Pavé coupé" },
+        );
+    }
+
+    #[zbus(name = "kbdLayoutChanged")]
+    fn kbd_layout_changed(&self, layout: &str) {
+        self.envoyer("keyboard", -1.0, layout);
+    }
+
+    #[zbus(name = "showText")]
+    fn show_text(&self, icon: &str, text: &str) {
+        self.envoyer(map_icone_osd(icon), -1.0, text);
+    }
+
+    #[zbus(name = "mediaPlayerVolumeChanged")]
+    fn media_player_volume_changed(&self, percent: i32, _name: &str, _icon: &str) {
+        let p = percent.clamp(0, 100);
+        self.envoyer("volume_up", p as f64 / 100.0, &format!("{p} %"));
     }
 }
 
@@ -97,7 +218,7 @@ fn decharger_script(conn: &Connection, nom: &str) {
     );
 }
 
-fn charger_script(conn: &Connection, chemin: &str, nom: &str) {
+fn charger_script(conn: &Connection, chemin: &str, nom: &str) -> bool {
     for _ in 0..20 {
         if !script_charge(conn, nom) {
             break;
@@ -117,33 +238,53 @@ fn charger_script(conn: &Connection, chemin: &str, nom: &str) {
         .unwrap_or(-1);
     if ident < 0 {
         eprintln!("basti-pont : KWin refuse de charger {nom}");
-        return;
+        return false;
     }
-    let _ = conn.call_method(
+    conn.call_method(
         Some("org.kde.KWin"),
         format!("/Scripting/Script{ident}"),
         Some("org.kde.kwin.Script"),
         "run",
         &(),
-    );
+    )
+    .is_ok()
 }
 
-fn executer_une_fois(conn: &Connection, code: &str) {
+fn charger_script_avec_reessai(conn: &Connection, chemin: &str, nom: &str) -> bool {
+    for tentative in 0..10 {
+        if charger_script(conn, chemin, nom) {
+            return true;
+        }
+        thread::sleep(Duration::from_millis(300 + tentative * 150));
+    }
+    false
+}
+
+fn executer_une_fois(conn: &Connection, actions: &ActionsActives, code: &str) {
+    let seq = COMPTEUR_ACTION.fetch_add(1, Ordering::Relaxed);
     let ts = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_nanos())
         .unwrap_or(0);
-    let chemin = env::temp_dir().join(format!("basti-pont-{}-{ts}.js", std::process::id()));
+    let nom = format!("basti-shell-action-{}-{seq}", std::process::id());
+    let chemin = env::temp_dir().join(format!("{nom}-{ts}.js"));
     if fs::write(&chemin, code).is_err() {
         return;
     }
+    if let Ok(mut liste) = actions.lock() {
+        liste.push((nom.clone(), chemin.clone()));
+    }
     let chemin_str = chemin.to_string_lossy().to_string();
-    charger_script(conn, &chemin_str, "basti-shell-action");
+    let _ = charger_script(conn, &chemin_str, &nom);
     let conn_clone = conn.clone();
+    let actions_clone = Arc::clone(actions);
     thread::spawn(move || {
         thread::sleep(Duration::from_millis(450));
-        decharger_script(&conn_clone, "basti-shell-action");
+        decharger_script(&conn_clone, &nom);
         let _ = fs::remove_file(&chemin);
+        if let Ok(mut liste) = actions_clone.lock() {
+            liste.retain(|(n, _)| n != &nom);
+        }
     });
 }
 
@@ -163,21 +304,70 @@ fn bureaux_dbus<B: serde::Serialize + zbus::zvariant::DynamicType>(
     }
 }
 
-fn tuer_pid(pid: i32, sig: &str) {
+fn changer_bureau_dbus(conn: &Connection, id: &str) -> bool {
+    conn.call_method(
+        Some("org.kde.KWin"),
+        "/VirtualDesktopManager",
+        Some("org.freedesktop.DBus.Properties"),
+        "Set",
+        &(
+            "org.kde.KWin.VirtualDesktopManager",
+            "current",
+            ZValue::from(id),
+        ),
+    )
+    .is_ok()
+}
+
+fn tuer_pid(pid: i32, sig: i32) {
     if pid <= 1 {
         return;
     }
-    let _ = Command::new("/usr/bin/kill").args([sig, &pid.to_string()]).status();
+    unsafe {
+        let _ = kill(pid, sig);
+    }
 }
 
-fn pid_de_l_icone(conn: &Connection, ident: &str) -> Option<u32> {
+fn pid_vivant(pid: u32) -> bool {
+    if pid <= 1 {
+        return false;
+    }
+    let Ok(stat) = fs::read_to_string(format!("/proc/{pid}/stat")) else {
+        return false;
+    };
+    // État juste après le dernier ')' : 'Z' = zombie
+    stat.rfind(')')
+        .and_then(|i| stat.as_bytes().get(i + 2))
+        .map(|&b| b != b'Z')
+        .unwrap_or(false)
+}
+
+fn pid_de_l_icone(etat: &Arc<Mutex<EtatPartage>>, ident: &str) -> Option<u32> {
+    if let Ok(e) = etat.lock() {
+        if let Some(&pid) = e.cache_icones.get(ident) {
+            if pid_vivant(pid) {
+                return Some(pid);
+            }
+        }
+    }
+
+    // Connexion dédiée à timeout court (500 ms) pour ne jamais rester bloqué 25 s sur une appli figée
+    let conn = zbus::blocking::connection::Builder::session()
+        .ok()?
+        .method_timeout(Duration::from_millis(500))
+        .build()
+        .ok()?;
+
     let items: Vec<String> = conn
         .call_method(
             Some("org.kde.StatusNotifierWatcher"),
             "/StatusNotifierWatcher",
             Some("org.freedesktop.DBus.Properties"),
             "Get",
-            &("org.kde.StatusNotifierWatcher", "RegisteredStatusNotifierItems"),
+            &(
+                "org.kde.StatusNotifierWatcher",
+                "RegisteredStatusNotifierItems",
+            ),
         )
         .ok()?
         .body()
@@ -186,7 +376,7 @@ fn pid_de_l_icone(conn: &Connection, ident: &str) -> Option<u32> {
         .try_into()
         .ok()?;
 
-    let dbus = DBusProxy::new(conn).ok()?;
+    let dbus = DBusProxy::new(&conn).ok()?;
     for item in items {
         let (service, chemin) = match item.find('/') {
             Some(i) => (&item[..i], &item[i..]),
@@ -204,15 +394,235 @@ fn pid_de_l_icone(conn: &Connection, ident: &str) -> Option<u32> {
             .and_then(|m| m.body().deserialize::<OwnedValue>().ok())
             .and_then(|v| String::try_from(v).ok());
         if item_id.as_deref() == Some(ident) {
-            if let Ok(bus_name) = zbus::names::BusName::try_from(service) {
-                return dbus.get_connection_unix_process_id(bus_name).ok();
+            if let Ok(bus_name) = BusName::try_from(service) {
+                if let Ok(pid) = dbus.get_connection_unix_process_id(bus_name) {
+                    if let Ok(mut e) = etat.lock() {
+                        e.cache_icones.insert(ident.to_string(), pid);
+                    }
+                    return Some(pid);
+                }
             }
         }
     }
     None
 }
 
-fn traiter_commande(conn: &Connection, etat: &Arc<Mutex<EtatPartage>>, ligne: &str) {
+// --- UDisks2 : périphériques amovibles (clés USB / disques externes) ---
+
+type ObjetsUdisks = HashMap<OwnedObjectPath, HashMap<String, HashMap<String, OwnedValue>>>;
+
+fn lister_disques_amovibles(sys: &Connection) -> Vec<Value> {
+    let Ok(msg) = sys.call_method(
+        Some("org.freedesktop.UDisks2"),
+        "/org/freedesktop/UDisks2",
+        Some("org.freedesktop.DBus.ObjectManager"),
+        "GetManagedObjects",
+        &(),
+    ) else {
+        return Vec::new();
+    };
+    let Ok(objets) = msg.body().deserialize::<ObjetsUdisks>() else {
+        return Vec::new();
+    };
+
+    let mut drives_amovibles: HashMap<String, String> = HashMap::new();
+    for (chemin, ifaces) in &objets {
+        if let Some(drive) = ifaces.get("org.freedesktop.UDisks2.Drive") {
+            let amovible = drive
+                .get("Removable")
+                .and_then(|v| bool::try_from(v).ok())
+                .unwrap_or(false);
+            let bus = drive
+                .get("ConnectionBus")
+                .and_then(|v| String::try_from(v.clone()).ok())
+                .unwrap_or_default();
+            if amovible || bus == "usb" || bus == "sdio" {
+                let modele = drive
+                    .get("Model")
+                    .and_then(|v| String::try_from(v.clone()).ok())
+                    .unwrap_or_default();
+                let marque = drive
+                    .get("Vendor")
+                    .and_then(|v| String::try_from(v.clone()).ok())
+                    .unwrap_or_default();
+                let nom = format!("{} {}", marque.trim(), modele.trim()).trim().to_string();
+                drives_amovibles.insert(chemin.to_string(), nom);
+            }
+        }
+    }
+
+    let mut resultat = Vec::new();
+    for (chemin, ifaces) in &objets {
+        let Some(fs_iface) = ifaces.get("org.freedesktop.UDisks2.Filesystem") else {
+            continue;
+        };
+        let Some(blk) = ifaces.get("org.freedesktop.UDisks2.Block") else {
+            continue;
+        };
+        if blk
+            .get("HintIgnore")
+            .and_then(|v| bool::try_from(v).ok())
+            .unwrap_or(false)
+        {
+            continue;
+        }
+        let drive_path = blk
+            .get("Drive")
+            .and_then(|v| OwnedObjectPath::try_from(v.clone()).ok())
+            .map(|p| p.to_string())
+            .unwrap_or_default();
+        let Some(nom_drive) = drives_amovibles.get(&drive_path) else {
+            continue;
+        };
+        let label = blk
+            .get("IdLabel")
+            .and_then(|v| String::try_from(v.clone()).ok())
+            .unwrap_or_default();
+        let taille = blk
+            .get("Size")
+            .and_then(|v| u64::try_from(v).ok())
+            .unwrap_or(0);
+        let monte = fs_iface
+            .get("MountPoints")
+            .and_then(|v| Vec::<Vec<u8>>::try_from(v.clone()).ok())
+            .and_then(|pts| pts.into_iter().next())
+            .map(|bytes| {
+                let slice = bytes.strip_suffix(&[0]).unwrap_or(&bytes);
+                String::from_utf8_lossy(slice).to_string()
+            })
+            .unwrap_or_default();
+        let nom = if !label.trim().is_empty() {
+            label.trim().to_string()
+        } else if !nom_drive.is_empty() {
+            nom_drive.clone()
+        } else {
+            "Volume USB".to_string()
+        };
+        resultat.push(json!({
+            "objet": chemin.to_string(),
+            "drive": drive_path,
+            "nom": nom,
+            "taille": taille,
+            "monte": monte
+        }));
+    }
+    resultat.sort_by(|a, b| {
+        a.get("nom")
+            .and_then(Value::as_str)
+            .cmp(&b.get("nom").and_then(Value::as_str))
+    });
+    resultat
+}
+
+fn lancer_surveillance_udisks(sortie: Arc<Mutex<io::Stdout>>) {
+    thread::spawn(move || {
+        let Ok(sys) = Connection::system() else {
+            return;
+        };
+        let init = lister_disques_amovibles(&sys);
+        let mut connus: HashSet<String> = init
+            .iter()
+            .filter_map(|d| d.get("objet").and_then(Value::as_str).map(String::from))
+            .collect();
+        emettre_ligne(&sortie, &json!({ "type": "disques", "liste": init }).to_string());
+
+        let Ok(proxy) = Proxy::new(
+            &sys,
+            "org.freedesktop.UDisks2",
+            "/org/freedesktop/UDisks2",
+            "org.freedesktop.DBus.ObjectManager",
+        ) else {
+            return;
+        };
+        let Ok(mut signaux) = proxy.receive_all_signals() else {
+            return;
+        };
+        for _sig in &mut signaux {
+            thread::sleep(Duration::from_millis(250));
+            let liste = lister_disques_amovibles(&sys);
+            for d in &liste {
+                if let Some(obj) = d.get("objet").and_then(Value::as_str) {
+                    if !connus.contains(obj) {
+                        emettre_ligne(
+                            &sortie,
+                            &json!({ "type": "disqueInsere", "disque": d }).to_string(),
+                        );
+                    }
+                }
+            }
+            connus = liste
+                .iter()
+                .filter_map(|d| d.get("objet").and_then(Value::as_str).map(String::from))
+                .collect();
+            emettre_ligne(&sortie, &json!({ "type": "disques", "liste": liste }).to_string());
+        }
+    });
+}
+
+fn action_disque(sortie: Arc<Mutex<io::Stdout>>, cmd: String, objet: String, drive: String, nom: String) {
+    thread::spawn(move || {
+        let Ok(sys) = Connection::system() else {
+            return;
+        };
+        let opts: HashMap<&str, ZValue> = HashMap::new();
+        if cmd == "monterDisque" {
+            if let Err(e) = sys.call_method(
+                Some("org.freedesktop.UDisks2"),
+                objet.as_str(),
+                Some("org.freedesktop.UDisks2.Filesystem"),
+                "Mount",
+                &(&opts,),
+            ) {
+                emettre_ligne(
+                    &sortie,
+                    &json!({ "type": "disqueErreur", "nom": nom, "message": format!("Montage impossible : {e}") }).to_string(),
+                );
+            }
+        } else if cmd == "ejecterDisque" {
+            let err_unmount = sys.call_method(
+                Some("org.freedesktop.UDisks2"),
+                objet.as_str(),
+                Some("org.freedesktop.UDisks2.Filesystem"),
+                "Unmount",
+                &(&opts,),
+            );
+            if let Err(e) = err_unmount {
+                let s = e.to_string();
+                if !s.contains("NotMounted") {
+                    let msg = if s.contains("DeviceBusy") {
+                        "Volume occupé (ferme les fichiers ouverts dessus)".to_string()
+                    } else {
+                        format!("Démontage impossible : {s}")
+                    };
+                    emettre_ligne(
+                        &sortie,
+                        &json!({ "type": "disqueErreur", "nom": nom, "message": msg }).to_string(),
+                    );
+                    return;
+                }
+            }
+            if !drive.is_empty() {
+                let _ = sys.call_method(
+                    Some("org.freedesktop.UDisks2"),
+                    drive.as_str(),
+                    Some("org.freedesktop.UDisks2.Drive"),
+                    "PowerOff",
+                    &(&opts,),
+                );
+            }
+        }
+        let liste = lister_disques_amovibles(&sys);
+        emettre_ligne(&sortie, &json!({ "type": "disques", "liste": liste }).to_string());
+    });
+}
+
+fn traiter_commande(
+    conn: &Connection,
+    etat: &Arc<Mutex<EtatPartage>>,
+    actions: &ActionsActives,
+    sortie: &Arc<Mutex<io::Stdout>>,
+    ligne: &str,
+) {
     let Ok(c) = serde_json::from_str::<Value>(ligne) else {
         return;
     };
@@ -224,8 +634,24 @@ fn traiter_commande(conn: &Connection, etat: &Arc<Mutex<EtatPartage>>, ligne: &s
 
     match cmd {
         "quitterIcone" | "tuerIcone" => {
-            if let Some(pid) = pid_de_l_icone(conn, id_brut) {
-                tuer_pid(pid as i32, if cmd == "quitterIcone" { "-15" } else { "-9" });
+            let sig = if cmd == "quitterIcone" { 15 } else { 9 };
+            let ident = id_brut.to_string();
+            let etat_clone = Arc::clone(etat);
+            thread::spawn(move || {
+                if let Some(pid) = pid_de_l_icone(&etat_clone, &ident) {
+                    tuer_pid(pid as i32, sig);
+                    if let Ok(mut e) = etat_clone.lock() {
+                        e.cache_icones.remove(&ident);
+                    }
+                }
+            });
+        }
+        "monterDisque" | "ejecterDisque" => {
+            let objet = c.get("objet").and_then(Value::as_str).unwrap_or("").to_string();
+            let drive = c.get("drive").and_then(Value::as_str).unwrap_or("").to_string();
+            let nom = c.get("nom").and_then(Value::as_str).unwrap_or("Volume USB").to_string();
+            if !objet.is_empty() {
+                action_disque(Arc::clone(sortie), cmd.to_string(), objet, drive, nom);
             }
         }
         "creerBureau" => {
@@ -240,77 +666,39 @@ fn traiter_commande(conn: &Connection, etat: &Arc<Mutex<EtatPartage>>, ligne: &s
         }
         "tuer" => {
             if let Some(pid) = c.get("pid").and_then(Value::as_i64) {
-                tuer_pid(pid as i32, "-9");
+                tuer_pid(pid as i32, 9);
             }
         }
         "versBureau" => {
-            let bureau = serde_json::to_string(c.get("bureau").and_then(Value::as_str).unwrap_or(""))
-                .unwrap_or_else(|_| "\"\"".to_string());
+            let bureau = serde_json::to_string(
+                c.get("bureau").and_then(Value::as_str).unwrap_or(""),
+            )
+            .unwrap_or_else(|_| "\"\"".to_string());
             let code = format!(
                 "var w = workspace.windowList().filter(function (w) {{ return w.internalId.toString() == {id_js}; }})[0];\
                  var d = workspace.desktops.filter(function (d) {{ return d.id == {bureau}; }})[0];\
                  if (w && d) w.desktops = [d];"
             );
-            executer_une_fois(conn, &code);
+            executer_une_fois(conn, actions, &code);
         }
         "montrerBureau" => {
-            let mut guard = match etat.lock() {
-                Ok(g) => g,
-                Err(_) => return,
-            };
-            let (bureau_actuel, fenetres) = match &guard.dernier_etat {
-                Some(v) => (
-                    v.get("bureau").and_then(Value::as_str).unwrap_or("").to_string(),
-                    v.get("fenetres").and_then(Value::as_array).cloned().unwrap_or_default(),
-                ),
-                None => (String::new(), Vec::new()),
-            };
-            let visibles: Vec<String> = fenetres
-                .iter()
-                .filter(|f| {
-                    let bs = f.get("bureaux").and_then(Value::as_array);
-                    let sur = match bs {
-                        Some(arr) if !arr.is_empty() => arr.iter().any(|b| b.as_str() == Some(&bureau_actuel)),
-                        _ => true,
-                    };
-                    sur && !f.get("reduite").and_then(Value::as_bool).unwrap_or(false)
-                })
-                .filter_map(|f| f.get("id").and_then(Value::as_str).map(String::from))
-                .collect();
-
-            if !visibles.is_empty() {
-                let ids_js = serde_json::to_string(&visibles).unwrap_or_else(|_| "[]".to_string());
-                guard.reduites_bureau = visibles;
-                drop(guard);
-                let code = format!(
-                    "var ids = {ids_js}; workspace.windowList().forEach(function (w) {{\
-                     if (ids.indexOf(w.internalId.toString()) >= 0) w.minimized = true; }});"
-                );
-                executer_une_fois(conn, &code);
-            } else if !guard.reduites_bureau.is_empty() {
-                let ids_js = serde_json::to_string(&guard.reduites_bureau).unwrap_or_else(|_| "[]".to_string());
-                guard.reduites_bureau.clear();
-                drop(guard);
-                let code = format!(
-                    "var ids = {ids_js}; workspace.windowList().forEach(function (w) {{\
-                     if (ids.indexOf(w.internalId.toString()) >= 0) w.minimized = false; }});"
-                );
-                executer_une_fois(conn, &code);
-            }
+            executer_une_fois(conn, actions, "workspace.showingDesktop = !workspace.showingDesktop;");
         }
         "bureau" => {
-            let code = format!(
-                "var d = workspace.desktops.filter(function (d) {{ return d.id == {id_js}; }})[0];\
-                 if (d) workspace.currentDesktop = d;"
-            );
-            executer_une_fois(conn, &code);
+            if !changer_bureau_dbus(conn, id_brut) {
+                let code = format!(
+                    "var d = workspace.desktops.filter(function (d) {{ return d.id == {id_js}; }})[0];\
+                     if (d) workspace.currentDesktop = d;"
+                );
+                executer_une_fois(conn, actions, &code);
+            }
         }
         _ => {
             let action = match cmd {
                 "activer" => "w.minimized = false; workspace.activeWindow = w;",
                 "fermer" => "w.closeWindow();",
                 "reduire" => "w.minimized = !w.minimized;",
-                "agrandir" => "w.setMaximize(!(w.width >= w.output.geometry.width - 2), !(w.width >= w.output.geometry.width - 2));",
+                "agrandir" => "if (w.output && w.output.geometry) { var m = !(w.width >= w.output.geometry.width - 2); w.setMaximize(m, m); }",
                 "pleinEcran" => "w.fullScreen = !w.fullScreen;",
                 "dessus" => "w.keepAbove = !w.keepAbove;",
                 "tousBureaux" => "w.onAllDesktops = !w.onAllDesktops;",
@@ -320,8 +708,43 @@ fn traiter_commande(conn: &Connection, etat: &Arc<Mutex<EtatPartage>>, ligne: &s
                 "var w = workspace.windowList().filter(function (w) {{ return w.internalId.toString() == {id_js}; }})[0];\
                  if (w) {{ {action} }}"
             );
-            executer_une_fois(conn, &code);
+            executer_une_fois(conn, actions, &code);
         }
+    }
+}
+
+fn est_proprietaire(conn: &Connection) -> bool {
+    let Some(moi) = conn.unique_name() else {
+        return false;
+    };
+    let Ok(dbus) = DBusProxy::new(conn) else {
+        return false;
+    };
+    let Ok(nom) = BusName::try_from(NOM_DBUS) else {
+        return false;
+    };
+    match dbus.get_name_owner(nom) {
+        Ok(prop) => prop.as_str() == moi.as_str(),
+        Err(_) => false,
+    }
+}
+
+fn nettoyer_actions(conn: &Connection, actions: &ActionsActives) {
+    if let Ok(mut liste) = actions.lock() {
+        for (nom, chemin) in liste.drain(..) {
+            decharger_script(conn, &nom);
+            let _ = fs::remove_file(&chemin);
+        }
+    }
+}
+
+fn nettoyer(conn: &Connection, possede: &AtomicBool, actions: &ActionsActives) {
+    if DEJA_NETTOYE.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    nettoyer_actions(conn, actions);
+    if possede.load(Ordering::SeqCst) && est_proprietaire(conn) {
+        decharger_script(conn, NOM_SCRIPT);
     }
 }
 
@@ -341,7 +764,8 @@ fn main() {
     let script = chemin_script();
     let etat = Arc::new(Mutex::new(EtatPartage::default()));
     let sortie = Arc::new(Mutex::new(io::stdout()));
-    let possede = Arc::new(AtomicBool::new(true));
+    let possede = Arc::new(AtomicBool::new(false));
+    let actions: ActionsActives = Arc::new(Mutex::new(Vec::new()));
 
     let conn = match Connection::session() {
         Ok(c) => c,
@@ -360,42 +784,142 @@ fn main() {
         std::process::exit(1);
     }
 
-    let flags = RequestNameFlags::AllowReplacement | RequestNameFlags::ReplaceExisting;
-    if let Err(e) = conn.request_name_with_flags(NOM_DBUS, flags) {
-        eprintln!("basti-pont : nom DBus {NOM_DBUS} refusé : {e}");
-        std::process::exit(1);
+    // Récepteur OSD KDE natif (luminosité écran/clavier, pavé tactile, disposition clavier)
+    let osd_iface = OsdIface {
+        sortie: Arc::clone(&sortie),
+    };
+    if conn.object_server().at("/org/kde/osdService", osd_iface).is_ok() {
+        let flags_osd = RequestNameFlags::AllowReplacement | RequestNameFlags::ReplaceExisting;
+        let _ = conn.request_name_with_flags(NOM_OSD, flags_osd);
     }
 
-    // si un nouveau pont (rechargement du shell) prend le nom, on s'arrête sans décharger son script
-    let possede_watch = Arc::clone(&possede);
-    let conn_watch = conn.clone();
-    thread::spawn(move || {
-        if let Ok(dbus) = DBusProxy::new(&conn_watch) {
-            if let Ok(mut flux) = dbus.receive_name_lost() {
+    // S'abonner à NameLost avant request_name pour éviter toute course au rechargement
+    if let Ok(dbus_watch) = DBusProxy::new(&conn) {
+        if let Ok(mut flux) = dbus_watch.receive_name_lost() {
+            let possede_watch = Arc::clone(&possede);
+            let conn_watch = conn.clone();
+            let actions_watch = Arc::clone(&actions);
+            thread::spawn(move || {
                 for sig in &mut flux {
                     if let Ok(args) = sig.args() {
                         if args.name().as_str() == NOM_DBUS {
                             possede_watch.store(false, Ordering::SeqCst);
+                            nettoyer_actions(&conn_watch, &actions_watch);
                             std::process::exit(0);
                         }
                     }
                 }
-            }
+            });
         }
-    });
+    }
 
-    charger_script(&conn, &script, NOM_SCRIPT);
+    let flags = RequestNameFlags::AllowReplacement | RequestNameFlags::ReplaceExisting;
+    match conn.request_name_with_flags(NOM_DBUS, flags) {
+        Ok(RequestNameReply::PrimaryOwner | RequestNameReply::AlreadyOwner) => {
+            possede.store(true, Ordering::SeqCst);
+        }
+        Ok(autre) => {
+            eprintln!("basti-pont : nom DBus {NOM_DBUS} non obtenu ({autre:?})");
+            std::process::exit(1);
+        }
+        Err(e) => {
+            eprintln!("basti-pont : nom DBus {NOM_DBUS} refusé : {e}");
+            std::process::exit(1);
+        }
+    }
+
+    // Self-pipe CLOEXEC pour intercepter SIGTERM/SIGINT sans aucun réveil CPU (read bloquant)
+    let mut fds = [-1i32; 2];
+    if unsafe { pipe2(fds.as_mut_ptr(), O_CLOEXEC) } == 0 {
+        SIG_PIPE_WR.store(fds[1], Ordering::SeqCst);
+        unsafe {
+            signal(15, gerer_signal);
+            signal(2, gerer_signal);
+        }
+        let conn_sig = conn.clone();
+        let possede_sig = Arc::clone(&possede);
+        let actions_sig = Arc::clone(&actions);
+        let rd = fds[0];
+        thread::spawn(move || {
+            let mut b = 0u8;
+            let _ = unsafe { read(rd, &mut b as *mut u8, 1) };
+            nettoyer(&conn_sig, &possede_sig, &actions_sig);
+            std::process::exit(0);
+        });
+    }
+
+    if !charger_script_avec_reessai(&conn, &script, NOM_SCRIPT) {
+        eprintln!("basti-pont : impossible de charger {NOM_SCRIPT} après réessais");
+    }
+
+    // Rechargement automatique si KWin redémarre (NameOwnerChanged)
+    if let Ok(dbus_kwin) = DBusProxy::new(&conn) {
+        if let Ok(mut flux) = dbus_kwin.receive_name_owner_changed() {
+            let conn_kwin = conn.clone();
+            let script_kwin = script.clone();
+            let possede_kwin = Arc::clone(&possede);
+            thread::spawn(move || {
+                for sig in &mut flux {
+                    if let Ok(args) = sig.args() {
+                        if args.name().as_str() == "org.kde.KWin"
+                            && args.new_owner().is_some()
+                            && possede_kwin.load(Ordering::SeqCst)
+                        {
+                            thread::sleep(Duration::from_millis(450));
+                            let _ = charger_script_avec_reessai(&conn_kwin, &script_kwin, NOM_SCRIPT);
+                        }
+                    }
+                }
+            });
+        }
+    }
+
+    // Vérification au réveil de veille (PrepareForSleep(false))
+    {
+        let conn_veille = conn.clone();
+        let script_veille = script.clone();
+        let possede_veille = Arc::clone(&possede);
+        thread::spawn(move || {
+            let Ok(sys) = Connection::system() else {
+                return;
+            };
+            let Ok(proxy) = Proxy::new(
+                &sys,
+                "org.freedesktop.login1",
+                "/org/freedesktop/login1",
+                "org.freedesktop.login1.Manager",
+            ) else {
+                return;
+            };
+            let Ok(mut flux) = proxy.receive_signal("PrepareForSleep") else {
+                return;
+            };
+            for sig in &mut flux {
+                if let Ok(en_veille) = sig.body().deserialize::<bool>() {
+                    if !en_veille && possede_veille.load(Ordering::SeqCst) {
+                        thread::sleep(Duration::from_millis(800));
+                        if !script_charge(&conn_veille, NOM_SCRIPT) {
+                            let _ = charger_script_avec_reessai(&conn_veille, &script_veille, NOM_SCRIPT);
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    // Surveillance passive des clés USB / disques amovibles (UDisks2)
+    lancer_surveillance_udisks(Arc::clone(&sortie));
 
     let stdin = io::stdin();
     for ligne in stdin.lock().lines() {
         match ligne {
-            Ok(l) if !l.trim().is_empty() => traiter_commande(&conn, &etat, &l),
+            Ok(l) if !l.trim().is_empty() => {
+                traiter_commande(&conn, &etat, &actions, &sortie, &l)
+            }
             Ok(_) => {}
             Err(_) => break,
         }
     }
 
-    if possede.load(Ordering::SeqCst) {
-        decharger_script(&conn, NOM_SCRIPT);
-    }
+    nettoyer(&conn, &possede, &actions);
 }

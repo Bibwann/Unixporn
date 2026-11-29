@@ -10,8 +10,58 @@ Singleton {
     property bool nePasDeranger: false
     readonly property var liste: serveur.trackedNotifications
     property int nonLues: 0
+    property var horodatages: ({})
+    property var appMuettes: ({})
 
     signal recue(var notification)
+
+    function basculerSourdine(app) {
+        if (!app)
+            return;
+        const m = Object.assign({}, appMuettes);
+        if (m[app])
+            delete m[app];
+        else
+            m[app] = true;
+        appMuettes = m;
+    }
+
+    function estMuette(app) {
+        return !!(app && appMuettes[app]);
+    }
+
+    function tempsRelatif(id) {
+        const ts = horodatages[id];
+        if (!ts)
+            return "";
+        const s = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+        if (s < 45) return "À l'instant";
+        const m = Math.floor(s / 60);
+        if (m < 60) return "Il y a " + m + " min";
+        const h = Math.floor(m / 60);
+        return "Il y a " + h + " h";
+    }
+
+    // Échappe & < > hors balises freedesktop autorisées (b, i, u, a, br) avant Text.StyledText
+    function texteSur(brut) {
+        if (!brut)
+            return "";
+        const s = String(brut);
+        return s.replace(/&(?!(?:amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);)/g, "&amp;")
+            .replace(/<(\/?(?:b|i|u|br|a(?:\s+href="[^"]*")?)\s*\/?)>|(<)|(>)/gi, (m, ok, lt, gt) => {
+                if (ok) return "<" + ok + ">";
+                if (lt) return "&lt;";
+                return "&gt;";
+            });
+    }
+
+    function extraireCode2FA(resume, corps) {
+        const texte = (resume || "") + " " + (corps || "");
+        if (!/(code|otp|v[eé]rif|2fa|auth|connexion|login|pin|s[eé]curit)/i.test(texte))
+            return "";
+        const m = texte.match(/\b(\d{6}|\d{3}[-\s]\d{3})\b/);
+        return m ? m[1].replace(/[-\s]/g, "") : "";
+    }
 
     function recompter() {
         let n = 0;
@@ -46,7 +96,7 @@ Singleton {
     NotificationServer {
         id: serveur
 
-        keepOnReload: false
+        keepOnReload: true
         actionsSupported: true
         bodySupported: true
         bodyMarkupSupported: true
@@ -54,8 +104,12 @@ Singleton {
 
         onNotification: notif => {
             notif.tracked = true;
+            const h = Object.assign({}, racine.horodatages);
+            h[notif.id] = Date.now();
+            racine.horodatages = h;
             racine.recompter();
-            if (!racine.nePasDeranger)
+            const critique = notif.urgency === 2;
+            if (critique || (!racine.nePasDeranger && !racine.estMuette(notif.appName)))
                 racine.recue(notif);
         }
     }

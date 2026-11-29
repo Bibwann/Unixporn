@@ -3,12 +3,20 @@
 à partir de ~/.local/state/basti-shell/couleurs.json et reglages.json,
 pour que les fenêtres KDE et leurs boutons suivent exactement la palette du shell."""
 import json
+import os
 from pathlib import Path
 
 SOURCE = Path.home() / ".local/state/basti-shell/couleurs.json"
 REGLAGES = Path.home() / ".config/basti-shell/reglages.json"
 CIBLE_COLORS = Path.home() / ".local/share/color-schemes/BastiShell.colors"
 CIBLE_AURORAE = Path.home() / ".local/share/aurorae/themes/BastiShell"
+
+
+def ecrire_atomique(chemin: Path, contenu: str):
+    chemin.parent.mkdir(parents=True, exist_ok=True)
+    tmp = chemin.with_name(f".{chemin.name}.{os.getpid()}.tmp")
+    tmp.write_text(contenu, encoding="utf-8")
+    os.replace(tmp, chemin)
 
 c = json.loads(SOURCE.read_text())
 reglages = json.loads(REGLAGES.read_text()) if REGLAGES.exists() else {}
@@ -65,8 +73,7 @@ def ecrire_colorscheme():
         "[KDE]",
         "contrast=4",
     ]
-    CIBLE_COLORS.parent.mkdir(parents=True, exist_ok=True)
-    CIBLE_COLORS.write_text("\n".join(lignes) + "\n")
+    ecrire_atomique(CIBLE_COLORS, "\n".join(lignes) + "\n")
 
 
 def svg_decoration():
@@ -103,8 +110,8 @@ def glyphe(nom, couleur):
         return f'<rect x="8.2" y="8.2" width="7.6" height="7.6" rx="1.6" {stroke}/>'
     if nom == "restore":
         return (
-            f'<rect x="7.8" y="9.8" width="6.2" height="6.2" rx="1.3" {stroke}/>'
-            f'<path d="M10.2 9.8 V8.4 A1.2 1.2 0 0 1 11.4 7.2 H15.4 A1.2 1.2 0 0 1 16.6 8.4 V12.4 A1.2 1.2 0 0 1 15.4 13.6 H14" {stroke}/>'
+            f'<rect x="8.5" y="10.2" width="5.2" height="5.2" rx="1.1" {stroke}/>'
+            f'<path d="M10.4 10.2 V9.2 A1.0 1.0 0 0 1 11.4 8.2 H14.5 A1.0 1.0 0 0 1 15.5 9.2 V12.3 A1.0 1.0 0 0 1 14.5 13.3 H13.7" {stroke}/>'
         )
     return ""
 
@@ -179,8 +186,8 @@ def ecrire_aurorae():
             "Version": "1.0",
         },
     }
-    (CIBLE_AURORAE / "metadata.json").write_text(json.dumps(metadata, indent=2, ensure_ascii=False) + "\n")
-    (CIBLE_AURORAE / "BastiShellrc").write_text(f"""[General]
+    ecrire_atomique(CIBLE_AURORAE / "metadata.json", json.dumps(metadata, indent=2, ensure_ascii=False) + "\n")
+    ecrire_atomique(CIBLE_AURORAE / "BastiShellrc", f"""[General]
 ActiveTextColor={rgb('on_surface')}
 InactiveTextColor={rgb('on_surface_variant')}
 Animation=120
@@ -219,9 +226,9 @@ TitleEdgeLeftMaximized=8
 TitleEdgeRightMaximized=8
 TitleHeight=24
 """)
-    (CIBLE_AURORAE / "decoration.svg").write_text(svg_decoration())
+    ecrire_atomique(CIBLE_AURORAE / "decoration.svg", svg_decoration())
     for nom in ("close", "minimize", "maximize", "restore"):
-        (CIBLE_AURORAE / f"{nom}.svg").write_text(svg_bouton(nom))
+        ecrire_atomique(CIBLE_AURORAE / f"{nom}.svg", svg_bouton(nom))
 
 
 ecrire_colorscheme()

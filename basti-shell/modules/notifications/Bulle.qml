@@ -28,8 +28,8 @@ Item {
     readonly property string iconeAppli: chemin(notif?.appIcon ?? "")
     readonly property string grandeIcone: image !== "" ? image : iconeAppli
 
-    // temps d'affichage : celui demandé par l'appli (en secondes) sinon 6 s
-    readonly property int duree: (notif?.expireTimeout ?? 0) > 0 ? notif.expireTimeout * 1000 : Parametres.valeur("notifications.duree") * 1000
+    // temps d'affichage : celui demandé par l'appli (en millisecondes) sinon le réglage
+    readonly property int duree: (notif?.expireTimeout ?? 0) > 0 ? notif.expireTimeout : Parametres.valeur("notifications.duree") * 1000
 
     width: ListView.view ? ListView.view.width : 380
     height: carte.y + carte.height
@@ -64,6 +64,8 @@ Item {
             NumberAnimation { duration: Theme.dureeNormale; easing.type: Theme.courbe; easing.overshoot: Theme.rebond }
         }
 
+        HoverHandler { id: survolCarte }
+
         // glisser vers la droite ferme la bulle, relâcher trop tôt la ramène en ressort
         NumberAnimation {
             id: envol
@@ -73,11 +75,16 @@ Item {
             to: racine.width + 20
             duration: Theme.dureeRapide
             easing.type: Easing.InCubic
-            onFinished: racine.fermer()
+            onFinished: {
+                racine.notif?.dismiss();
+                racine.fermer();
+            }
         }
 
         MouseArea {
             id: glisse
+
+            property bool aGlisse: false
 
             anchors.fill: parent
             hoverEnabled: true
@@ -86,6 +93,11 @@ Item {
             drag.minimumX: -12
             drag.maximumX: racine.width
             cursorShape: Qt.PointingHandCursor
+            onPressed: aGlisse = false
+            onPositionChanged: {
+                if (drag.active && Math.abs(carte.x) > 6)
+                    aGlisse = true;
+            }
             onReleased: {
                 if (carte.x > carte.width * 0.3)
                     envol.start();
@@ -93,6 +105,8 @@ Item {
                     carte.x = 0;
             }
             onClicked: {
+                if (aGlisse)
+                    return;
                 for (const a of racine.actions) {
                     if (a.identifier === "default") {
                         a.invoke();
@@ -115,7 +129,7 @@ Item {
             to: 0
             duration: racine.duree
             running: !racine.critique && racine.notif !== null
-            paused: glisse.containsMouse || glisse.drag.active
+            paused: survolCarte.hovered || glisse.drag.active
             onFinished: racine.fermer()
         }
 
@@ -166,10 +180,11 @@ Item {
                         Text {
                             Layout.fillWidth: true
                             text: racine.notif?.appName ?? ""
+                            textFormat: Text.PlainText
                             color: Theme.texteSecondaire
                             font.family: Theme.policeTexte
                             renderType: Text.NativeRendering
-                            font.pixelSize: 11
+                            font.pixelSize: Theme.px(11)
                             elide: Text.ElideRight
                         }
                     }
@@ -177,10 +192,11 @@ Item {
                     Text {
                         Layout.fillWidth: true
                         text: racine.notif?.summary ?? ""
+                        textFormat: Text.PlainText
                         color: Theme.texte
                         font.family: Theme.policeTexte
                         renderType: Text.NativeRendering
-                        font.pixelSize: 14
+                        font.pixelSize: Theme.px(14)
                         font.weight: Font.Medium
                         elide: Text.ElideRight
                     }
@@ -188,15 +204,79 @@ Item {
                     Text {
                         Layout.fillWidth: true
                         visible: text !== ""
-                        text: racine.notif?.body ?? ""
+                        text: Notifs.texteSur(racine.notif?.body ?? "")
                         textFormat: Text.StyledText
                         color: Theme.texteSecondaire
                         font.family: Theme.policeTexte
                         renderType: Text.NativeRendering
-                        font.pixelSize: 13
+                        font.pixelSize: Theme.px(13)
                         wrapMode: Text.WordWrap
                         maximumLineCount: 3
                         elide: Text.ElideRight
+                    }
+
+                    // barre de progression si fournie par l'appli (hints.value 0..100)
+                    Rectangle {
+                        readonly property var val: racine.notif?.hints?.value
+                        visible: val !== undefined && val !== null && Number.isFinite(Number(val))
+                        Layout.fillWidth: true
+                        Layout.topMargin: 4
+                        implicitHeight: 5
+                        radius: 2.5
+                        color: Theme.surfaceContainerHighest
+
+                        Rectangle {
+                            height: parent.height
+                            width: parent.width * Math.max(0, Math.min(1, Number(parent.val || 0) / 100))
+                            radius: 2.5
+                            color: Theme.primary
+                        }
+                    }
+
+                    // copie rapide si un code 2FA / OTP est détecté
+                    Rectangle {
+                        readonly property string codeOtp: Notifs.extraireCode2FA(racine.notif?.summary, racine.notif?.body)
+                        property bool copie: false
+                        visible: codeOtp !== ""
+                        Layout.topMargin: 4
+                        implicitWidth: rowOtp.implicitWidth + 18
+                        implicitHeight: 28
+                        radius: height / 2
+                        color: maOtp.containsMouse ? Theme.primary : Theme.primaryContainer
+
+                        Row {
+                            id: rowOtp
+                            anchors.centerIn: parent
+                            spacing: 6
+
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: parent.parent.copie ? "check" : "content_copy"
+                                color: maOtp.containsMouse ? Theme.surPrimary : Theme.surPrimaryContainer
+                                font.family: Theme.policeIcones
+                                font.pixelSize: Theme.px(15)
+                            }
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: parent.parent.copie ? "Copié !" : ("Copier " + parent.parent.codeOtp)
+                                color: maOtp.containsMouse ? Theme.surPrimary : Theme.surPrimaryContainer
+                                font.family: Theme.policeTexte
+                                font.pixelSize: Theme.px(12)
+                                font.weight: Font.Medium
+                                renderType: Text.NativeRendering
+                            }
+                        }
+
+                        MouseArea {
+                            id: maOtp
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                Quickshell.execDetached(["wl-copy", "--sensitive", "-n", "--", parent.codeOtp]);
+                                parent.copie = true;
+                            }
+                        }
                     }
                 }
             }
@@ -237,10 +317,11 @@ Item {
 
                             anchors.centerIn: parent
                             text: bouton.modelData.text
+                            textFormat: Text.PlainText
                             color: zone.containsMouse ? Theme.surPrimaryContainer : Theme.texte
                             font.family: Theme.policeTexte
                             renderType: Text.NativeRendering
-                            font.pixelSize: 13
+                            font.pixelSize: Theme.px(13)
 
                             Behavior on color {
                                 ColorAnimation { duration: Theme.dureeRapide; easing.type: Theme.courbeDouce }
@@ -263,6 +344,39 @@ Item {
             }
         }
 
+        // bouton de fermeture explicite (essentiel pour les notifications critiques sans décompte)
+        Rectangle {
+            visible: racine.critique || survolCarte.hovered
+            anchors.top: parent.top
+            anchors.right: parent.right
+            anchors.topMargin: 8
+            anchors.rightMargin: 8
+            width: 24
+            height: 24
+            radius: 12
+            color: maFermer.containsMouse ? Theme.surfaceContainerHighest : Qt.alpha(Theme.surfaceContainerHigh, 0.85)
+            z: 2
+
+            Text {
+                anchors.centerIn: parent
+                text: "close"
+                color: maFermer.containsMouse ? Theme.texte : Theme.texteSecondaire
+                font.family: Theme.policeIcones
+                font.pixelSize: Theme.px(15)
+            }
+
+            MouseArea {
+                id: maFermer
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: {
+                    racine.notif?.dismiss();
+                    racine.fermer();
+                }
+            }
+        }
+
         // barre de temps restant
         Rectangle {
             anchors {
@@ -276,7 +390,7 @@ Item {
             radius: 1.5
             visible: !racine.critique
             color: Theme.primary
-            opacity: glisse.containsMouse ? 0.35 : 0.7
+            opacity: survolCarte.hovered ? 0.35 : 0.7
 
             Behavior on opacity {
                 NumberAnimation { duration: Theme.dureeRapide; easing.type: Theme.courbeDouce }

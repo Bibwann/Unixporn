@@ -7,13 +7,15 @@ ListView {
     id: racine
 
     property var menu
+    property real largeurMax: 600
     property real xActif: 0
     property bool aActif: false
 
     orientation: ListView.Horizontal
-    interactive: false
+    interactive: contentWidth > width
+    clip: contentWidth > width
     spacing: Parametres.valeur("barre.espacementIcones")
-    width: contentWidth
+    width: Math.min(contentWidth, Math.max(0, largeurMax))
     height: Theme.hauteurBarre
     model: modele
 
@@ -106,7 +108,7 @@ ListView {
         width: style === "point" ? 5 : 18
         y: racine.height - height - (style === "point" ? 2 : 0)
         radius: height / 2
-        x: racine.xActif - width / 2
+        x: racine.xActif - racine.contentX - width / 2
         color: Theme.primary
         opacity: racine.aActif && style !== "fond" ? 1 : 0
 

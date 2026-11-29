@@ -19,7 +19,9 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: zone.containsMouse && racine.actif ? Theme.rayonMoyen : width / 2
-        color: zone.containsMouse && racine.actif ? Theme.surfaceContainerHighest : racine.couleurFond
+        color: zone.containsMouse && racine.actif
+            ? (racine.couleurFond.a > 0.01 ? Qt.lighter(racine.couleurFond, 1.14) : Theme.surfaceContainerHighest)
+            : racine.couleurFond
 
         Behavior on color {
             ColorAnimation { duration: Theme.dureeRapide; easing.type: Theme.courbeDouce }

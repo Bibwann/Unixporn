@@ -194,7 +194,9 @@ raccourci() {  # $1 composant:action (kwin par défaut), puis ses touches (codes
 }
 
 # Codes Qt des touches (modificateur + touche)
+readonly META_SEUL=16777250 ALT_F1=150994992 META_ESPACE=268435488
 readonly META_TAB=285212673 META_M=268435533 META_PGDOWN=285212758 META_W=268435543 ALT_TAB=150994945 META_Q=268435537 ALT_F4=150994995
+readonly META_V=268435542
 readonly CTRL_HAUT=83886099   # Ctrl+↑ : Mission Control sous mac
 
 splash_mac() {  # $1 on|off : écran de démarrage macOS (AppleSplash, KDE Store) sous mac, sinon celui de Plasma
@@ -214,11 +216,23 @@ clavier_cmd() {  # $1 on|off : sous mac, la touche Alt (position d'Option) devie
 }
 
 raccourcis() {  # $1 style : Cmd+Q = fermer et Ctrl+↑ = Mission Control sous mac, sinon défauts de Plasma
-    if [[ $1 == mac ]]; then
+    if [[ $1 == mac || $1 == bastishell ]]; then
         raccourci "plasmashell:manage activities"                 # libère Meta+Q
     else
         raccourci "Window Close" "$ALT_F4"
         raccourci "plasmashell:manage activities" "$META_Q"
+    fi
+    if [[ $1 == bastishell ]]; then
+        raccourci "Window Close" "$ALT_F4"
+        raccourci "plasmashell:activate application launcher" "$ALT_F1"
+        raccourci "basti-shell : lanceur" "$META_SEUL" "$META_ESPACE"
+        raccourci "plasmashell:show-on-mouse-pos"                 # libère Meta+V (Klipper, arrêté)
+        raccourci "basti-shell : presse-papiers" "$META_V"
+    else
+        raccourci "plasmashell:activate application launcher" "$ALT_F1" "$META_SEUL"
+        raccourci "basti-shell : lanceur" "$META_ESPACE"
+        raccourci "basti-shell : presse-papiers"
+        raccourci "plasmashell:show-on-mouse-pos" "$META_V"
     fi
     # fenêtres comme sur Mac : Cmd+W ferme, Cmd+M réduit ; la vue d'ensemble reste sur Ctrl+↑ (Cmd+W n'est pas Mission Control)
     if [[ $1 == mac ]]; then
@@ -304,10 +318,11 @@ declare -A EFFETS_FEDORA=(   # défauts de Plasma
 effets() {  # $1 mac | fedora | bastishell
     local flou=(kwriteconfig6 --file kwinrc --group Effect-better-blur-dx --key)
     local coins=(kwriteconfig6 --file kwinrc --group Round-Corners --key)
-    local meta=(kwriteconfig6 --file kwinrc --group ModifierOnlyShortcuts --key Meta)
     local altTab=(kwriteconfig6 --file kwinrc --group TabBox --key LayoutName)
     local krunner=(kwriteconfig6 --file krunnerrc --group General --key FreeFloating)
     local vitesse=(kwriteconfig6 --file kdeglobals --group KDE --key AnimationDurationFactor)
+    # ModifierOnlyShortcuts est obsolète depuis Plasma 6.1 (Meta seul passe par kglobalaccel)
+    kwriteconfig6 --file kwinrc --group ModifierOnlyShortcuts --key Meta --delete
 
     # 1. Réglages (avant le chargement des effets, pour qu'ils démarrent avec)
     case $1 in
@@ -323,7 +338,6 @@ effets() {  # $1 mac | fedora | bastishell
             "${coins[@]}" ShadowSize 60
             "${coins[@]}" DisableRoundMaximize false    # macOS arrondit aussi les fenêtres agrandies
             "${coins[@]}" DisableOutlineMaximize false
-            "${meta[@]}" --delete                        # Meta = menu Pomme (Spotlight : Meta+Espace)
             "${altTab[@]}" big_icons                    # Cmd+Tab : rangée de grandes icônes
             "${krunner[@]}" true                        # Spotlight centré à l'écran
             "${vitesse[@]}" 0.75
@@ -340,13 +354,11 @@ effets() {  # $1 mac | fedora | bastishell
             "${coins[@]}" ShadowSize 40
             "${coins[@]}" DisableRoundMaximize true
             "${coins[@]}" DisableOutlineMaximize true
-            "${meta[@]}" "org.basti.shell,/Shell,org.basti.shell,Lanceur"   # Meta = lanceur de basti-shell
             "${altTab[@]}" --delete
             "${krunner[@]}" true
             "${vitesse[@]}" --delete
             ;;
         fedora)
-            "${meta[@]}" --delete
             "${altTab[@]}" --delete
             "${krunner[@]}" --delete
             "${vitesse[@]}" --delete
@@ -448,21 +460,19 @@ style_caelestia() {   # look + disposition Caelestia sur Plasma : barre vertical
     style_qt Breeze
     fenetres org.kde.breeze Breeze "" IAX ""
     gtk Breeze
-    police Rubik
+    police Inter
     sons ""
     terminal ""
     notifications TopRight
     raccourcis fedora
     effets fedora
-    kwriteconfig6 --file kwinrc --group ModifierOnlyShortcuts --key Meta "org.kde.krunner,/App,org.kde.krunner.App,toggleDisplay"   # Meta = lanceur (KRunner), comme le lanceur de Caelestia
     kwriteconfig6 --file kwinrc --group Round-Corners --key Size 28
     kwriteconfig6 --file kwinrc --group Round-Corners --key InactiveCornerRadius 28
     busctl --user call org.kde.KWin /Effects org.kde.kwin.Effects reconfigureEffect s kwin4_effect_shapecorners >/dev/null 2>&1 || true
 }
-style_bastishell() {   # shell maison Quickshell (barre gauche, lanceur, tableau de bord, réglages, notifications), palette du fond
-    systemctl --user stop basti-shell.service 2>/dev/null || true
+style_bastishell() {   # shell maison Quickshell (barre, lanceur, tableau de bord, réglages, notifications), palette du fond
+    # le service n'est jamais arrêté ici : Quickshell recharge seul, et l'arrêter retire les notifications
     ~/.config/quickshell/basti-shell/bridge/couleurs.sh "$FOND" >/dev/null
-    python3 "$STYLES/basti-shell-couleurs.py" >/dev/null
     theme_global org.kde.breezedark.desktop basti-shell
     apparence BastiShell Papirus-Dark breeze_cursors "$FOND"
     style_qt Breeze
@@ -472,21 +482,31 @@ style_bastishell() {   # shell maison Quickshell (barre gauche, lanceur, tableau
     sons ""
     terminal ""
     notifications TopRight
-    raccourcis fedora
+    raccourcis bastishell
     effets bastishell
-    # Meta+1…9 et Meta+Q vont aux raccourcis de basti-shell (bureaux, fermer) : on les retire à plasmashell
+    # Meta+1…9 vont aux bureaux de basti-shell : on les retire à plasmashell
     local n
     for n in 1 2 3 4 5 6 7 8 9; do raccourci "plasmashell:activate task manager entry $n"; done
-    raccourci "plasmashell:manage activities"
     # le shell dessine son propre flou : KWin ne floute plus d'office ses surfaces (classe quickshell)
     kwriteconfig6 --file kwinrc --group Effect-better-blur-dx --key WindowClasses quickshell
     kwriteconfig6 --file kwinrc --group Effect-better-blur-dx --key BlurMatching false
     busctl --user call org.kde.KWin /Effects org.kde.kwin.Effects reconfigureEffect s better_blur_dx >/dev/null 2>&1 || true
     # le shell maison dessine le fond et prend les notifications : plasmashell s'arrête et ne redémarre plus
     # sous ce style (condition dans ~/.config/systemd/user/plasma-plasmashell.service.d/basti-shell.conf)
+    if ! systemctl --user cat basti-shell.service >/dev/null 2>&1; then
+        echo "Unité systemd basti-shell.service absente : relancer installer.sh avant ui basti-shell." >&2
+        exit 1
+    fi
     echo bastishell > "$ETAT"
-    systemctl --user stop plasma-plasmashell.service
-    systemctl --user enable --now basti-shell.service >/dev/null 2>&1
+    systemctl --user stop plasma-plasmashell.service || true
+    if ! systemctl --user enable --now basti-shell.service; then
+        echo "Échec au démarrage de basti-shell.service : relance de plasmashell." >&2
+        echo fedora > "$ETAT"
+        systemctl --user start plasma-plasmashell.service || true
+        exit 1
+    fi
+    sleep 0.6
+    raccourci "basti-shell : lanceur" "$META_SEUL" "$META_ESPACE"
 }
 
 style_fedora() {
@@ -581,9 +601,14 @@ case $style in   # noms courts → nom du style
 esac
 
 [[ -f $ETAT && $(cat "$ETAT") != "$style" ]] && cp "$ETAT" "$PREC"
-if [[ $style != bastishell ]] && systemctl --user is-enabled -q basti-shell.service 2>/dev/null; then
+if [[ $style != bastishell ]] && (systemctl --user is-active -q basti-shell.service 2>/dev/null || systemctl --user is-enabled -q basti-shell.service 2>/dev/null); then
     systemctl --user disable --now basti-shell.service >/dev/null 2>&1 || true
-    RELANCER_PLASMA=1   # Plasma doit reprendre les notifications que tenait basti-shell
+    echo "$style" > "$ETAT"
+    systemctl --user start plasma-plasmashell.service || true
+    for _ in $(seq 1 40); do
+        busctl --user status org.kde.plasmashell >/dev/null 2>&1 && break
+        sleep 0.25
+    done
 fi
 "style_$style"
 if [[ $style == mac ]]; then disposition; fi   # barres refaites avec les icônes du style
@@ -592,7 +617,6 @@ splash_mac $([[ $style == mac ]] && echo on || echo off)
 boutons_gtk
 verrouillage "$style"
 dbus-send --session --dest=org.kde.KWin --type=method_call /KWin org.kde.KWin.reconfigure
-if [[ -n ${RELANCER_PLASMA:-} ]]; then echo "$style" > "$ETAT"; systemctl --user restart plasma-plasmashell.service; fi
 echo "$style" > "$ETAT"
 notify-send -a "Style du bureau" -i preferences-desktop-theme-global \
     "Style « $style » appliqué" "Les applis déjà ouvertes prendront le thème au prochain lancement." 2>/dev/null || true

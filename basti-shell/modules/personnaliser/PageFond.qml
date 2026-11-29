@@ -31,14 +31,34 @@ Page {
     function appliquerFond(chemin) {
         Parametres.ecrire("fond.actuel", chemin);
         Parametres.ecrire("fond.parLeShell", true);
-        // synchronise aussi l'écran de verrouillage Plasma
+        // synchronise aussi l'écran de verrouillage Plasma (Fond.qml déclenche déjà la palette)
         Quickshell.execDetached([
             "kwriteconfig6", "--file", "kscreenlockerrc",
             "--group", "Greeter", "--group", "Wallpaper", "--group", "org.kde.image", "--group", "General",
-            "--key", "Image", "file://" + chemin
+            "--key", "Image", Etat.urlFichier(chemin)
         ]);
-        if (fenetre && Parametres.valeur("couleurs.source") !== "fixe")
-            fenetre.regenerer();
+    }
+
+    Ligne {
+        titre: "Icônes du bureau"
+        description: "Affiche les dossiers, raccourcis et fichiers de ~/Desktop."
+        Interrupteur {
+            valeur: Parametres.valeur("fond.iconesBureau") !== false
+            onBascule: v => Parametres.ecrire("fond.iconesBureau", v)
+        }
+    }
+
+    Ligne {
+        titre: "Tri des icônes"
+        Segments {
+            modele: [
+                { "v": "type", "t": "Par type" },
+                { "v": "nom", "t": "A → Z" },
+                { "v": "date", "t": "Date" }
+            ]
+            valeur: Parametres.valeur("fond.triBureau") ?? "type"
+            onChoisi: v => Parametres.ecrire("fond.triBureau", v)
+        }
     }
 
     Ligne {
@@ -53,7 +73,7 @@ Page {
             Bouton {
                 texte: "Ouvrir le dossier"
                 accent: true
-                onClique: Quickshell.execDetached(["xdg-open", racine.dossier])
+                onClique: Etat.lancerAppli(["xdg-open", racine.dossier])
             }
         }
     }
@@ -94,9 +114,10 @@ Page {
                     Image {
                         anchors.fill: parent
                         anchors.margins: carte.choisi ? 3 : 0
-                        source: "file://" + carte.modelData
+                        source: Etat.urlFichier(carte.modelData)
                         fillMode: Image.PreserveAspectCrop
                         asynchronous: true
+                        cache: false
                         sourceSize: Qt.size(280, 174)
                     }
 
@@ -115,7 +136,7 @@ Page {
                             text: carte.modelData.split("/").pop()
                             color: carte.choisi ? Theme.primary : Theme.texte
                             font.family: Theme.policeTexte
-                            font.pixelSize: 11
+                            font.pixelSize: Theme.px(11)
                             font.weight: carte.choisi ? Font.Medium : Font.Normal
                             elide: Text.ElideRight
                             renderType: Text.NativeRendering

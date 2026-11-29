@@ -36,7 +36,7 @@ Item {
         const e = Adaptatif.entree(f);
         const l = [];
         if (e) {
-            l.push({ "icone": "add_box", "texte": "Nouvelle fenêtre", "action": () => e.execute() });
+            l.push({ "icone": "add_box", "texte": "Nouvelle fenêtre", "action": () => Etat.lancerEntree(e) });
             l.push({ "sep": true });
         }
         l.push({
@@ -96,6 +96,7 @@ Item {
         anchors.centerIn: parent
         width: racine.tailleIcone
         height: racine.tailleIcone
+        asynchronous: true
         sourceSize: Qt.size(racine.tailleIcone * 2, racine.tailleIcone * 2)
         source: racine.cheminIcone()
         opacity: racine.reduite ? 0.4 : 1

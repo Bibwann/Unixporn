@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Networking
 import Quickshell.Services.Pipewire
 import Quickshell.Services.UPower
+import qs.modules.notifications
 import qs.services
 
 // Pilule d'état système dans la barre (réseau, son, batterie) : ouvre le panneau Réglages.
@@ -15,7 +16,7 @@ Item {
     readonly property var batterie: UPower.displayDevice
     readonly property bool aBatterie: batterie !== null && batterie.ready && batterie.isPresent
     readonly property int pctBatterie: Math.round((batterie?.percentage ?? 0) * 100)
-    readonly property bool batterieBasse: aBatterie && pctBatterie <= 20 && batterie?.state !== UPowerDeviceState.Charging
+    readonly property bool batterieBasse: aBatterie && pctBatterie <= Parametres.valeur("energie.seuilBas") && batterie?.state !== UPowerDeviceState.Charging
 
     readonly property string iconeReseau: {
         const devs = Networking.devices.values;
@@ -77,12 +78,30 @@ Item {
             spacing: 7
 
             Text {
+                visible: Notifs.nePasDeranger
+                anchors.verticalCenter: parent.verticalCenter
+                text: "notifications_off"
+                color: racine.actif ? Theme.surPrimaryContainer : Theme.texteSecondaire
+                font.family: Theme.policeIcones
+                font.pixelSize: Theme.px(16)
+            }
+
+            Rectangle {
+                visible: !Notifs.nePasDeranger && Notifs.nonLues > 0
+                anchors.verticalCenter: parent.verticalCenter
+                width: 6
+                height: 6
+                radius: 3
+                color: racine.actif ? Theme.surPrimaryContainer : Theme.primary
+            }
+
+            Text {
                 visible: Parametres.valeur("barre.indReseau")
                 anchors.verticalCenter: parent.verticalCenter
                 text: racine.iconeReseau
                 color: racine.actif ? Theme.surPrimaryContainer : Theme.texte
                 font.family: Theme.policeIcones
-                font.pixelSize: 17
+                font.pixelSize: Theme.px(17)
             }
 
             Text {
@@ -91,7 +110,7 @@ Item {
                 text: racine.iconeSon
                 color: racine.actif ? Theme.surPrimaryContainer : (racine.sortie?.audio?.muted ? Theme.texteSecondaire : Theme.texte)
                 font.family: Theme.policeIcones
-                font.pixelSize: 17
+                font.pixelSize: Theme.px(17)
             }
 
             Row {
@@ -104,7 +123,7 @@ Item {
                     text: racine.iconeBatterie
                     color: racine.batterieBasse ? Theme.error : (racine.actif ? Theme.surPrimaryContainer : Theme.texte)
                     font.family: Theme.policeIcones
-                    font.pixelSize: 17
+                    font.pixelSize: Theme.px(17)
                 }
 
                 Text {
@@ -113,7 +132,7 @@ Item {
                     text: racine.pctBatterie + "%"
                     color: racine.batterieBasse ? Theme.error : (racine.actif ? Theme.surPrimaryContainer : Theme.texte)
                     font.family: Theme.policeTexte
-                    font.pixelSize: 11
+                    font.pixelSize: Theme.px(11)
                     font.weight: Font.Medium
                     renderType: Text.NativeRendering
                 }
@@ -125,7 +144,7 @@ Item {
                 text: "tune"
                 color: racine.actif ? Theme.surPrimaryContainer : Theme.texte
                 font.family: Theme.policeIcones
-                font.pixelSize: 17
+                font.pixelSize: Theme.px(17)
             }
         }
 
@@ -144,10 +163,10 @@ Item {
                 if (!racine.menu)
                     return;
                 racine.menu.ouvrir(racine, [
-                    { "icone": "wifi", "texte": "Paramètres réseau", "action": () => Quickshell.execDetached(["systemsettings", "kcm_networkmanagement"]) },
-                    { "icone": "volume_up", "texte": "Paramètres audio", "action": () => Quickshell.execDetached(["systemsettings", "kcm_pulseaudio"]) },
-                    { "icone": "bluetooth", "texte": "Paramètres Bluetooth", "action": () => Quickshell.execDetached(["systemsettings", "kcm_bluetooth"]) },
-                    { "icone": "battery_full", "texte": "Gestion de l'énergie", "action": () => Quickshell.execDetached(["systemsettings", "kcm_powerdevilprofilesconfig"]) },
+                    { "icone": "wifi", "texte": "Paramètres réseau", "action": () => Etat.lancerAppli(["systemsettings", "kcm_networkmanagement"]) },
+                    { "icone": "volume_up", "texte": "Paramètres audio", "action": () => Etat.lancerAppli(["systemsettings", "kcm_pulseaudio"]) },
+                    { "icone": "bluetooth", "texte": "Paramètres Bluetooth", "action": () => Etat.lancerAppli(["systemsettings", "kcm_bluetooth"]) },
+                    { "icone": "battery_full", "texte": "Gestion de l'énergie", "action": () => Etat.lancerAppli(["systemsettings", "kcm_powerdevilprofilesconfig"]) },
                     { "sep": true },
                     { "icone": "palette", "texte": "Personnaliser…", "action": () => Etat.ouvrirPersonnaliser() }
                 ], 0, racine.height + 6);

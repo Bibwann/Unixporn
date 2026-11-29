@@ -69,7 +69,7 @@ Item {
             text: racine.icone
             color: racine.couleur
             font.family: Theme.policeIcones
-            font.pixelSize: 20
+            font.pixelSize: Theme.px(20)
         }
 
         Text {
@@ -79,7 +79,7 @@ Item {
             font.family: Theme.policeTexte
             renderType: Text.NativeRendering
             font.weight: Font.Medium
-            font.pixelSize: 14
+            font.pixelSize: Theme.px(14)
         }
     }
 
@@ -92,6 +92,6 @@ Item {
         color: Theme.texteSecondaire
         font.family: Theme.policeTexte
         renderType: Text.NativeRendering
-        font.pixelSize: 12
+        font.pixelSize: Theme.px(12)
     }
 }

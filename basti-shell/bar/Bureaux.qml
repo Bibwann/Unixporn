@@ -9,6 +9,7 @@ Item {
     id: racine
 
     property var menu
+    property ShellScreen ecran
 
     readonly property int pas: 22
     readonly property string style: Parametres.valeur("bureaux.style")
@@ -82,14 +83,10 @@ Item {
         function onBureauxChanged() { racine.synchroniser(); }
     }
 
-    // survol de toute la zone : le « + » se déplie
+    // survol de toute la zone : le « + » garde sa place fixe (zéro décalage de la barre des tâches)
     HoverHandler { id: survol }
-    property real largeurPlus: survol.hovered ? 22 : 0
-    Behavior on largeurPlus {
-        NumberAnimation { duration: Theme.dureeNormale; easing.type: Theme.courbe; easing.overshoot: Theme.rebond }
-    }
 
-    implicitWidth: rangee.width + Math.max(0, largeurPlus) + 2 * Theme.espaceMoyen
+    implicitWidth: rangee.width + 22 + 2 * Theme.espaceMoyen
     implicitHeight: Theme.hauteurBarre
 
     function decaler(sens) {
@@ -135,6 +132,7 @@ Item {
 
     // champ de renommage en place
     property string renommeId: ""
+    property string renommeInitial: ""
     property real renommeX: 0
     property real renommeY: 0
 
@@ -144,14 +142,14 @@ Item {
         renommeX = p.x + (fenetre ? fenetre.margins.left : 0);
         renommeY = p.y + (fenetre ? fenetre.margins.top : 0) + 4;
         const b = Kwin.bureaux.find(x => x.id === ident);
-        saisie.text = b ? b.nom : "";
+        renommeInitial = b ? b.nom : "";
         renommeId = ident;
     }
 
-    function validerNom() {
+    function validerNom(texte) {
         if (renommeId === "")
             return;
-        const nom = saisie.text.trim();
+        const nom = (texte ?? "").trim();
         if (nom !== "")
             Kwin.renommerBureau(renommeId, nom);
         renommeId = "";
@@ -204,7 +202,7 @@ Item {
                     opacity: Math.min(1, Math.max(0, pastille.vivantPresence))
                     color: (zone.containsMouse || pastille.menuOuvert) ? Theme.texte : Theme.texteSecondaire
                     font.family: Theme.policeTexte
-                    font.pixelSize: 11
+                    font.pixelSize: Theme.px(11)
                     font.weight: Font.Medium
                     renderType: Text.NativeRendering
                 }
@@ -280,7 +278,7 @@ Item {
             text: racine.indexActif + 1
             color: Theme.surPrimary
             font.family: Theme.policeTexte
-            font.pixelSize: 11
+            font.pixelSize: Theme.px(11)
             font.weight: Font.Medium
             renderType: Text.NativeRendering
             opacity: racine.numeros ? 1 : 0
@@ -291,13 +289,12 @@ Item {
         }
     }
 
-    // « + » : se déplie au survol de la zone
+    // « + » : discret au repos, s'affiche au survol sans décaler les tâches
     Item {
         id: plus
         x: rangee.x + rangee.width
-        width: Math.max(0, racine.largeurPlus)
+        width: 22
         height: parent.height
-        clip: true
 
         Rectangle {
             anchors.centerIn: parent
@@ -305,9 +302,12 @@ Item {
             height: 18
             radius: zonePlus.containsMouse ? 6 : 9
             color: zonePlus.containsMouse ? Theme.surfaceContainerHighest : "transparent"
-            opacity: Math.max(0, Math.min(1, racine.largeurPlus / 22))
-            scale: zonePlus.pressed ? 0.85 : 1
+            opacity: survol.hovered ? 1 : 0.25
+            scale: zonePlus.pressed ? 0.85 : (survol.hovered ? 1 : 0.8)
 
+            Behavior on opacity {
+                NumberAnimation { duration: Theme.dureeRapide; easing.type: Theme.courbeDouce }
+            }
             Behavior on color {
                 ColorAnimation { duration: Theme.dureeRapide; easing.type: Theme.courbeDouce }
             }
@@ -323,7 +323,7 @@ Item {
                 text: "add"
                 color: Theme.texteSecondaire
                 font.family: Theme.policeIcones
-                font.pixelSize: 16
+                font.pixelSize: Theme.px(16)
                 renderType: Text.NativeRendering
             }
         }
@@ -339,56 +339,66 @@ Item {
 
     WheelHandler {
         acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-        onWheel: event => racine.decaler(event.angleDelta.y < 0 ? 1 : -1)
+        onWheel: event => {
+            if (event.angleDelta.y === 0)
+                return;
+            racine.decaler(event.angleDelta.y < 0 ? 1 : -1);
+        }
     }
 
-    // capteur + champ de renommage : Entrée valide, Échap annule, un clic dehors valide
-    PanelWindow {
-        screen: QsWindow.window ? QsWindow.window.screen : null
-        visible: racine.renommeId !== ""
-        anchors { top: true; bottom: true; left: true; right: true }
-        exclusionMode: ExclusionMode.Ignore
-        color: "transparent"
-        WlrLayershell.layer: WlrLayer.Top
-        WlrLayershell.namespace: "basti-renommer"
-        WlrLayershell.keyboardFocus: racine.renommeId !== "" ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    // capteur + champ de renommage créé à la demande (multi-écran fiable)
+    LazyLoader {
+        active: racine.renommeId !== ""
 
-        onVisibleChanged: if (visible) saisie.forceActiveFocus()
+        PanelWindow {
+            screen: racine.ecran
+            visible: true
+            anchors { top: true; bottom: true; left: true; right: true }
+            exclusionMode: ExclusionMode.Ignore
+            color: "transparent"
+            WlrLayershell.layer: WlrLayer.Top
+            WlrLayershell.namespace: "basti-renommer"
+            WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
 
-        MouseArea {
-            anchors.fill: parent
-            acceptedButtons: Qt.AllButtons
-            onPressed: racine.validerNom()
-        }
-
-        Rectangle {
-            x: Math.max(8, racine.renommeX - 8)
-            y: racine.renommeY
-            width: 200
-            height: 38
-            radius: Theme.rayonMoyen
-            color: Theme.surfaceContainer
-            border.width: 1
-            border.color: Theme.primary
-
-            TextInput {
-                id: saisie
+            MouseArea {
                 anchors.fill: parent
-                anchors.leftMargin: Theme.espaceMoyen
-                anchors.rightMargin: Theme.espaceMoyen
-                verticalAlignment: TextInput.AlignVCenter
-                color: Theme.texte
-                selectionColor: Theme.primary
-                selectedTextColor: Theme.surPrimary
-                font.family: Theme.policeTexte
-                font.pixelSize: 13
-                renderType: Text.NativeRendering
-                clip: true
-                selectByMouse: true
-                maximumLength: 40
-                onAccepted: racine.validerNom()
-                Keys.onEscapePressed: racine.renommeId = ""
-                onVisibleChanged: if (visible) { forceActiveFocus(); selectAll(); }
+                acceptedButtons: Qt.AllButtons
+                onPressed: racine.validerNom(saisie.text)
+            }
+
+            Rectangle {
+                x: Math.max(8, Math.min(parent.width - width - 8, racine.renommeX - 8))
+                y: racine.renommeY
+                width: 200
+                height: 38
+                radius: Theme.rayonMoyen
+                color: Theme.surfaceContainer
+                border.width: 1
+                border.color: Theme.primary
+
+                TextInput {
+                    id: saisie
+                    anchors.fill: parent
+                    anchors.leftMargin: Theme.espaceMoyen
+                    anchors.rightMargin: Theme.espaceMoyen
+                    verticalAlignment: TextInput.AlignVCenter
+                    text: racine.renommeInitial
+                    color: Theme.texte
+                    selectionColor: Theme.primary
+                    selectedTextColor: Theme.surPrimary
+                    font.family: Theme.policeTexte
+                    font.pixelSize: Theme.px(13)
+                    renderType: Text.NativeRendering
+                    clip: true
+                    selectByMouse: true
+                    maximumLength: 40
+                    Component.onCompleted: {
+                        forceActiveFocus();
+                        selectAll();
+                    }
+                    onAccepted: racine.validerNom(text)
+                    Keys.onEscapePressed: racine.renommeId = ""
+                }
             }
         }
     }

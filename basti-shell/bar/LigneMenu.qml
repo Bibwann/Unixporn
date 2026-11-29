@@ -53,7 +53,7 @@ Item {
             text: racine.confirme ? "warning" : (racine.entree.icone ?? "")
             color: racine.couleurTexte
             font.family: Theme.policeIcones
-            font.pixelSize: 18
+            font.pixelSize: Theme.px(18)
             scale: zone.containsMouse && Theme.niveauAnim >= 3 ? 1.15 : 1
 
             Behavior on scale {
@@ -70,7 +70,7 @@ Item {
             elide: Text.ElideRight
             color: racine.couleurTexte
             font.family: Theme.policeTexte
-            font.pixelSize: 13
+            font.pixelSize: Theme.px(13)
             renderType: Text.NativeRendering
         }
 
@@ -82,7 +82,7 @@ Item {
             text: racine.entree.sous ? "chevron_right" : (racine.entree.coche ? "check" : "")
             color: Theme.texteSecondaire
             font.family: Theme.policeIcones
-            font.pixelSize: 18
+            font.pixelSize: Theme.px(18)
             rotation: racine.deplie ? 90 : 0
 
             Behavior on rotation {
@@ -151,7 +151,7 @@ Item {
                         text: sousLigne.modelData.icone ?? ""
                         color: Theme.texte
                         font.family: Theme.policeIcones
-                        font.pixelSize: 18
+                        font.pixelSize: Theme.px(18)
                     }
                     Text {
                         anchors.left: iconeSous.right
@@ -160,7 +160,7 @@ Item {
                         text: sousLigne.modelData.texte
                         color: Theme.texte
                         font.family: Theme.policeTexte
-                        font.pixelSize: 13
+                        font.pixelSize: Theme.px(13)
                         renderType: Text.NativeRendering
                     }
                     Text {
@@ -170,13 +170,14 @@ Item {
                         text: sousLigne.modelData.coche ? "check" : ""
                         color: Theme.texteSecondaire
                         font.family: Theme.policeIcones
-                        font.pixelSize: 18
+                        font.pixelSize: Theme.px(18)
                     }
                     MouseArea {
                         id: zoneSous
                         anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
+                        hoverEnabled: !sousLigne.modelData.desactive
+                        enabled: !sousLigne.modelData.desactive
+                        cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
                         onClicked: racine.choisi(sousLigne.modelData)
                     }
                 }

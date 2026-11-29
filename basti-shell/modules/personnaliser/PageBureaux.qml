@@ -1,6 +1,5 @@
 import QtQuick
 import Quickshell
-import Quickshell.Io
 import qs.services
 
 Page {
@@ -9,11 +8,6 @@ Page {
     titre: "Bureaux et raccourcis"
 
     readonly property int nombre: Kwin.bureaux.length
-
-    Process {
-        id: raccourcisSysteme
-        command: ["systemsettings", "kcm_keys"]
-    }
 
     Ligne {
         titre: "Nombre de bureaux"
@@ -151,6 +145,6 @@ Page {
     }
     Bouton {
         texte: "Modifier les raccourcis…"
-        onClique: raccourcisSysteme.running = true
+        onClique: Etat.lancerAppli(["systemsettings", "kcm_keys"])
     }
 }

@@ -1,16 +1,54 @@
 import QtQuick
 import Quickshell
 import qs.bar
+import qs.modules.capture
 import qs.modules.fond
 import qs.modules.lanceur
 import qs.modules.notifications
 import qs.modules.osd
+import qs.modules.panneau
 import qs.modules.personnaliser
+import qs.modules.pressepapiers
 import qs.modules.reglages
 import qs.modules.tableau
 import qs.services
 
 ShellRoot {
+    Component.onCompleted: {
+        // Libère KSplash une fois l'arbre QML du shell chargé
+        Quickshell.execDetached([
+            "dbus-send", "--session", "--dest=org.kde.KSplash",
+            "--type=method_call", "/KSplash", "org.kde.KSplash.setStage", "string:desktop"
+        ]);
+        // Active le démon presse-papiers dès le démarrage
+        void PressePapiers.entrees;
+        // Lance kdeconnect-indicator s'il est installé et pas encore démarré (apparaît dans le tray)
+        // pgrep -x compare le nom de processus, tronqué à 15 caractères
+        Etat.lancerAppli([
+            "sh", "-c",
+            "command -v kdeconnect-indicator >/dev/null && ! pgrep -x kdeconnect-indi >/dev/null && exec kdeconnect-indicator"
+        ]);
+    }
+
+    Connections {
+        target: Kwin
+        function onDisqueInsere(d) {
+            if (!d)
+                return;
+            Quickshell.execDetached([
+                "notify-send", "-a", "Périphériques", "-i", "drive-removable-media-usb",
+                "Volume connecté : " + (d.nom || "Clé USB"),
+                d.monte ? ("Monté sur " + d.monte) : "Ouvre-le depuis Dolphin pour le monter."
+            ]);
+        }
+        function onDisqueErreur(nom, msg) {
+            Quickshell.execDetached([
+                "notify-send", "-a", "Périphériques", "-u", "critical", "-i", "dialog-warning",
+                nom || "Volume USB", msg || "Impossible d'éjecter ce périphérique."
+            ]);
+        }
+    }
+
     Variants {
         model: Quickshell.screens
 
@@ -29,74 +67,26 @@ ShellRoot {
         }
     }
 
-    // Panneaux chargés à la demande (LazyLoader) et libérés après fermeture pour limiter la RAM au repos
-    LazyLoader {
-        id: chargeurLanceur
-        property bool garder: false
-        active: Etat.panneau === "lanceur" || garder
-        Connections {
-            target: Etat
-            function onPanneauChanged() {
-                if (Etat.panneau === "lanceur") {
-                    timerLanceur.stop();
-                    chargeurLanceur.garder = true;
-                } else if (chargeurLanceur.garder) {
-                    timerLanceur.restart();
-                }
-            }
-        }
-        Timer {
-            id: timerLanceur
-            interval: 1500
-            onTriggered: chargeurLanceur.garder = false
-        }
-        Lanceur {}
+    // Panneaux chargés à la demande et libérés après fermeture pour limiter la RAM au repos
+    ChargeurPanneau {
+        nom: "lanceur"
+        panneau: Component { Lanceur {} }
     }
-
-    LazyLoader {
-        id: chargeurTableau
-        property bool garder: false
-        active: Etat.panneau === "tableau" || garder
-        Connections {
-            target: Etat
-            function onPanneauChanged() {
-                if (Etat.panneau === "tableau") {
-                    timerTableau.stop();
-                    chargeurTableau.garder = true;
-                } else if (chargeurTableau.garder) {
-                    timerTableau.restart();
-                }
-            }
-        }
-        Timer {
-            id: timerTableau
-            interval: 1500
-            onTriggered: chargeurTableau.garder = false
-        }
-        Tableau {}
+    ChargeurPanneau {
+        nom: "tableau"
+        panneau: Component { Tableau {} }
     }
-
-    LazyLoader {
-        id: chargeurReglages
-        property bool garder: false
-        active: Etat.panneau === "reglages" || garder
-        Connections {
-            target: Etat
-            function onPanneauChanged() {
-                if (Etat.panneau === "reglages") {
-                    timerReglages.stop();
-                    chargeurReglages.garder = true;
-                } else if (chargeurReglages.garder) {
-                    timerReglages.restart();
-                }
-            }
-        }
-        Timer {
-            id: timerReglages
-            interval: 1500
-            onTriggered: chargeurReglages.garder = false
-        }
-        Reglages {}
+    ChargeurPanneau {
+        nom: "reglages"
+        panneau: Component { Reglages {} }
+    }
+    ChargeurPanneau {
+        nom: "pressepapiers"
+        panneau: Component { PanneauPressePapiers {} }
+    }
+    ChargeurPanneau {
+        nom: "capture"
+        panneau: Component { Capture {} }
     }
 
     LazyLoader {

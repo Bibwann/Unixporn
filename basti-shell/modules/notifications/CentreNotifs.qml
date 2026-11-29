@@ -57,12 +57,15 @@ ColumnLayout {
     }
 
     Component.onCompleted: synchroniser()
+    onDeplieChanged: if (deplie) Notifs.toutMarquerLu()
 
     Connections {
         target: Notifs.liste
 
         function onValuesChanged() {
             racine.synchroniser();
+            if (racine.deplie)
+                Notifs.toutMarquerLu();
         }
     }
 
@@ -99,12 +102,26 @@ ColumnLayout {
             anchors.verticalCenter: parent.verticalCenter
             spacing: Theme.espaceMoyen
 
-            Text {
+            Item {
                 anchors.verticalCenter: parent.verticalCenter
-                text: Notifs.nePasDeranger ? "notifications_off" : "notifications"
-                color: Theme.texte
-                font.family: Theme.policeIcones
-                font.pixelSize: 20
+                width: 26
+                height: 26
+
+                Text {
+                    anchors.centerIn: parent
+                    text: Notifs.nePasDeranger ? "notifications_off" : "notifications"
+                    color: maClocheDnd.containsMouse ? Theme.primary : (Notifs.nePasDeranger ? Theme.texteSecondaire : Theme.texte)
+                    font.family: Theme.policeIcones
+                    font.pixelSize: Theme.px(20)
+                }
+
+                MouseArea {
+                    id: maClocheDnd
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: Notifs.nePasDeranger = !Notifs.nePasDeranger
+                }
             }
 
             Text {
@@ -113,7 +130,7 @@ ColumnLayout {
                 color: Theme.texte
                 font.family: Theme.policeTexte
                 renderType: Text.NativeRendering
-                font.pixelSize: 13
+                font.pixelSize: Theme.px(13)
                 font.weight: Font.Medium
             }
         }
@@ -147,10 +164,10 @@ ColumnLayout {
 
                     anchors.centerIn: parent
                     text: "Tout effacer"
-                    color: Theme.texteSecondaire
+                    color: zoneEffacer.containsMouse ? Theme.surPrimaryContainer : Theme.texteSecondaire
                     font.family: Theme.policeTexte
                     renderType: Text.NativeRendering
-                    font.pixelSize: 11
+                    font.pixelSize: Theme.px(11)
                 }
 
                 MouseArea {
@@ -168,7 +185,7 @@ ColumnLayout {
                 text: "expand_more"
                 color: Theme.texteSecondaire
                 font.family: Theme.policeIcones
-                font.pixelSize: 22
+                font.pixelSize: Theme.px(22)
                 rotation: racine.deplie ? 180 : 0
 
                 Behavior on rotation {
@@ -202,7 +219,7 @@ ColumnLayout {
             color: Theme.texteSecondaire
             font.family: Theme.policeTexte
             renderType: Text.NativeRendering
-            font.pixelSize: 12
+            font.pixelSize: Theme.px(12)
         }
 
         ListView {
@@ -240,7 +257,7 @@ ColumnLayout {
                 required property string corps
                 required property string icone
 
-                readonly property bool debutGroupe: index <= 0 || index - 1 >= modele.count || modele.get(index - 1).app !== app
+                readonly property bool debutGroupe: index <= 0 || index - 1 >= modele.count || (modele.get(index - 1)?.app ?? "") !== app
 
                 width: ListView.view.width
                 height: colonne.implicitHeight
@@ -251,18 +268,46 @@ ColumnLayout {
                     width: parent.width
                     spacing: 2
 
-                    Text {
+                    RowLayout {
                         Layout.fillWidth: true
                         Layout.topMargin: ligne.index === 0 ? 0 : Theme.espacePetit
                         Layout.leftMargin: Theme.espaceMoyen
+                        Layout.rightMargin: Theme.espacePetit
                         visible: ligne.debutGroupe && ligne.app !== ""
-                        text: ligne.app
-                        color: Theme.primary
-                        font.family: Theme.policeTexte
-                        renderType: Text.NativeRendering
-                        font.pixelSize: 11
-                        font.weight: Font.Medium
-                        elide: Text.ElideRight
+                        spacing: 6
+
+                        Text {
+                            Layout.fillWidth: true
+                            text: ligne.app + (Notifs.estMuette(ligne.app) ? " · muette" : "")
+                            textFormat: Text.PlainText
+                            color: Notifs.estMuette(ligne.app) ? Theme.texteSecondaire : Theme.primary
+                            font.family: Theme.policeTexte
+                            renderType: Text.NativeRendering
+                            font.pixelSize: Theme.px(11)
+                            font.weight: Font.Medium
+                            elide: Text.ElideRight
+                        }
+
+                        Item {
+                            implicitWidth: 20
+                            implicitHeight: 20
+
+                            Text {
+                                anchors.centerIn: parent
+                                text: Notifs.estMuette(ligne.app) ? "notifications_off" : "notifications_active"
+                                color: maMuetApp.containsMouse ? Theme.primary : Theme.texteSecondaire
+                                font.family: Theme.policeIcones
+                                font.pixelSize: Theme.px(14)
+                            }
+
+                            MouseArea {
+                                id: maMuetApp
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: Notifs.basculerSourdine(ligne.app)
+                            }
+                        }
                     }
 
                     Rectangle {
@@ -324,10 +369,11 @@ ColumnLayout {
                                 Text {
                                     Layout.fillWidth: true
                                     text: ligne.resume
+                                    textFormat: Text.PlainText
                                     color: Theme.texte
                                     font.family: Theme.policeTexte
                                     renderType: Text.NativeRendering
-                                    font.pixelSize: 12
+                                    font.pixelSize: Theme.px(12)
                                     font.weight: Font.Medium
                                     elide: Text.ElideRight
                                 }
@@ -335,12 +381,22 @@ ColumnLayout {
                                 Text {
                                     Layout.fillWidth: true
                                     visible: text !== ""
-                                    text: ligne.corps
+                                    text: Notifs.tempsRelatif(ligne.nid)
+                                    color: Theme.outline
+                                    font.family: Theme.policeTexte
+                                    renderType: Text.NativeRendering
+                                    font.pixelSize: Theme.px(10)
+                                }
+
+                                Text {
+                                    Layout.fillWidth: true
+                                    visible: text !== ""
+                                    text: Notifs.texteSur(ligne.corps)
                                     textFormat: Text.StyledText
                                     color: Theme.texteSecondaire
                                     font.family: Theme.policeTexte
                                     renderType: Text.NativeRendering
-                                    font.pixelSize: 11
+                                    font.pixelSize: Theme.px(11)
                                     maximumLineCount: 2
                                     wrapMode: Text.WordWrap
                                     elide: Text.ElideRight
@@ -352,7 +408,7 @@ ColumnLayout {
                                 text: "close"
                                 color: croix.containsMouse ? Theme.error : Theme.texteSecondaire
                                 font.family: Theme.policeIcones
-                                font.pixelSize: 16
+                                font.pixelSize: Theme.px(16)
                                 scale: croix.containsMouse ? 1.2 : 1
 
                                 Behavior on color {

@@ -7,7 +7,7 @@ FloatingWindow {
     id: racine
 
     property int onglet: 0
-    property bool generation: false
+    readonly property bool generation: Etat.generationPalette
     property bool confirmation: false
 
     readonly property var onglets: [
@@ -32,69 +32,33 @@ FloatingWindow {
 
     onClosed: Etat.personnaliser = false
 
-    // Palette : relancée par bridge/couleurs.sh, regroupe les changements rapprochés.
+    Shortcut {
+        sequence: "Escape"
+        onActivated: {
+            if (racine.confirmation)
+                racine.confirmation = false;
+            else
+                Etat.personnaliser = false;
+        }
+    }
+
+    // Palette, KWin et boutons de fenêtre délégués au singleton Etat (survivent à la fermeture de la fenêtre).
     function regenerer() {
         relance.restart();
     }
 
     Timer {
         id: relance
-
         interval: 350
-        onTriggered: {
-            if (palette.running) {
-                relance.restart();
-                return;
-            }
-            racine.generation = true;
-            palette.running = true;
-        }
+        onTriggered: Etat.regenererPalette("")
     }
 
-    Process {
-        id: palette
-
-        command: ["bash", Quickshell.shellDir + "/bridge/couleurs.sh"]
-        onRunningChanged: if (!running)
-            racine.generation = false
-    }
-
-    // Fenêtres : KWin (effet shapecorners), regroupé et relancé si besoin.
     function appliquerKwin() {
-        kwin.restart();
-    }
-
-    Timer {
-        id: kwin
-
-        interval: 250
-        onTriggered: {
-            if (appliqueKwin.running) {
-                kwin.restart();
-                return;
-            }
-            const r = Parametres.valeur("bordures.rayonFenetres");
-            const o = Parametres.valeur("bordures.ombreFenetres");
-            const c = Parametres.valeur("bordures.contourFenetres") ? 1 : 0;
-            const k = "kwriteconfig6 --file kwinrc --group Round-Corners --key ";
-            appliqueKwin.command = ["bash", "-c", `${k}Size ${r}; ${k}InactiveCornerRadius ${r}; ${k}ShadowSize ${o}; ${k}OutlineThickness ${c}; `
-                + "dbus-send --session --type=method_call --dest=org.kde.KWin /Effects org.kde.kwin.Effects.reconfigureEffect string:kwin4_effect_shapecorners"];
-            appliqueKwin.running = true;
-        }
-    }
-
-    Process {
-        id: appliqueKwin
+        Etat.appliquerKwin();
     }
 
     function appliquerBoutons() {
-        majBoutons.running = false;
-        majBoutons.running = true;
-    }
-
-    Process {
-        id: majBoutons
-        command: ["sh", "-c", "python3 \"$HOME/.local/share/ui-styles/basti-shell-couleurs.py\" >/dev/null 2>&1 && dbus-send --session --dest=org.kde.KWin --type=method_call /KWin org.kde.KWin.reconfigure"]
+        Etat.appliquerBoutonsFenetre();
     }
 
     // Fondu + léger glissement entre onglets.
@@ -184,7 +148,7 @@ FloatingWindow {
                             text: ligne.modelData.icone
                             color: ligne.actif ? Theme.surPrimaryContainer : Theme.texteSecondaire
                             font.family: Theme.policeIcones
-                            font.pixelSize: 22
+                            font.pixelSize: Theme.px(22)
                             renderType: Text.NativeRendering
 
                             Behavior on color {

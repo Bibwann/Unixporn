@@ -48,7 +48,7 @@ Column {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: racine.choisie(Qt.rgba(pastille.modelData.r, pastille.modelData.g, pastille.modelData.b, 1).toString())
+                    onClicked: racine.choisie(Qt.rgba(pastille.color.r, pastille.color.g, pastille.color.b, 1).toString())
                 }
             }
         }
@@ -80,13 +80,18 @@ Column {
                 anchors.fill: parent
                 anchors.margins: 8
                 verticalAlignment: TextInput.AlignVCenter
-                text: racine.valeur
                 color: Theme.texte
                 font.family: Theme.policeTexte
                 font.pixelSize: Theme.tailleTexte
                 maximumLength: 7
                 selectByMouse: true
                 renderType: Text.NativeRendering
+                Binding {
+                    target: champ
+                    property: "text"
+                    value: racine.valeur
+                    when: !champ.activeFocus
+                }
                 onTextEdited: {
                     if (racine.valide(text))
                         racine.choisie(text.toLowerCase());

@@ -60,7 +60,7 @@ Carte {
             font.family: Theme.policeTexte
             renderType: Text.NativeRendering
             font.weight: Font.Medium
-            font.pixelSize: 15
+            font.pixelSize: Theme.px(15)
         }
 
         BoutonRond {
@@ -87,7 +87,7 @@ Carte {
                 color: Theme.outline
                 font.family: Theme.policeTexte
                 renderType: Text.NativeRendering
-                font.pixelSize: 12
+                font.pixelSize: Theme.px(12)
             }
         }
     }
@@ -173,7 +173,7 @@ Carte {
                             color: jour.courant ? Theme.surPrimary : jour.dansLeMois ? Theme.texte : Theme.outlineVariant
                             font.family: Theme.policeTexte
                             renderType: Text.NativeRendering
-                            font.pixelSize: 13
+                            font.pixelSize: Theme.px(13)
                             font.weight: jour.courant ? Font.Medium : Font.Normal
                         }
                     }

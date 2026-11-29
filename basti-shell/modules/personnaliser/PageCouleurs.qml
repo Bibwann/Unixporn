@@ -56,6 +56,25 @@ Page {
     }
 
     Ligne {
+        titre: "Couleur prise sur le fond"
+        description: "Quelle couleur de l'image sert de base. Auto : celle qui la couvre le plus."
+        pleine: true
+        actif: Parametres.valeur("couleurs.source") !== "fixe"
+        Segments {
+            largeurMax: 560
+            valeur: Parametres.valeur("couleurs.preference")
+            modele: [
+                { "v": "auto", "t": "Auto" },
+                { "v": "saturation", "t": "La plus vive" },
+                { "v": "darkness", "t": "La plus sombre" },
+                { "v": "lightness", "t": "La plus claire" },
+                { "v": "value", "t": "La plus lumineuse" }
+            ]
+            onChoisi: v => racine.ecrire("couleurs.preference", v)
+        }
+    }
+
+    Ligne {
         titre: "Contraste"
         description: "De -1 (doux) à 1 (marqué)."
         CurseurValeur {

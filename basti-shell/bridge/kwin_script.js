@@ -1,5 +1,11 @@
-// Chargé dans KWin par pont.py : envoie l'état des bureaux et des fenêtres au pont à chaque changement.
+// Chargé dans KWin par basti-pont : envoie l'état des bureaux et des fenêtres au pont à chaque changement.
+function estTache(w) {
+    return w && w.normalWindow && !w.skipTaskbar && !(w.resourceClass == "quickshell" && w.caption == "");
+}
+
 function fenetre(w) {
+    var origineY = (w.output && w.output.geometry) ? w.output.geometry.y : 0;
+    var yRelatif = Math.min(Math.round(w.frameGeometry.y - origineY), 140);
     return {
         id: w.internalId.toString(),
         titre: w.caption,
@@ -7,9 +13,8 @@ function fenetre(w) {
         appli: w.desktopFileName,
         reduite: w.minimized,
         active: w === workspace.activeWindow,
-        bureaux: w.desktops.map(function (d) { return d.id; }),
-        x: w.frameGeometry.x, y: w.frameGeometry.y,
-        largeur: w.frameGeometry.width, hauteur: w.frameGeometry.height,
+        bureaux: w.desktops ? w.desktops.map(function (d) { return d.id; }) : [],
+        y: yRelatif,
         pleinEcran: w.fullScreen,
         pid: w.pid,
         dessus: w.keepAbove,
@@ -33,14 +38,13 @@ var dernierEnvoye = "";
 
 function envoyerMaintenant() {
     var fenetres = workspace.windowList()
-        .filter(function (w) {
-            // les surfaces du shell lui-même (classe quickshell, sans titre) ne sont pas des tâches
-            return w.normalWindow && !w.skipTaskbar && !(w.resourceClass == "quickshell" && w.caption == "");
-        })
+        .filter(estTache)
         .map(fenetre);
+    var bureauActuel = workspace.currentDesktop ? workspace.currentDesktop.id : "";
     var etat = {
         type: "etat",
-        bureau: workspace.currentDesktop.id,
+        bureau: bureauActuel,
+        bureauAffiche: !!workspace.showingDesktop,
         bureaux: workspace.desktops.map(function (d) { return { id: d.id, nom: d.name }; }),
         fenetres: fenetres
     };
@@ -52,11 +56,19 @@ function envoyerMaintenant() {
 }
 
 function suivre(w) {
+    if (!w || !w.normalWindow || (w.resourceClass == "quickshell" && w.caption == ""))
+        return;
     w.captionChanged.connect(envoyer);
     w.minimizedChanged.connect(envoyer);
     w.desktopsChanged.connect(envoyer);
     w.frameGeometryChanged.connect(envoyer);
     w.fullScreenChanged.connect(envoyer);
+    if (w.keepAboveChanged)
+        w.keepAboveChanged.connect(envoyer);
+    if (w.skipTaskbarChanged)
+        w.skipTaskbarChanged.connect(envoyer);
+    if (w.outputChanged)
+        w.outputChanged.connect(envoyer);
 }
 
 workspace.windowList().forEach(suivre);
@@ -65,6 +77,10 @@ workspace.windowRemoved.connect(envoyer);
 workspace.windowActivated.connect(envoyer);
 workspace.currentDesktopChanged.connect(envoyer);
 workspace.desktopsChanged.connect(envoyer);
+if (workspace.screensChanged)
+    workspace.screensChanged.connect(envoyer);
+if (workspace.showingDesktopChanged)
+    workspace.showingDesktopChanged.connect(envoyer);
 envoyerMaintenant();
 
 // Raccourcis globaux de basti-shell (modifiables dans Paramètres système → Raccourcis → KWin)
@@ -75,10 +91,13 @@ registerShortcut("basti-shell : lanceur", "basti-shell : lanceur d'applications"
 registerShortcut("basti-shell : tableau", "basti-shell : tableau de bord", "Meta+A", panneau("tableau"));
 registerShortcut("basti-shell : reglages", "basti-shell : réglages rapides et notifications", "Meta+N", panneau("reglages"));
 registerShortcut("basti-shell : personnaliser", "basti-shell : personnaliser", "Meta+,", panneau("personnaliser"));
+registerShortcut("basti-shell : presse-papiers", "basti-shell : historique du presse-papiers", "Meta+V", panneau("pressepapiers"));
+registerShortcut("basti-shell : capture", "basti-shell : capture d'écran rapide", "Meta+Shift+S", panneau("capture"));
 
 registerShortcut("basti-shell : fermer", "basti-shell : fermer la fenêtre", "Meta+Q", function () {
-    if (workspace.activeWindow)
-        workspace.activeWindow.closeWindow();
+    var w = workspace.activeWindow;
+    if (w && w.normalWindow && !(w.resourceClass == "quickshell" && w.caption == ""))
+        w.closeWindow();
 });
 registerShortcut("basti-shell : nouveau bureau", "basti-shell : nouveau bureau", "Meta+Ctrl+N", function () {
     workspace.createDesktop(workspace.desktops.length, "");
@@ -98,7 +117,7 @@ function versBureau(n) {
 function envoyerAuBureau(n) {
     return function () {
         var w = workspace.activeWindow;
-        if (!w || n >= workspace.desktops.length)
+        if (!estTache(w) || n >= workspace.desktops.length)
             return;
         w.desktops = [workspace.desktops[n]];
         workspace.currentDesktop = workspace.desktops[n];

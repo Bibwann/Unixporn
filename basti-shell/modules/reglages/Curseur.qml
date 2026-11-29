@@ -137,7 +137,7 @@ Item {
                     text: Math.round(Math.min(1, Math.max(0, racine.affichee)) * 100) + " %"
                     color: (remplissage.width > piste.width - 42 && !racine.grise) ? Theme.surPrimary : Theme.texteSecondaire
                     font.family: Theme.policeTexte
-                    font.pixelSize: 11
+                    font.pixelSize: Theme.px(11)
                     font.weight: Font.Medium
                     renderType: Text.NativeRendering
                     opacity: zone.pressed || zone.containsMouse ? 1 : 0.75
@@ -159,7 +159,7 @@ Item {
                     text: racine.icone
                     color: racine.grise ? Theme.texteSecondaire : Theme.surPrimary
                     font.family: Theme.policeIcones
-                    font.pixelSize: 22
+                    font.pixelSize: Theme.px(22)
                     scale: zoneIcone.pressed ? 0.85 : 1
 
                     Behavior on color {
@@ -206,7 +206,7 @@ Item {
                 text: racine.iconeMenu
                 color: racine.ouvert ? Theme.surPrimaryContainer : Theme.texteSecondaire
                 font.family: Theme.policeIcones
-                font.pixelSize: 20
+                font.pixelSize: Theme.px(20)
                 rotation: racine.iconeMenu === "chevron_right" && racine.ouvert ? 90 : 0
 
                 Behavior on rotation {

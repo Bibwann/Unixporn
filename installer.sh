@@ -16,9 +16,15 @@ lier ui/bin/ui-picker               ~/.local/bin/ui-picker
 lier ui/bin/ui-caelestia            ~/.local/bin/ui-caelestia
 lier ui/man/ui.1                    ~/.local/share/man/man1/ui.1
 for f in "$R"/ui/styles/*; do lier "ui/styles/$(basename "$f")" ~/.local/share/ui-styles/"$(basename "$f")"; done
-lier systemd/basti-shell.service    ~/.config/systemd/user/basti-shell.service
-lier systemd/basti-shell-echec.service ~/.config/systemd/user/basti-shell-echec.service
-lier systemd/plasma-plasmashell.service.d/basti-shell.conf ~/.config/systemd/user/plasma-plasmashell.service.d/basti-shell.conf
+# Unités systemd copiées (jamais en lien symbolique : `systemctl disable` supprimerait le lien)
+copier_unite() {
+    mkdir -p "$(dirname "$2")"
+    rm -f "$2"
+    cp "$R/$1" "$2"
+}
+copier_unite systemd/basti-shell.service    ~/.config/systemd/user/basti-shell.service
+copier_unite systemd/basti-shell-echec.service ~/.config/systemd/user/basti-shell-echec.service
+copier_unite systemd/plasma-plasmashell.service.d/basti-shell.conf ~/.config/systemd/user/plasma-plasmashell.service.d/basti-shell.conf
 
 # .desktop : pas de variables dans Exec, on remplace @HOME@ à la copie
 copier() { mkdir -p "$(dirname "$2")"; sed "s#@HOME@#$HOME#g" "$R/$1" > "$2"; }

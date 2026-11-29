@@ -156,7 +156,7 @@ def commande(ligne):
     ident = json.dumps(str(c.get("id", "")))
     if c.get("cmd") in ("quitterIcone", "tuerIcone"):   # appli d'une icône de la zone de notification
         pid = pid_de_l_icone(str(c.get("id", "")))
-        if pid:
+        if pid and pid > 1:
             try:
                 os.kill(pid, 15 if c["cmd"] == "quitterIcone" else 9)
             except OSError:
@@ -168,10 +168,12 @@ def commande(ligne):
     elif c.get("cmd") == "renommerBureau":
         bureaux_dbus("setDesktopName", GLib.Variant("(ss)", (str(c.get("id", "")), str(c.get("nom", "")))))
     elif c.get("cmd") == "tuer" and str(c.get("pid", "")).isdigit():   # forcer la fermeture (appli figée)
-        try:
-            os.kill(int(c["pid"]), 9)
-        except OSError:
-            pass
+        pid = int(c["pid"])
+        if pid > 1:
+            try:
+                os.kill(pid, 9)
+            except OSError:
+                pass
     elif c.get("cmd") == "versBureau":
         bureau = json.dumps(str(c.get("bureau", "")))
         executer_une_fois(

@@ -14,8 +14,10 @@ CadrePanneau {
 
     property var resultats: []
     property var parId: ({})
+    property var indexApplis: []
     property bool cascade: false
     property bool lancement: false
+    property bool copieVisible: false
     property string categorie: ""
 
     readonly property var categories: [
@@ -39,7 +41,9 @@ CadrePanneau {
         if (expr === "" || !/^[0-9+\-*/%().,\s]+$/.test(expr))
             return "";
         try {
-            const val = Function("\"use strict\"; return (" + expr.replace(/,/g, ".") + ");")();
+            // retire les zéros de tête sur entiers (évite les erreurs octales en mode strict sur 08+2)
+            const propre = expr.replace(/,/g, ".").replace(/(^|[^0-9.])0+(?=[0-9])/g, "$1");
+            const val = Function("\"use strict\"; return (" + propre + ");")();
             if (typeof val === "number" && isFinite(val))
                 return Number(val.toFixed(8)).toString();
         } catch (e) {}
@@ -50,47 +54,59 @@ CadrePanneau {
         return (texte ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
     }
 
-    function correspondCategorie(appli) {
+    function reconstruireIndex() {
+        const brut = DesktopEntries.applications.values.filter(a => !a.noDisplay);
+        const liste = brut.map(a => ({
+            "appli": a,
+            "nom": normaliser(a.name),
+            "generique": normaliser(a.genericName),
+            "mots": (a.keywords ?? []).map(k => normaliser(k)),
+            "commentaire": normaliser(a.comment),
+            "tags": a.categories ?? []
+        }));
+        liste.sort((a, b) => a.nom.localeCompare(b.nom));
+        indexApplis = liste;
+    }
+
+    function correspondCategorie(entree) {
         if (categorie === "")
             return true;
         const cat = categories.find(c => c.id === categorie);
         if (!cat)
             return true;
-        const tags = appli.categories ?? [];
-        return tags.some(t => cat.tags.includes(t));
+        return entree.tags.some(t => cat.tags.includes(t));
     }
 
     function rechercher() {
+        if (indexApplis.length === 0 && DesktopEntries.applications.values.length > 0)
+            reconstruireIndex();
         const requete = normaliser(texteBrut);
-        const toutes = DesktopEntries.applications.values.filter(a => !a.noDisplay);
-        const applis = toutes.filter(a => correspondCategorie(a));
-        const nom = a => normaliser(a.name);
+        const filtres = indexApplis.filter(e => correspondCategorie(e));
 
         if (requete === "") {
-            synchroniser(applis.sort((a, b) => nom(a).localeCompare(nom(b))));
+            synchroniser(filtres.map(e => e.appli));
             return;
         }
 
-        const score = a => {
-            const n = nom(a);
-            if (n.startsWith(requete)) return 0;
-            if (n.includes(requete)) return 1;
-            if (normaliser(a.genericName).includes(requete)) return 2;
-            if (a.keywords.some(k => normaliser(k).includes(requete))) return 3;
-            if (normaliser(a.comment).includes(requete)) return 4;
+        const score = e => {
+            if (e.nom.startsWith(requete)) return 0;
+            if (e.nom.includes(requete)) return 1;
+            if (e.generique.includes(requete)) return 2;
+            if (e.mots.some(k => k.includes(requete))) return 3;
+            if (e.commentaire.includes(requete)) return 4;
             return -1;
         };
 
         // si la catégorie choisie ne trouve rien avec une requête texte, on élargit à toutes les applis
         const filtrer = listeSource => listeSource
-            .map(a => ({ "appli": a, "score": score(a) }))
+            .map(e => ({ "entree": e, "score": score(e) }))
             .filter(r => r.score >= 0)
-            .sort((a, b) => a.score - b.score || nom(a.appli).localeCompare(nom(b.appli)))
-            .map(r => r.appli);
+            .sort((a, b) => a.score - b.score || a.entree.nom.localeCompare(b.entree.nom))
+            .map(r => r.entree.appli);
 
-        let trouvees = filtrer(applis);
+        let trouvees = filtrer(filtres);
         if (trouvees.length === 0 && categorie !== "")
-            trouvees = filtrer(toutes);
+            trouvees = filtrer(indexApplis);
         synchroniser(trouvees);
     }
 
@@ -121,21 +137,31 @@ CadrePanneau {
     function lancerSpecial() {
         if (modeCommande && commandeTexte !== "") {
             Etat.fermer();
-            Quickshell.execDetached(["sh", "-c", commandeTexte]);
+            Etat.lancerAppli(["sh", "-c", commandeTexte]);
             return true;
         }
         if (resultatCalcul !== "") {
-            Quickshell.execDetached(["wl-copy", resultatCalcul]);
-            Etat.fermer();
+            Quickshell.execDetached(["wl-copy", "-n", "--", resultatCalcul]);
+            copieVisible = true;
+            fermerApresCopie.restart();
             return true;
         }
         return false;
     }
 
+    Timer {
+        id: fermerApresCopie
+        interval: 450
+        onTriggered: {
+            racine.copieVisible = false;
+            Etat.fermer();
+        }
+    }
+
     function lancer() {
         if (lancement)
             return;
-        if (modeCommande || (resultatCalcul !== "" && resultats.length === 0)) {
+        if (modeCommande || (resultatCalcul !== "" && (texteBrut.startsWith("=") || resultats.length === 0))) {
             lancerSpecial();
             return;
         }
@@ -144,7 +170,7 @@ CadrePanneau {
                 lancerSpecial();
             return;
         }
-        resultats[liste.currentIndex].execute();
+        Etat.lancerEntree(resultats[liste.currentIndex]);
         if (Theme.niveauAnim === 0 || !liste.currentItem) {
             Etat.fermer();
             return;
@@ -163,11 +189,14 @@ CadrePanneau {
 
     onOuverture: {
         lancement = false;
+        copieVisible = false;
+        fermerApresCopie.stop();
         cascade = true;
         finCascade.restart();
         categorie = "";
         saisie.text = "";
         modele.clear();
+        reconstruireIndex();
         rechercher();
         liste.currentIndex = 0;
         liste.contentY = 0;
@@ -184,7 +213,10 @@ CadrePanneau {
 
     Connections {
         target: DesktopEntries
-        function onApplicationsChanged() { racine.rechercher(); }
+        function onApplicationsChanged() {
+            racine.reconstruireIndex();
+            racine.rechercher();
+        }
     }
 
     // --- CHAMP DE RECHERCHE ---
@@ -224,7 +256,7 @@ CadrePanneau {
             text: racine.modeCommande ? "terminal" : (racine.resultatCalcul !== "" ? "calculate" : "search")
             color: saisie.activeFocus ? Theme.primary : Theme.texteSecondaire
             font.family: Theme.policeIcones
-            font.pixelSize: 22
+            font.pixelSize: Theme.px(22)
 
             Behavior on color {
                 ColorAnimation { duration: Theme.dureeNormale; easing.type: Theme.courbeDouce }
@@ -240,7 +272,7 @@ CadrePanneau {
             text: "Rechercher applis, = calcul, > commande…"
             color: Qt.alpha(Theme.texteSecondaire, 0.7)
             font.family: Theme.policeTexte
-            font.pixelSize: 14
+            font.pixelSize: Theme.px(14)
             elide: Text.ElideRight
             renderType: Text.NativeRendering
         }
@@ -257,7 +289,7 @@ CadrePanneau {
             selectedTextColor: Theme.surPrimaryContainer
             font.family: Theme.policeTexte
             renderType: Text.NativeRendering
-            font.pixelSize: 15
+            font.pixelSize: Theme.px(15)
             clip: true
 
             onTextChanged: {
@@ -286,7 +318,7 @@ CadrePanneau {
                 text: "close"
                 color: maEffacer.containsMouse ? Theme.texte : Theme.texteSecondaire
                 font.family: Theme.policeIcones
-                font.pixelSize: 18
+                font.pixelSize: Theme.px(18)
             }
 
             MouseArea {
@@ -333,7 +365,7 @@ CadrePanneau {
                     text: modelData.nom
                     color: actif ? Theme.surPrimaryContainer : Theme.texteSecondaire
                     font.family: Theme.policeTexte
-                    font.pixelSize: 12
+                    font.pixelSize: Theme.px(12)
                     font.weight: actif ? Font.Medium : Font.Normal
                     renderType: Text.NativeRendering
                 }
@@ -376,7 +408,7 @@ CadrePanneau {
                 text: racine.modeCommande ? "terminal" : "calculate"
                 color: Theme.surPrimaryContainer
                 font.family: Theme.policeIcones
-                font.pixelSize: 22
+                font.pixelSize: Theme.px(22)
             }
 
             Text {
@@ -384,17 +416,18 @@ CadrePanneau {
                 text: racine.modeCommande ? ("Exécuter : " + racine.commandeTexte) : ("= " + racine.resultatCalcul)
                 color: Theme.surPrimaryContainer
                 font.family: Theme.policeTexte
-                font.pixelSize: 15
+                font.pixelSize: Theme.px(15)
                 font.weight: Font.Medium
                 elide: Text.ElideRight
                 renderType: Text.NativeRendering
             }
 
             Text {
-                text: racine.modeCommande ? "Entrée" : "Entrée : copier"
-                color: Qt.alpha(Theme.surPrimaryContainer, 0.78)
+                text: racine.modeCommande ? "Entrée" : (racine.copieVisible ? "Copié !" : "Entrée : copier")
+                color: racine.copieVisible ? Theme.surPrimaryContainer : Qt.alpha(Theme.surPrimaryContainer, 0.78)
                 font.family: Theme.policeTexte
-                font.pixelSize: 11
+                font.pixelSize: Theme.px(11)
+                font.weight: racine.copieVisible ? Font.Medium : Font.Normal
                 renderType: Text.NativeRendering
             }
         }
@@ -438,15 +471,25 @@ CadrePanneau {
         }
 
         onCurrentIndexChanged: {
-            if (!currentItem)
+            if (currentIndex < 0)
                 return;
-            const haut = currentItem.y;
-            const bas = haut + currentItem.height;
+            const haut = currentIndex * 54;
+            const bas = haut + 54;
             const cible = defil.running ? defil.to : contentY;
             if (haut < cible)
                 defilerVers(haut);
             else if (bas > cible + height)
                 defilerVers(bas - height);
+        }
+
+        Text {
+            visible: racine.resultats.length === 0 && !racine.modeCommande && racine.resultatCalcul === ""
+            anchors.centerIn: parent
+            text: "Aucune application trouvée"
+            color: Theme.texteSecondaire
+            font.family: Theme.policeTexte
+            font.pixelSize: Theme.px(13)
+            renderType: Text.NativeRendering
         }
 
         WheelHandler {
@@ -535,6 +578,7 @@ CadrePanneau {
                     anchors.verticalCenter: parent.verticalCenter
                     width: 32
                     height: 32
+                    asynchronous: true
                     sourceSize: Qt.size(32, 32)
                     source: Quickshell.iconPath(ligne.appli?.icon ?? "", "application-x-executable")
                 }
@@ -553,7 +597,7 @@ CadrePanneau {
                         color: ligne.index === liste.currentIndex ? Theme.surPrimaryContainer : Theme.texte
                         font.family: Theme.policeTexte
                         renderType: Text.NativeRendering
-                        font.pixelSize: 14
+                        font.pixelSize: Theme.px(14)
                         font.weight: ligne.index === liste.currentIndex ? Font.Medium : Font.Normal
 
                         Behavior on color {
@@ -569,7 +613,7 @@ CadrePanneau {
                         color: ligne.index === liste.currentIndex ? Qt.alpha(Theme.surPrimaryContainer, 0.78) : Theme.texteSecondaire
                         font.family: Theme.policeTexte
                         renderType: Text.NativeRendering
-                        font.pixelSize: 11
+                        font.pixelSize: Theme.px(11)
                     }
                 }
             }
@@ -610,7 +654,7 @@ CadrePanneau {
             text: racine.resultats.length + (racine.resultats.length > 1 ? " applis" : " appli")
             color: Theme.texteSecondaire
             font.family: Theme.policeTexte
-            font.pixelSize: 11
+            font.pixelSize: Theme.px(11)
             elide: Text.ElideRight
             renderType: Text.NativeRendering
         }
@@ -644,7 +688,7 @@ CadrePanneau {
                         text: modelData.icone
                         color: maRapide.containsMouse ? Theme.primary : Theme.texteSecondaire
                         font.family: Theme.policeIcones
-                        font.pixelSize: 16
+                        font.pixelSize: Theme.px(16)
                     }
 
                     Text {
@@ -652,7 +696,7 @@ CadrePanneau {
                         text: modelData.nom
                         color: Theme.texte
                         font.family: Theme.policeTexte
-                        font.pixelSize: 11
+                        font.pixelSize: Theme.px(11)
                         renderType: Text.NativeRendering
                     }
                 }
@@ -667,7 +711,7 @@ CadrePanneau {
                             Etat.ouvrirPersonnaliser();
                         } else {
                             Etat.fermer();
-                            Quickshell.execDetached(modelData.cmd);
+                            Etat.lancerAppli(modelData.cmd);
                         }
                     }
                 }

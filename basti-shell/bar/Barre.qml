@@ -23,7 +23,7 @@ PanelWindow {
         NumberAnimation { duration: Theme.dureeLente; easing.type: Theme.courbeDouce }
     }
     Behavior on marge {
-        NumberAnimation { duration: Theme.dureeLente; easing.type: Theme.courbe; easing.overshoot: Theme.rebond }
+        NumberAnimation { duration: Theme.dureeLente; easing.type: Theme.courbeDouce }
     }
     Behavior on ombreTexteAnim {
         NumberAnimation { duration: Theme.dureeLente; easing.type: Theme.courbeDouce }
@@ -35,16 +35,20 @@ PanelWindow {
         right: true
     }
     margins {
-        top: Math.round(marge)
-        left: Math.round(marge)
-        right: Math.round(marge)
+        top: Math.max(0, Math.round(marge))
+        left: Math.max(0, Math.round(marge))
+        right: Math.max(0, Math.round(marge))
     }
     implicitHeight: Theme.hauteurBarre + (flottante ? basOmbre : 0)
     exclusiveZone: Theme.hauteurBarre + (flottante ? Theme.espaceMoyen : 0)
     color: "transparent"
 
     WlrLayershell.layer: WlrLayer.Top
-    WlrLayershell.namespace: "basti-barre"
+    WlrLayershell.namespace: "dock"    // nom reconnu par KWin (voir Fond.qml)
+
+    mask: Region {
+        item: fond
+    }
 
     BackgroundEffect.blurRegion: racine.flou ? regionFond : regionVide
 
@@ -63,6 +67,17 @@ PanelWindow {
         return Math.min(horloge.x, droite.x);
     }
 
+    // ombre SDF GPU sans FBO offscreen
+    RectangularShadow {
+        anchors.fill: fond
+        visible: racine.flottante && Parametres.valeur("barre.ombre") && racine.alphaFond > 0.15
+        radius: fond.radius
+        blur: 10
+        spread: 0
+        offset: Qt.vector2d(0, 2)
+        color: Qt.rgba(0, 0, 0, 0.32 * racine.alphaFond)
+    }
+
     // fond de la barre
     Rectangle {
         id: fond
@@ -71,22 +86,13 @@ PanelWindow {
         radius: racine.flottante ? Theme.rayonGrand : 0
         color: Qt.rgba(Theme.surface.r, Theme.surface.g, Theme.surface.b, racine.alphaFond)
         border.width: racine.flottante ? Theme.epaisseurBordure : 0
-        border.color: Theme.couleurBordure
+        border.color: Qt.alpha(Theme.couleurBordure, racine.alphaFond)
 
         Behavior on radius {
             NumberAnimation { duration: Theme.dureeLente; easing.type: Theme.courbe; easing.overshoot: Theme.rebond }
         }
         Behavior on border.width {
             NumberAnimation { duration: Theme.dureeNormale; easing.type: Theme.courbeDouce }
-        }
-        layer.enabled: racine.flottante && Parametres.valeur("barre.ombre") && racine.alphaFond > 0.05
-        layer.effect: MultiEffect {
-            shadowEnabled: true
-            shadowColor: "#000000"
-            shadowOpacity: 0.35 * racine.alphaFond
-            shadowBlur: 0.6
-            shadowVerticalOffset: 3
-            autoPaddingEnabled: true
         }
     }
 
@@ -96,7 +102,7 @@ PanelWindow {
         width: parent.width
         height: racine.flottante ? 0 : Theme.epaisseurBordure
         color: Theme.couleurBordure
-        opacity: racine.flottante ? 0 : 1
+        opacity: racine.flottante ? 0 : racine.alphaFond
 
         Behavior on opacity {
             NumberAnimation { duration: Theme.dureeNormale; easing.type: Theme.courbeDouce }
@@ -108,25 +114,27 @@ PanelWindow {
         acceptedButtons: Qt.RightButton
         onClicked: mouse => menu.ouvrir(fond, [
             { "icone": "palette", "texte": "Personnaliser…", "action": () => Etat.ouvrirPersonnaliser() },
-            { "icone": "settings", "texte": "Paramètres système", "action": () => Quickshell.execDetached(["systemsettings"]) }
+            { "icone": "settings", "texte": "Paramètres système", "action": () => Etat.lancerAppli(["systemsettings"]) }
         ], mouse.x, fond.height + 4)
     }
 
-    // contenu : ombre portée légère sur le texte et les icônes quand le fond est transparent
+    // voile dégradé léger sous le contenu quand la barre est transparente (sans FBO offscreen ni MultiEffect)
+    Rectangle {
+        width: fond.width
+        height: fond.height
+        radius: fond.radius
+        opacity: racine.ombreTexteAnim
+        visible: opacity > 0.01
+        gradient: Gradient {
+            GradientStop { position: 0.0; color: Qt.rgba(0, 0, 0, 0.42) }
+            GradientStop { position: 1.0; color: "transparent" }
+        }
+    }
+
     Item {
         id: contenu
         width: fond.width
         height: fond.height
-
-        layer.enabled: racine.ombreTexteAnim > 0.01
-        layer.effect: MultiEffect {
-            shadowEnabled: true
-            shadowColor: "#000000"
-            shadowOpacity: 0.7 * racine.ombreTexteAnim
-            shadowBlur: 0.5
-            shadowVerticalOffset: 1
-            autoPaddingEnabled: false
-        }
 
         Row {
             id: gauche
@@ -147,20 +155,24 @@ PanelWindow {
 
             Bureaux {
                 menu: menu
+                ecran: racine.screen
             }
 
             Pli {
+                id: pliTaches
                 montre: Parametres.valeur("barre.taches")
                 Taches {
                     menu: menu
+                    largeurMax: Math.max(0, racine.limiteDroite() - pliTaches.x - gauche.x - 48)
                 }
             }
 
             Pli {
+                id: pliContexte
                 montre: Parametres.valeur("barre.titre")
                 marge: Theme.espaceMoyen
                 Contexte {
-                    dispo: Math.max(0, racine.limiteDroite() - x - gauche.x - Theme.espaceGrand * 2)
+                    dispo: Math.max(0, racine.limiteDroite() - pliContexte.x - gauche.x - Theme.espaceGrand * 2)
                 }
             }
         }

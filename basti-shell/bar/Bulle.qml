@@ -21,8 +21,9 @@ Scope {
             anchor.edges: Edges.Bottom
             anchor.gravity: Edges.Bottom
             anchor.margins.top: Theme.espaceMoyen
+            anchor.adjustment: PopupAdjustment.Slide
 
-            implicitWidth: etiquette.implicitWidth + 2 * Theme.espaceGrand
+            implicitWidth: Math.min(etiquette.implicitWidth, 320) + 2 * Theme.espaceGrand
             implicitHeight: etiquette.implicitHeight + 2 * Theme.espaceMoyen
             color: "transparent"
 
@@ -41,7 +42,7 @@ Scope {
                     color: Theme.texte
                     font.family: Theme.policeTexte
                     renderType: Text.NativeRendering
-                    font.pixelSize: 13
+                    font.pixelSize: Theme.px(13)
                     elide: Text.ElideRight
                 }
             }

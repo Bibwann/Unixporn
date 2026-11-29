@@ -12,16 +12,15 @@ Scope {
     id: racine
 
     property bool actif: false
+    property bool garder: false
     property string icone: "volume_up"
     property real valeur: 0
+    property bool afficherBarre: true
     property bool grise: false
     property string texte: ""
 
     property bool pretSon: false
     property bool pretMicro: false
-    property bool pretLum: false
-    property string dossierLum: ""
-    property real maxLum: 100
 
     readonly property var sortie: Pipewire.defaultAudioSink
     readonly property var micro: Pipewire.defaultAudioSource
@@ -30,9 +29,12 @@ Scope {
         if (!Parametres.valeur("osd.actif") || Etat.panneau === "reglages")
             return;
         icone = ic;
-        valeur = Math.max(0, Math.min(1, val));
+        afficherBarre = val >= 0;
+        valeur = val >= 0 ? Math.max(0, Math.min(1, val)) : 0;
         grise = estGrise;
         texte = label;
+        decharger.stop();
+        garder = true;
         actif = true;
         masquer.interval = Math.max(600, Math.round((Parametres.valeur("osd.duree") ?? 1.6) * 1000));
         masquer.restart();
@@ -41,7 +43,16 @@ Scope {
     Timer {
         id: masquer
         interval: 1600
-        onTriggered: racine.actif = false
+        onTriggered: {
+            racine.actif = false;
+            decharger.restart();
+        }
+    }
+
+    Timer {
+        id: decharger
+        interval: 260
+        onTriggered: if (!racine.actif) racine.garder = false
     }
 
     // ignore les signaux initiaux au démarrage du shell
@@ -52,7 +63,14 @@ Scope {
         onTriggered: {
             racine.pretSon = true;
             racine.pretMicro = true;
-            racine.pretLum = true;
+        }
+    }
+
+    // Reçoit les événements matériels natifs KDE (org.kde.osdService via basti-pont : luminosité écran/clavier, pavé tactile, disposition clavier)
+    Connections {
+        target: Kwin
+        function onOsd(ic, val, txt) {
+            racine.afficher(ic, val, val === 0 && (ic === "do_not_touch" || ic === "volume_off" || ic === "mic_off"), txt);
         }
     }
 
@@ -68,14 +86,16 @@ Scope {
     Connections {
         target: racine.sortie?.audio ?? null
         function onVolumesChanged() {
-            if (!racine.pretSon) return;
+            if (!racine.pretSon || !racine.sortie?.ready || !racine.sortie?.audio) return;
             const v = racine.sortie.audio.volume;
+            if (!Number.isFinite(v)) return;
             const m = racine.sortie.audio.muted;
             racine.afficher(m ? "volume_off" : (v < 0.4 ? "volume_down" : "volume_up"), v, m, Math.round(v * 100) + " %");
         }
         function onMutedChanged() {
-            if (!racine.pretSon) return;
+            if (!racine.pretSon || !racine.sortie?.ready || !racine.sortie?.audio) return;
             const v = racine.sortie.audio.volume;
+            if (!Number.isFinite(v)) return;
             const m = racine.sortie.audio.muted;
             racine.afficher(m ? "volume_off" : (v < 0.4 ? "volume_down" : "volume_up"), v, m, m ? "Muet" : Math.round(v * 100) + " %");
         }
@@ -84,118 +104,90 @@ Scope {
     Connections {
         target: racine.micro?.audio ?? null
         function onMutedChanged() {
-            if (!racine.pretMicro) return;
+            if (!racine.pretMicro || !racine.micro?.ready || !racine.micro?.audio) return;
             const m = racine.micro.audio.muted;
-            racine.afficher(m ? "mic_off" : "mic", m ? 0 : racine.micro.audio.volume, m, m ? "Micro coupé" : "Micro actif");
+            const v = racine.micro.audio.volume;
+            racine.afficher(m ? "mic_off" : "mic", m || !Number.isFinite(v) ? 0 : v, m, m ? "Micro coupé" : "Micro actif");
         }
     }
 
-    Process {
-        id: trouverBacklight
-        running: true
-        command: ["sh", "-c", "ls -1 /sys/class/backlight 2>/dev/null | head -n 1"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const d = text.trim();
-                if (d !== "")
-                    racine.dossierLum = "/sys/class/backlight/" + d;
+    LazyLoader {
+        active: racine.actif || racine.garder
+
+        PanelWindow {
+            id: fenetre
+
+            property real prog: 0
+            Component.onCompleted: Qt.callLater(() => { prog = Qt.binding(() => racine.actif ? 1 : 0); })
+            Behavior on prog {
+                NumberAnimation { duration: Theme.dureeRapide; easing.type: Theme.courbeDouce }
             }
-        }
-    }
 
-    FileView {
-        path: racine.dossierLum !== "" ? (racine.dossierLum + "/max_brightness") : ""
-        onLoaded: {
-            const m = parseFloat(text().trim());
-            if (m > 0)
-                racine.maxLum = m;
-        }
-    }
+            visible: true
+            anchors.bottom: true
+            margins.bottom: 56
+            implicitWidth: 244
+            implicitHeight: 54
+            exclusionMode: ExclusionMode.Ignore
+            color: "transparent"
+            WlrLayershell.layer: WlrLayer.Overlay
+            WlrLayershell.namespace: "on-screen-display"
+            WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
-    FileView {
-        path: racine.dossierLum !== "" ? (racine.dossierLum + "/brightness") : ""
-        watchChanges: true
-        onFileChanged: reload()
-        onLoaded: {
-            if (!racine.pretLum || racine.maxLum <= 0)
-                return;
-            const b = parseFloat(text().trim());
-            if (!isNaN(b)) {
-                const pct = Math.max(0, Math.min(1, b / racine.maxLum));
-                racine.afficher("brightness_6", pct, false, Math.round(pct * 100) + " %");
-            }
-        }
-    }
-
-    PanelWindow {
-        id: fenetre
-
-        property real prog: racine.actif ? 1 : 0
-        Behavior on prog {
-            NumberAnimation { duration: Theme.dureeRapide; easing.type: Theme.courbeDouce }
-        }
-
-        visible: prog > 0.01
-        anchors.bottom: true
-        margins.bottom: 56
-        implicitWidth: 244
-        implicitHeight: 54
-        exclusionMode: ExclusionMode.Ignore
-        color: "transparent"
-        WlrLayershell.layer: WlrLayer.Overlay
-        WlrLayershell.namespace: "basti-osd"
-        WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-
-        Rectangle {
-            anchors.fill: parent
-            radius: height / 2
-            color: Qt.alpha(Theme.surface, 0.94)
-            border.width: 1
-            border.color: Theme.outlineVariant
-            opacity: fenetre.prog
-            transform: Translate { y: (1 - fenetre.prog) * 12 }
-
-            RowLayout {
+            Rectangle {
                 anchors.fill: parent
-                anchors.leftMargin: 16
-                anchors.rightMargin: 16
-                spacing: 12
+                radius: height / 2
+                color: Qt.alpha(Theme.surface, 0.94)
+                border.width: 1
+                border.color: Theme.outlineVariant
+                opacity: fenetre.prog
+                transform: Translate { y: (1 - fenetre.prog) * 12 }
 
-                Text {
-                    text: racine.icone
-                    color: racine.grise ? Theme.texteSecondaire : Theme.primary
-                    font.family: Theme.policeIcones
-                    font.pixelSize: 22
-                }
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 16
+                    anchors.rightMargin: 16
+                    spacing: 12
 
-                Rectangle {
-                    Layout.fillWidth: true
-                    height: 8
-                    radius: 4
-                    color: Theme.surfaceContainerHigh
-                    clip: true
+                    Text {
+                        text: racine.icone
+                        color: racine.grise ? Theme.texteSecondaire : Theme.primary
+                        font.family: Theme.policeIcones
+                        font.pixelSize: Theme.px(22)
+                    }
 
                     Rectangle {
-                        height: parent.height
-                        width: parent.width * racine.valeur
+                        visible: racine.afficherBarre
+                        Layout.fillWidth: true
+                        height: 8
                         radius: 4
-                        color: racine.grise ? Theme.outlineVariant : Theme.primary
+                        color: Theme.surfaceContainerHigh
+                        clip: true
 
-                        Behavior on width {
-                            NumberAnimation { duration: 110; easing.type: Theme.courbeDouce }
+                        Rectangle {
+                            height: parent.height
+                            width: parent.width * racine.valeur
+                            radius: 4
+                            color: racine.grise ? Theme.outlineVariant : Theme.primary
+
+                            Behavior on width {
+                                NumberAnimation { duration: 110; easing.type: Theme.courbeDouce }
+                            }
                         }
                     }
-                }
 
-                Text {
-                    Layout.minimumWidth: 40
-                    horizontalAlignment: Text.AlignRight
-                    text: racine.texte
-                    color: Theme.texte
-                    font.family: Theme.policeTexte
-                    font.pixelSize: 12
-                    font.weight: Font.Medium
-                    renderType: Text.NativeRendering
+                    Text {
+                        Layout.fillWidth: !racine.afficherBarre
+                        Layout.minimumWidth: 40
+                        horizontalAlignment: racine.afficherBarre ? Text.AlignRight : Text.AlignLeft
+                        elide: Text.ElideRight
+                        text: racine.texte
+                        color: Theme.texte
+                        font.family: Theme.policeTexte
+                        font.pixelSize: Theme.px(12)
+                        font.weight: Font.Medium
+                        renderType: Text.NativeRendering
+                    }
                 }
             }
         }

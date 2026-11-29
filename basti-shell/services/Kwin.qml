@@ -8,13 +8,18 @@ Singleton {
     id: racine
 
     property string bureau: ""
+    property bool bureauAffiche: false
     property var bureaux: []
     property var fenetres: []
+    property var disques: []
 
     readonly property var fenetreActive: fenetres.find(f => f.active) ?? null
     readonly property var fenetresDuBureau: fenetres.filter(f => f.bureaux.length === 0 || f.bureaux.includes(bureau))
 
     signal basculer(string panneau)
+    signal osd(string icone, real valeur, string texte)
+    signal disqueInsere(var disque)
+    signal disqueErreur(string nom, string message)
 
     function envoyer(commande) {
         if (pont.running)
@@ -70,6 +75,14 @@ Singleton {
         envoyer({ "cmd": "bureau", "id": id });
     }
 
+    function monterDisque(objet) {
+        envoyer({ "cmd": "monterDisque", "objet": objet });
+    }
+
+    function ejecterDisque(objet, drive, nom) {
+        envoyer({ "cmd": "ejecterDisque", "objet": objet, "drive": drive ?? "", "nom": nom ?? "" });
+    }
+
     function traiter(ligne) {
         let evenement;
         try {
@@ -78,11 +91,32 @@ Singleton {
             return;
         }
         if (evenement.type === "etat") {
-            bureau = evenement.bureau;
-            bureaux = evenement.bureaux;
+            if (bureau !== evenement.bureau)
+                bureau = evenement.bureau;
+            bureauAffiche = !!evenement.bureauAffiche;
+            const nb = evenement.bureaux || [];
+            let bureauxModifies = nb.length !== bureaux.length;
+            if (!bureauxModifies) {
+                for (let i = 0; i < nb.length; i++) {
+                    if (nb[i].id !== bureaux[i].id || nb[i].nom !== bureaux[i].nom) {
+                        bureauxModifies = true;
+                        break;
+                    }
+                }
+            }
+            if (bureauxModifies)
+                bureaux = nb;
             fenetres = evenement.fenetres;
         } else if (evenement.type === "basculer") {
             basculer(evenement.panneau);
+        } else if (evenement.type === "osd") {
+            osd(evenement.icone ?? "info", evenement.valeur ?? -1, evenement.texte ?? "");
+        } else if (evenement.type === "disques") {
+            disques = evenement.liste ?? [];
+        } else if (evenement.type === "disqueInsere") {
+            disqueInsere(evenement.disque);
+        } else if (evenement.type === "disqueErreur") {
+            disqueErreur(evenement.nom ?? "", evenement.message ?? "");
         }
     }
 

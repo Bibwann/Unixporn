@@ -27,10 +27,15 @@ Singleton {
     property color accentAppli: "transparent"
     readonly property bool suitAppli: Parametres.valeur("couleurs.suivreAppliActive") && accentAppli.a > 0
 
+    function luminance(c) {
+        const ch = v => v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+        return 0.2126 * ch(c.r) + 0.7152 * ch(c.g) + 0.0722 * ch(c.b);
+    }
+
     readonly property color primary: suitAppli ? accentAppli : couleur("primary")
-    readonly property color surPrimary: couleur("on_primary")
-    readonly property color primaryContainer: couleur("primary_container")
-    readonly property color surPrimaryContainer: couleur("on_primary_container")
+    readonly property color surPrimary: suitAppli ? (luminance(accentAppli) > 0.32 ? "#161210" : "#ffffff") : couleur("on_primary")
+    readonly property color primaryContainer: suitAppli ? Qt.hsla(accentAppli.hslHue, Math.min(accentAppli.hslSaturation, 0.55), 0.24, 1) : couleur("primary_container")
+    readonly property color surPrimaryContainer: suitAppli ? Qt.hsla(accentAppli.hslHue, Math.min(accentAppli.hslSaturation, 0.45), 0.90, 1) : couleur("on_primary_container")
     readonly property color secondary: couleur("secondary")
     readonly property color tertiary: couleur("tertiary")
     readonly property color surface: couleur("surface")
@@ -50,6 +55,11 @@ Singleton {
     readonly property int tailleTexte: Parametres.valeur("police.taille")
     readonly property string policeIcones: "Material Symbols Rounded"
 
+    // taille d'un texte ou d'une icône dessinée pour 13 px, ajustée au réglage « police.taille »
+    function px(base) {
+        return Math.round(base * tailleTexte / 13);
+    }
+
     readonly property int rayonMoyen: Parametres.valeur("bordures.rayon")
     readonly property int rayonPetit: Math.round(rayonMoyen * 0.57)
     readonly property int rayonGrand: Math.round(rayonMoyen * 1.57)
@@ -59,9 +69,10 @@ Singleton {
         return c === "primary" ? primary : c === "aucune" ? "transparent" : outlineVariant;
     }
 
-    readonly property int espacePetit: 4
-    readonly property int espaceMoyen: 8
-    readonly property int espaceGrand: 16
+    readonly property real densite: Parametres.valeur("apparence.densite")
+    readonly property int espacePetit: Math.round(4 * densite)
+    readonly property int espaceMoyen: Math.round(8 * densite)
+    readonly property int espaceGrand: Math.round(16 * densite)
 
     readonly property int hauteurBarre: Parametres.valeur("barre.hauteur")
 

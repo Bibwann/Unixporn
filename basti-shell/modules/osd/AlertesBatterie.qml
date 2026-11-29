@@ -18,11 +18,15 @@ Scope {
         const bas = Parametres.valeur("energie.seuilBas") ?? 20;
         const critique = Parametres.valeur("energie.seuilCritique") ?? 8;
 
-        if (batterie.state !== UPowerDeviceState.Discharging) {
+        if (batterie.state === UPowerDeviceState.Charging
+                || batterie.state === UPowerDeviceState.FullyCharged
+                || batterie.state === UPowerDeviceState.PendingCharge) {
             basSignale = false;
             critiqueSignale = false;
             return;
         }
+        if (batterie.state !== UPowerDeviceState.Discharging)
+            return;
         if (pct > bas + 3)
             basSignale = false;
         if (pct > critique + 3)
@@ -46,8 +50,11 @@ Scope {
         }
     }
 
+    Component.onCompleted: verifier()
+
     Connections {
         target: racine.batterie
+        function onReadyChanged() { racine.verifier(); }
         function onPercentageChanged() { racine.verifier(); }
         function onStateChanged() { racine.verifier(); }
     }

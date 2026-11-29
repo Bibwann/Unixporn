@@ -19,8 +19,7 @@ Singleton {
             "suivreAppliActive": false    // l'accent prend la couleur de l'icône de l'appli active
         },
         "barre": {
-            "position": "haut",           // haut | bas | gauche | droite
-            "hauteur": 40,                // épaisseur de la barre (largeur si elle est verticale)
+            "hauteur": 40,                // épaisseur de la barre
             "boutonBureau": "bas-droite", // aucun | bas-gauche | bas-droite : bouton discret pour afficher le bureau
             "forme": "collee",            // collee | flottante
             "opacite": 1.0,
@@ -30,6 +29,7 @@ Singleton {
             "titre": true,
             "etiquettes": "survol",       // survol | toujours | jamais : nom, titre et lecteur à côté de l'icône de l'appli active
             "taches": true,
+            "epingles": [],               // liste d'identifiants .desktop épinglés dans la barre
             "tray": true,
             "indReseau": true,            // indicateur Wi-Fi / Ethernet dans la pilule de droite
             "indSon": true,               // indicateur volume / muet
@@ -44,8 +44,13 @@ Singleton {
             "indicateurAppli": "trait",   // trait | point | fond : marque de l'appli active
             "ombre": true                 // ombre de la barre flottante
         },
+        "apparence": {
+            "densite": 1.0                // multiplicateur des marges et espacements du shell (0.5 à 1.3)
+        },
         "fond": {
             "parLeShell": true,
+            "iconesBureau": true,         // grille des fichiers/raccourcis de ~/Desktop
+            "triBureau": "type",          // type (Dossiers → Applis → Fichiers) | nom | date
             "dossier": "",                // vide = ~/Pictures/Wallpapers
             "actuel": ""                  // chemin de l'image active
         },
@@ -95,7 +100,16 @@ Singleton {
     })
 
     property var lues: ({})
-    readonly property string chemin: Quickshell.env("HOME") + "/.config/basti-shell/reglages.json"
+    property bool charge: false
+    property bool illisible: false      // JSON invalide sur le disque : ne jamais l'écraser
+    property var enAttente: ({})        // seules les clés modifiées pas encore enregistrées
+    property bool ecritureEnAttente: false
+    property string dernierTexteEcrit: ""
+    readonly property string dossier: Quickshell.env("HOME") + "/.config/basti-shell"
+    readonly property string chemin: dossier + "/reglages.json"
+
+    Component.onCompleted: Quickshell.execDetached(["mkdir", "-p", dossier])
+    Component.onDestruction: enregistrer()
 
     function lire(objet, cle) {
         return cle.split(".").reduce((o, k) => (o === undefined || o === null) ? undefined : o[k], objet);
@@ -106,35 +120,80 @@ Singleton {
         return v === undefined ? lire(defauts, cle) : v;
     }
 
+    // fusion récursive des objets ; les listes et les valeurs simples de `ajout` remplacent celles de `base`
+    function fusion(base, ajout) {
+        const estObjet = o => typeof o === "object" && o !== null && !Array.isArray(o);
+        const res = Object.assign({}, base);
+        for (const k in ajout)
+            res[k] = estObjet(res[k]) && estObjet(ajout[k]) ? fusion(res[k], ajout[k]) : ajout[k];
+        return res;
+    }
+
     function ecrire(cle, v) {
-        const copie = JSON.parse(JSON.stringify(lues));
-        const parties = cle.split(".");
-        let o = copie;
-        for (let i = 0; i < parties.length - 1; i++) {
-            if (typeof o[parties[i]] !== "object" || o[parties[i]] === null)
-                o[parties[i]] = {};
-            o = o[parties[i]];
-        }
-        o[parties[parties.length - 1]] = v;
-        lues = copie;
-        fichier.setText(JSON.stringify(copie, null, 2) + "\n");
+        const meme = JSON.stringify(valeur(cle)) === JSON.stringify(v) && JSON.stringify(lire(lues, cle)) === JSON.stringify(v);
+        if (meme)
+            return;
+        const modif = cle.split(".").reduceRight((valeur, k) => ({ [k]: valeur }), v);
+        enAttente = fusion(enAttente, modif);
+        lues = fusion(lues, modif);
+        ecritureEnAttente = true;
+        if (charge)
+            ecritureDifferee.restart();
+    }
+
+    function enregistrer() {
+        ecritureDifferee.stop();
+        if (!ecritureEnAttente || !charge || illisible)
+            return;
+        ecritureEnAttente = false;
+        enAttente = {};
+        const contenu = JSON.stringify(lues, null, 2) + "\n";
+        dernierTexteEcrit = contenu;
+        fichier.setText(contenu);
     }
 
     function reinitialiser() {
+        ecritureDifferee.stop();
+        ecritureEnAttente = false;
+        illisible = false;
+        enAttente = {};
         lues = {};
+        dernierTexteEcrit = "{}\n";
         fichier.setText("{}\n");
+    }
+
+    Timer {
+        id: ecritureDifferee
+        interval: 150
+        onTriggered: racine.enregistrer()
     }
 
     FileView {
         id: fichier
         path: racine.chemin
         watchChanges: true
+        blockWrites: true    // écriture terminée au retour : lue juste après par les scripts, jamais perdue au rechargement
         onFileChanged: reload()
+        onLoadFailed: {
+            racine.charge = true;
+            if (racine.ecritureEnAttente)
+                racine.enregistrer();
+        }
         onLoaded: {
+            const brut = text() || "{}";
+            if (racine.charge && brut === racine.dernierTexteEcrit)
+                return;
             try {
-                racine.lues = JSON.parse(text() || "{}");
+                const chargees = JSON.parse(brut);
+                racine.lues = racine.fusion(chargees, racine.enAttente);
+                racine.dernierTexteEcrit = "";
+                racine.illisible = false;
+                racine.charge = true;
+                racine.enregistrer();
             } catch (e) {
-                console.warn("reglages.json illisible :", e);
+                racine.illisible = true;
+                racine.charge = true;
+                console.warn("reglages.json illisible, aucune écriture tant qu'il n'est pas corrigé :", e);
             }
         }
     }

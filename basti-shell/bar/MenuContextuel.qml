@@ -25,6 +25,8 @@ Item {
         racine.ancreY = y;
         racine.garder = true;
         racine.ouvert = true;
+        if (chargeurMenu.item)
+            chargeurMenu.item.majAncre();
     }
 
     function fermer() {
@@ -32,51 +34,75 @@ Item {
         fermeture.restart();
     }
 
+    onAncreItemChanged: {
+        if (!ancreItem && ouvert)
+            fermer();
+    }
+
     Timer {
         id: fermeture
         interval: 350
-        onTriggered: if (!racine.ouvert) racine.garder = false
+        onTriggered: {
+            if (!racine.ouvert) {
+                racine.garder = false;
+                racine.cible = null;
+                racine.ancreItem = null;
+            }
+        }
     }
 
     LazyLoader {
+        id: chargeurMenu
         active: racine.ouvert || racine.garder
 
         Scope {
-            PanelWindow {
-                id: capteur
-                screen: racine.ecran
-                visible: true
-                anchors { top: true; bottom: true; left: true; right: true }
-                exclusionMode: ExclusionMode.Ignore
-                color: "transparent"
-                WlrLayershell.layer: WlrLayer.Top
-                WlrLayershell.namespace: "basti-menu-capteur"
-                WlrLayershell.keyboardFocus: racine.ouvert ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+            function majAncre() {
+                popup.anchor.updateAnchor();
+            }
 
-                BackgroundEffect.blurRegion: voile.flou ? regionVoile : regionVide
+            // Capteur sur tous les écrans (un clic sur un moniteur secondaire ferme aussi le menu)
+            Variants {
+                model: Quickshell.screens
 
-                Region { id: regionVoile; item: voile }
-                Region { id: regionVide; width: 0; height: 0 }
+                PanelWindow {
+                    required property ShellScreen modelData
+                    readonly property bool principal: modelData === racine.ecran
 
-                Voile {
-                    id: voile
-                    progression: racine.ouvert ? 1 : 0
+                    screen: modelData
+                    visible: true
+                    anchors { top: true; bottom: true; left: true; right: true }
+                    exclusionMode: ExclusionMode.Ignore
+                    color: "transparent"
+                    WlrLayershell.layer: WlrLayer.Top
+                    WlrLayershell.namespace: "basti-menu-capteur"
+                    WlrLayershell.keyboardFocus: principal && racine.ouvert ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
-                    Behavior on progression {
-                        NumberAnimation { duration: Theme.dureeRapide; easing.type: Theme.courbeDouce }
+                    BackgroundEffect.blurRegion: principal && voile.flou ? regionVoile : regionVide
+
+                    Region { id: regionVoile; item: voile }
+                    Region { id: regionVide; width: 0; height: 0 }
+
+                    Voile {
+                        id: voile
+                        visible: principal
+                        progression: racine.ouvert ? 1 : 0
+
+                        Behavior on progression {
+                            NumberAnimation { duration: Theme.dureeRapide; easing.type: Theme.courbeDouce }
+                        }
                     }
-                }
 
-                Item {
-                    anchors.fill: parent
-                    focus: true
-                    Keys.onEscapePressed: racine.fermer()
-                }
+                    Item {
+                        anchors.fill: parent
+                        focus: principal
+                        Keys.onEscapePressed: racine.fermer()
+                    }
 
-                MouseArea {
-                    anchors.fill: parent
-                    acceptedButtons: Qt.AllButtons
-                    onPressed: racine.fermer()
+                    MouseArea {
+                        anchors.fill: parent
+                        acceptedButtons: Qt.AllButtons
+                        onPressed: racine.fermer()
+                    }
                 }
             }
 
@@ -134,9 +160,9 @@ Item {
                                 required property var modelData
                                 entree: modelData
                                 onChoisi: e => {
-                                    racine.fermer();
                                     if (e.action)
                                         e.action();
+                                    racine.fermer();
                                 }
                             }
                         }

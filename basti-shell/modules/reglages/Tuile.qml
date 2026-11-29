@@ -65,7 +65,7 @@ Item {
                     text: racine.icone
                     color: racine.active ? Theme.surPrimaryContainer : Theme.texte
                     font.family: Theme.policeIcones
-                    font.pixelSize: 22
+                    font.pixelSize: Theme.px(22)
 
                     SequentialAnimation {
                         id: rebond
@@ -96,7 +96,7 @@ Item {
                         color: racine.active ? Theme.surPrimaryContainer : Theme.texte
                         font.family: Theme.policeTexte
                         renderType: Text.NativeRendering
-                        font.pixelSize: 12
+                        font.pixelSize: Theme.px(12)
                         font.weight: Font.Medium
                         elide: Text.ElideRight
 
@@ -112,7 +112,7 @@ Item {
                         color: racine.active ? Qt.alpha(Theme.surPrimaryContainer, 0.78) : Theme.texteSecondaire
                         font.family: Theme.policeTexte
                         renderType: Text.NativeRendering
-                        font.pixelSize: 10
+                        font.pixelSize: Theme.px(10)
                         elide: Text.ElideRight
                     }
                 }
@@ -160,7 +160,7 @@ Item {
                 text: racine.iconeMenu
                 color: racine.active ? Theme.surPrimaryContainer : Theme.texteSecondaire
                 font.family: Theme.policeIcones
-                font.pixelSize: 18
+                font.pixelSize: Theme.px(18)
                 rotation: racine.iconeMenu === "chevron_right" && racine.ouvert ? 90 : 0
 
                 Behavior on rotation {

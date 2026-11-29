@@ -54,6 +54,10 @@ Item {
         else
             changement.restart();
     }
+    onLecteurChanged: {
+        if (cle === cleAffichee && afficheLecteur !== lecteur)
+            afficheLecteur = lecteur;
+    }
     Component.onCompleted: instantane()
 
     // le titre change dans la même appli : simple fondu du texte
@@ -108,6 +112,7 @@ Item {
                 anchors.centerIn: parent
                 width: 20
                 height: 20
+                asynchronous: true
                 sourceSize: Qt.size(40, 40)
                 source: racine.afficheIcone
                 opacity: racine.enLecture ? 0 : 1
@@ -122,7 +127,7 @@ Item {
                 text: racine.enLecture ? "play_arrow" : "pause"
                 color: Theme.primary
                 font.family: Theme.policeIcones
-                font.pixelSize: 20
+                font.pixelSize: Theme.px(20)
                 renderType: Text.NativeRendering
                 opacity: racine.afficheLecteur !== null && racine.enLecture ? 1 : 0
                 scale: racine.afficheLecteur !== null && racine.enLecture ? 1 : 0.5
@@ -151,20 +156,23 @@ Item {
                 spacing: Theme.espaceMoyen
 
                 Text {
+                    id: texteNom
                     text: racine.afficheNom
                     visible: Parametres.valeur("barre.contenuSelonAppli") && text !== ""
                     color: Theme.texte
                     font.family: Theme.policeTexte
                     font.weight: Font.Bold
-                    font.pixelSize: 13
+                    font.pixelSize: Theme.px(13)
                     renderType: Text.NativeRendering
                 }
                 Text {
                     id: texteTitre
                     text: racine.afficheTitre
+                    width: Math.min(implicitWidth, Math.max(0, racine.dispo - racine.largeurIcone - (texteNom.visible ? texteNom.implicitWidth + Theme.espaceMoyen : 0)))
+                    elide: Text.ElideRight
                     color: Theme.texteSecondaire
                     font.family: Theme.policeTexte
-                    font.pixelSize: 13
+                    font.pixelSize: Theme.px(13)
                     renderType: Text.NativeRendering
                 }
             }
@@ -183,11 +191,13 @@ Item {
                         const l = racine.afficheLecteur;
                         if (!l)
                             return "";
-                        return l.trackTitle + (l.trackArtist ? " · " + l.trackArtist : "");
+                        const titre = l.trackTitle ?? "";
+                        const artiste = l.trackArtist ?? "";
+                        return titre + (artiste ? " · " + artiste : "");
                     }
                     color: Theme.texte
                     font.family: Theme.policeTexte
-                    font.pixelSize: 13
+                    font.pixelSize: Theme.px(13)
                     renderType: Text.NativeRendering
                 }
                 BoutonIcone {
@@ -208,7 +218,7 @@ Item {
                 }
             }
 
-            // progression du morceau
+            // progression du morceau (mise à jour discrète au pixel sans animation continue à 60-144 FPS)
             Rectangle {
                 visible: racine.afficheLecteur !== null
                 anchors.bottom: parent.bottom
@@ -223,9 +233,10 @@ Item {
                     color: Theme.primary
                     width: {
                         const l = racine.afficheLecteur;
-                        return l && l.length > 0 ? parent.width * Math.min(1, l.position / l.length) : 0;
+                        if (!l || !Number.isFinite(l.length) || !Number.isFinite(l.position) || l.length <= 0)
+                            return 0;
+                        return Math.round(parent.width * Math.max(0, Math.min(1, l.position / l.length)));
                     }
-                    Behavior on width { NumberAnimation { duration: 900; easing.type: Easing.Linear } }
                     Behavior on color { ColorAnimation { duration: Theme.dureeNormale; easing.type: Theme.courbeDouce } }
                 }
             }

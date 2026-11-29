@@ -9,6 +9,45 @@ Singleton {
 
     property string panneau: ""
     property bool personnaliser: false
+    property bool cafeine: false
+    property int cafeineMinutes: 0   // 0 = illimité, sinon durée choisie
+
+    function activerCafeine(minutes) {
+        cafeineMinutes = minutes || 0;
+        cafeine = true;
+        if (cafeineMinutes > 0) {
+            timerCafeine.interval = cafeineMinutes * 60000;
+            timerCafeine.restart();
+        } else {
+            timerCafeine.stop();
+        }
+        if (!procCafeine.running)
+            procCafeine.running = true;
+    }
+
+    function couperCafeine() {
+        cafeine = false;
+        cafeineMinutes = 0;
+        timerCafeine.stop();
+        procCafeine.running = false;
+    }
+
+    function basculerCafeine() {
+        if (cafeine)
+            couperCafeine();
+        else
+            activerCafeine(0);
+    }
+
+    Timer {
+        id: timerCafeine
+        onTriggered: racine.couperCafeine()
+    }
+
+    Process {
+        id: procCafeine
+        command: ["systemd-inhibit", "--what=idle:sleep", "--who=basti-shell", "--why=Mode Caféine", "sleep", "infinity"]
+    }
 
     function ouvrirPersonnaliser() {
         panneau = "";
@@ -26,6 +65,155 @@ Singleton {
 
     function fermer() {
         panneau = "";
+    }
+
+    // Lance une appli utilisateur hors du cgroup de basti-shell et sans ses variables d'env internes.
+    function lancerAppli(commande, dossier) {
+        if (!commande || commande.length === 0)
+            return;
+        const args = ["systemd-run", "--user", "--scope", "--collect", "--quiet", "--slice=app.slice", "--expand-environment=no"];
+        if (dossier && String(dossier).startsWith("/"))
+            args.push("--working-directory=" + dossier);
+        args.push("--", "env", "-u", "QSG_RENDER_LOOP", "-u", "MALLOC_ARENA_MAX", "--");
+        for (let i = 0; i < commande.length; i++)
+            args.push(String(commande[i]));
+        Quickshell.execDetached(args);
+    }
+
+    function lancerEntree(entree) {
+        if (!entree)
+            return;
+        const cmd = entree.command;
+        if (!cmd || cmd.length === 0) {
+            entree.execute();
+            return;
+        }
+        const liste = [];
+        if (entree.runInTerminal)
+            liste.push("konsole", "-e");
+        for (let i = 0; i < cmd.length; i++) {
+            const raw = String(cmd[i]);
+            if (raw === "%i" || raw === "%k")
+                continue;
+            if ((raw === "--icon" || raw === "-icon") && i + 1 < cmd.length && String(cmd[i + 1]) === "%i") {
+                i++;
+                continue;
+            }
+            if (raw === "%c") {
+                if (entree.name)
+                    liste.push(entree.name);
+                continue;
+            }
+            if (/^%[fFuUdDnNvVm]$/.test(raw))
+                continue;
+            const nettoye = raw.replace(/%%/g, "\u0000")
+                .replace(/%c/g, entree.name || "")
+                .replace(/%[fFuUdDnNickvVm]/g, "")
+                .replace(/\u0000/g, "%");
+            if (nettoye !== "")
+                liste.push(nettoye);
+        }
+        if (liste.length === 0) {
+            entree.execute();
+            return;
+        }
+        lancerAppli(liste, entree.workingDirectory || "");
+    }
+
+    function urlFichier(chemin) {
+        if (!chemin)
+            return "";
+        const s = String(chemin);
+        if (s.startsWith("file://"))
+            return s;
+        return "file://" + s.split("/").map(seg => encodeURIComponent(seg)).join("/");
+    }
+
+    readonly property bool generationPalette: procPalette.running
+    property string _paletteEnAttente: ""
+    property bool _paletteRelance: false
+
+    function regenererPalette(cheminFond) {
+        Parametres.enregistrer();
+        const cible = cheminFond ? String(cheminFond) : "";
+        if (procPalette.running) {
+            _paletteEnAttente = cible;
+            _paletteRelance = true;
+            return;
+        }
+        _lancerPalette(cible);
+    }
+
+    function _lancerPalette(cheminFond) {
+        const cmd = [Quickshell.shellDir + "/bridge/couleurs.sh"];
+        if (cheminFond)
+            cmd.push(cheminFond);
+        procPalette.command = cmd;
+        procPalette.running = true;
+    }
+
+    Process {
+        id: procPalette
+        onExited: {
+            if (racine._paletteRelance) {
+                const suivant = racine._paletteEnAttente;
+                racine._paletteRelance = false;
+                racine._paletteEnAttente = "";
+                racine._lancerPalette(suivant);
+            }
+        }
+    }
+
+    property bool _boutonsRelance: false
+
+    function appliquerBoutonsFenetre() {
+        Parametres.enregistrer();
+        if (procBoutons.running) {
+            _boutonsRelance = true;
+            return;
+        }
+        procBoutons.running = true;
+    }
+
+    Process {
+        id: procBoutons
+        command: [
+            "sh", "-c",
+            "python3 \"$HOME/.local/share/ui-styles/basti-shell-couleurs.py\" >/dev/null 2>&1"
+            + " && dbus-send --session --dest=org.kde.KWin --type=method_call /KWin org.kde.KWin.reconfigure"
+        ]
+        onExited: {
+            if (racine._boutonsRelance) {
+                racine._boutonsRelance = false;
+                procBoutons.running = true;
+            }
+        }
+    }
+
+    function appliquerKwin() {
+        timerKwin.restart();
+    }
+
+    Timer {
+        id: timerKwin
+        interval: 250
+        onTriggered: {
+            if (procKwin.running) {
+                timerKwin.restart();
+                return;
+            }
+            const r = Parametres.valeur("bordures.rayonFenetres");
+            const o = Parametres.valeur("bordures.ombreFenetres");
+            const c = Parametres.valeur("bordures.contourFenetres") ? 1 : 0;
+            const k = "kwriteconfig6 --file kwinrc --group Round-Corners --key ";
+            procKwin.command = ["bash", "-c", `${k}Size ${r}; ${k}InactiveCornerRadius ${r}; ${k}ShadowSize ${o}; ${k}OutlineThickness ${c}; `
+                + "dbus-send --session --type=method_call --dest=org.kde.KWin /Effects org.kde.kwin.Effects.reconfigureEffect string:kwin4_effect_shapecorners"];
+            procKwin.running = true;
+        }
+    }
+
+    Process {
+        id: procKwin
     }
 
     Connections {

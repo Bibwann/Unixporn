@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell.Io
 import qs.services
 
+// Lecture directe de /proc/stat, /proc/meminfo et thermal_zone via FileView : zéro fork/exec périodique.
 Carte {
     id: racine
 
@@ -11,9 +12,9 @@ Carte {
     property real memoire: 0
     property real temperature: 0
     property var precedent: null
-    // vrai dès que deux échantillons ont permis de calculer le CPU
     property bool prete: false
     property real remplissage: 1
+    property string cheminTemp: ""
 
     function remplirJauges(delai) {
         remplir.stop();
@@ -38,57 +39,100 @@ Carte {
         }
     }
 
-    function analyser(sortie) {
-        const lignes = sortie.trim().split("\n");
-        const t = lignes[0].trim().split(/\s+/).slice(1).map(Number);
-        const total = t.reduce((a, b) => a + b, 0);
-        const repos = t[3] + t[4];
-        if (precedent && total > precedent.total) {
-            cpu = 1 - (repos - precedent.repos) / (total - precedent.total);
-            prete = true;
-        }
-        const premier = precedent === null;
-        precedent = { "total": total, "repos": repos };
-        if (premier)
-            deuxieme.restart();
-
-        const memTotal = parseInt(lignes[1].split(/\s+/)[1]);
-        const memDispo = parseInt(lignes[2].split(/\s+/)[1]);
-        memoire = 1 - memDispo / memTotal;
-
-        temperature = (parseInt(lignes[3]) || 0) / 1000;
+    function lireTout() {
+        fStat.reload();
+        fMem.reload();
+        if (cheminTemp !== "")
+            fTemp.reload();
     }
+
+    Component.onCompleted: trouverTemp.running = true
 
     onActifChanged: {
         if (actif)
-            lecture.running = true;
+            lireTout();
         else {
             precedent = null;
             prete = false;
         }
     }
 
-    // second échantillon rapproché : le CPU s'affiche sans attendre 2 s
+    Process {
+        id: trouverTemp
+        command: ["sh", "-c", "for t in x86_pkg_temp Tctl k10temp coretemp acpitz; do for z in /sys/class/thermal/thermal_zone*; do [ \"$(cat \"$z/type\" 2>/dev/null)\" = \"$t\" ] && [ -r \"$z/temp\" ] && { echo \"$z/temp\"; exit 0; }; done; done; for z in /sys/class/thermal/thermal_zone*; do [ -r \"$z/temp\" ] && { echo \"$z/temp\"; exit 0; }; done"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const p = text.trim();
+                if (p !== "") {
+                    racine.cheminTemp = p;
+                    if (racine.actif)
+                        fTemp.reload();
+                }
+            }
+        }
+    }
+
+    FileView {
+        id: fStat
+        path: racine.actif ? "/proc/stat" : ""
+        onLoaded: {
+            const premiere = text().split("\n")[0];
+            if (!premiere)
+                return;
+            const t = premiere.trim().split(/\s+/).slice(1).map(Number);
+            const total = t.reduce((a, b) => a + b, 0);
+            const repos = (t[3] || 0) + (t[4] || 0);
+            if (racine.precedent && total > racine.precedent.total) {
+                racine.cpu = Math.max(0, Math.min(1, 1 - (repos - racine.precedent.repos) / (total - racine.precedent.total)));
+                racine.prete = true;
+            }
+            const premier = racine.precedent === null;
+            racine.precedent = { "total": total, "repos": repos };
+            if (premier && racine.actif)
+                deuxieme.restart();
+        }
+    }
+
+    FileView {
+        id: fMem
+        path: racine.actif ? "/proc/meminfo" : ""
+        onLoaded: {
+            let total = 0, dispo = 0;
+            const lignes = text().split("\n");
+            for (let i = 0; i < lignes.length; i++) {
+                if (lignes[i].startsWith("MemTotal:"))
+                    total = parseInt(lignes[i].split(/\s+/)[1]) || 0;
+                else if (lignes[i].startsWith("MemAvailable:"))
+                    dispo = parseInt(lignes[i].split(/\s+/)[1]) || 0;
+                if (total > 0 && dispo > 0)
+                    break;
+            }
+            if (total > 0)
+                racine.memoire = Math.max(0, Math.min(1, 1 - dispo / total));
+        }
+    }
+
+    FileView {
+        id: fTemp
+        path: racine.cheminTemp
+        onLoaded: {
+            const v = parseInt(text().trim()) || 0;
+            if (v > 0)
+                racine.temperature = v / 1000;
+        }
+    }
+
     Timer {
         id: deuxieme
         interval: 500
-        onTriggered: lecture.running = true
-    }
-
-    Process {
-        id: lecture
-        command: ["sh", "-c", "head -n1 /proc/stat; grep -E '^(MemTotal|MemAvailable):' /proc/meminfo; "
-            + "for z in /sys/class/thermal/thermal_zone*; do [ \"$(cat $z/type)\" = x86_pkg_temp ] && cat $z/temp; done"]
-        stdout: StdioCollector {
-            onStreamFinished: racine.analyser(text)
-        }
+        onTriggered: if (racine.actif) fStat.reload()
     }
 
     Timer {
         interval: 2000
         repeat: true
         running: racine.actif
-        onTriggered: lecture.running = true
+        onTriggered: racine.lireTout()
     }
 
     Row {

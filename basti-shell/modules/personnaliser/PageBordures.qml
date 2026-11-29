@@ -22,6 +22,11 @@ Page {
         CurseurValeur { min: 0; max: 30; valeur: racine.b("bordures.rayon"); suffixe: " px"; onChange: v => Parametres.ecrire("bordures.rayon", v) }
     }
     Ligne {
+        titre: "Espacements"
+        description: "Marges de la barre et des panneaux : serrées ou aérées."
+        CurseurValeur { min: 0.5; max: 1.3; pas: 0.1; decimales: 1; suffixe: "×"; valeur: racine.b("apparence.densite"); onChange: v => Parametres.ecrire("apparence.densite", v) }
+    }
+    Ligne {
         titre: "Épaisseur de bordure"
         CurseurValeur { min: 0; max: 3; valeur: racine.b("bordures.epaisseur"); suffixe: " px"; onChange: v => Parametres.ecrire("bordures.epaisseur", v) }
     }

@@ -13,20 +13,22 @@ Carte {
     readonly property string urlPochette: lecteur?.trackArtUrl ?? ""
 
     function pochettePrete(image) {
-        if (image === (surA ? imageB : imageA) && image.status === Image.Ready && image.source == urlPochette)
+        if (image === (surA ? imageB : imageA) && (image.status === Image.Ready || image.status === Image.Error) && image.source == urlPochette)
             surA = !surA;
     }
 
     onUrlPochetteChanged: {
         const cible = surA ? imageB : imageA;
         cible.source = urlPochette;
-        if (urlPochette === "")
+        if (urlPochette === "" || (cible.status === Image.Ready && cible.source == urlPochette))
             surA = !surA;
     }
 
     Component.onCompleted: imageA.source = urlPochette
 
     function formater(secondes) {
+        if (!Number.isFinite(secondes))
+            return "0:00";
         const s = Math.max(0, Math.floor(secondes));
         return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
     }
@@ -52,6 +54,7 @@ Carte {
             anchors.fill: parent
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
+            sourceSize: Qt.size(144, 144)
             opacity: racine.surA && status === Image.Ready ? 1 : 0
             onStatusChanged: racine.pochettePrete(imageA)
 
@@ -65,6 +68,7 @@ Carte {
             anchors.fill: parent
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
+            sourceSize: Qt.size(144, 144)
             opacity: !racine.surA && status === Image.Ready ? 1 : 0
             onStatusChanged: racine.pochettePrete(imageB)
 
@@ -79,7 +83,7 @@ Carte {
             text: "music_note"
             color: Theme.texteSecondaire
             font.family: Theme.policeIcones
-            font.pixelSize: 30
+            font.pixelSize: Theme.px(30)
         }
     }
 
@@ -93,22 +97,24 @@ Carte {
         Text {
             width: parent.width
             text: racine.lecteur?.trackTitle ?? ""
+            textFormat: Text.PlainText
             elide: Text.ElideRight
             color: Theme.texte
             font.family: Theme.policeTexte
             renderType: Text.NativeRendering
             font.weight: Font.Medium
-            font.pixelSize: 16
+            font.pixelSize: Theme.px(16)
         }
 
         Text {
             width: parent.width
             text: racine.lecteur?.trackArtist ?? ""
+            textFormat: Text.PlainText
             elide: Text.ElideRight
             color: Theme.texteSecondaire
             font.family: Theme.policeTexte
             renderType: Text.NativeRendering
-            font.pixelSize: 13
+            font.pixelSize: Theme.px(13)
         }
     }
 
@@ -119,8 +125,9 @@ Carte {
         width: parent.width
         height: 16
 
-        readonly property real fraction: racine.lecteur && racine.lecteur.lengthSupported && racine.lecteur.length > 0
-            ? Math.min(1, racine.lecteur.position / racine.lecteur.length) : 0
+        readonly property real fraction: racine.lecteur && racine.lecteur.lengthSupported
+            && Number.isFinite(racine.lecteur.length) && Number.isFinite(racine.lecteur.position) && racine.lecteur.length > 0
+            ? Math.max(0, Math.min(1, racine.lecteur.position / racine.lecteur.length)) : 0
 
         Rectangle {
             anchors.verticalCenter: parent.verticalCenter
@@ -154,7 +161,7 @@ Carte {
             color: Theme.outline
             font.family: Theme.policeTexte
             renderType: Text.NativeRendering
-            font.pixelSize: 11
+            font.pixelSize: Theme.px(11)
         }
 
         Text {
@@ -164,7 +171,7 @@ Carte {
             color: Theme.outline
             font.family: Theme.policeTexte
             renderType: Text.NativeRendering
-            font.pixelSize: 11
+            font.pixelSize: Theme.px(11)
         }
     }
 
@@ -179,7 +186,7 @@ Carte {
             icone: "skip_previous"
             tailleIcone: 26
             actif: racine.lecteur?.canGoPrevious ?? false
-            onClique: racine.lecteur.previous()
+            onClique: racine.lecteur?.previous()
         }
 
         BoutonRond {
@@ -190,7 +197,7 @@ Carte {
             couleurIcone: Theme.surPrimary
             couleurFond: Theme.primary
             actif: racine.lecteur?.canTogglePlaying ?? false
-            onClique: racine.lecteur.togglePlaying()
+            onClique: racine.lecteur?.togglePlaying()
         }
 
         BoutonRond {
@@ -198,7 +205,7 @@ Carte {
             icone: "skip_next"
             tailleIcone: 26
             actif: racine.lecteur?.canGoNext ?? false
-            onClique: racine.lecteur.next()
+            onClique: racine.lecteur?.next()
         }
     }
 }

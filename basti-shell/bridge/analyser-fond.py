@@ -15,8 +15,13 @@ CASES = 36  # familles de teintes de 10°
 
 
 def dominante(chemin):
-    image = Image.open(chemin).convert("RGB")
-    image.thumbnail((240, 240))
+    try:
+        image = Image.open(chemin)
+        image.draft("RGB", (240, 240))
+        image.thumbnail((240, 240))
+        image = image.convert("RGB")
+    except Exception:
+        return "#7f8fa6"
     poids = [0.0] * CASES
     sommes = [[0.0, 0.0, 0.0] for _ in range(CASES)]
     pixels = image.get_flattened_data() if hasattr(image, "get_flattened_data") else image.getdata()

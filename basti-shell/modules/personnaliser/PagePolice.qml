@@ -17,8 +17,8 @@ Page {
     }
     Ligne {
         titre: "Taille"
-        description: "Taille du texte courant, en pixels."
-        CurseurValeur { min: 11; max: 16; valeur: Parametres.valeur("police.taille"); suffixe: " px"; onChange: v => Parametres.ecrire("police.taille", v) }
+        description: "Textes et icônes de tout le shell (13 px : tailles d'origine)."
+        CurseurValeur { min: 11; max: 14; valeur: Parametres.valeur("police.taille"); suffixe: " px"; onChange: v => Parametres.ecrire("police.taille", v) }
     }
     Ligne {
         titre: "Aperçu"

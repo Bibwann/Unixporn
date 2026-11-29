@@ -17,20 +17,27 @@ Item {
 
     readonly property string nom: item.title !== "" ? item.title : item.id
     readonly property bool menuOuvert: menu !== undefined && menu !== null && menu.ouvert && menu.cible === racine
+    readonly property bool menuActif: menu !== undefined && menu !== null && (menu.ouvert || menu.garder) && menu.cible === racine
 
-    // menu de l'appli, gardé ouvert côté D-Bus pour que ses entrées soient déjà chargées au clic
+    // menu de l'appli chargé au survol / tant que le menu contextuel reste actif (inclut la fermeture animée)
     QsMenuOpener {
         id: ouvreur
-        menu: racine.item.hasMenu ? racine.item.menu : null
+        menu: (zone.containsMouse || racine.menuActif) && racine.item.hasMenu ? racine.item.menu : null
     }
 
     // un ouvreur par sous-menu, rangé dans le même ordre que les entrées
     Instantiator {
         id: sousOuvreurs
         model: ouvreur.children
+        onObjectAdded: if (racine.menuOuvert) Qt.callLater(() => { if (racine.menuOuvert) racine.menu.entrees = racine.entrees(); })
+        onObjectRemoved: if (racine.menuOuvert) Qt.callLater(() => { if (racine.menuOuvert) racine.menu.entrees = racine.entrees(); })
         delegate: QsMenuOpener {
             required property var modelData
             menu: modelData.hasChildren ? modelData : null
+            onChildrenChanged: {
+                if (racine.menuOuvert)
+                    Qt.callLater(() => { if (racine.menuOuvert) racine.menu.entrees = racine.entrees(); });
+            }
         }
     }
 
@@ -85,6 +92,7 @@ Item {
         anchors.centerIn: parent
         width: racine.tailleIcone
         height: racine.tailleIcone
+        asynchronous: true
         sourceSize: Qt.size(racine.tailleIcone * 2, racine.tailleIcone * 2)
         source: racine.item.icon
         opacity: zone.containsMouse || racine.menuOuvert ? 1 : 0.8

@@ -54,7 +54,7 @@ Item {
             font.family: Theme.policeTexte
             font.weight: Font.Medium
             renderType: Text.NativeRendering
-            font.pixelSize: 14
+            font.pixelSize: Theme.px(14)
 
             Behavior on color {
                 ColorAnimation { duration: Theme.dureeRapide; easing.type: Theme.courbeDouce }

@@ -19,7 +19,8 @@ Singleton {
     function contactSur(ecran) {
         if (!etatRecu)
             return true;
-        const seuil = (ecran ? ecran.y : 0) + Theme.hauteurBarre + (barreFlottante ? Theme.espaceMoyen * 2 : 0) + 4;
+        // kwin_script.js envoie déjà un y relatif à l'écran (w.output.geometry.y soustrait)
+        const seuil = Theme.hauteurBarre + (barreFlottante ? Theme.espaceMoyen * 2 : 0) + 4;
         return Kwin.fenetres.some(f => !f.reduite
             && (f.bureaux.length === 0 || f.bureaux.includes(Kwin.bureau))
             && (!ecran || f.ecran === "" || f.ecran === ecran.name)
@@ -32,6 +33,8 @@ Singleton {
 
     // lecteur MPRIS dont l'identité ou l'entrée .desktop correspond à l'appli de la fenêtre active
     readonly property var lecteur: {
+        if (!Parametres.valeur("barre.contenuSelonAppli"))
+            return null;
         const f = fenetre;
         if (!f)
             return null;
@@ -96,19 +99,24 @@ Singleton {
         return Qt.hsla(meilleure.hslHue, Math.min(meilleure.hslSaturation, 0.85), Math.max(meilleure.hslLightness, 0.68), 1);
     }
 
-    ColorQuantizer {
-        id: quantificateur
-        source: Parametres.valeur("couleurs.suivreAppliActive") ? racine.iconeActive : ""
-        depth: 2
-        rescaleSize: 48
-        onColorsChanged: majAccent()
+    LazyLoader {
+        id: chargeurQuantificateur
+        active: Parametres.valeur("couleurs.suivreAppliActive")
+
+        ColorQuantizer {
+            source: racine.iconeActive && !String(racine.iconeActive).includes("application-x-executable") ? racine.iconeActive : ""
+            depth: 3
+            rescaleSize: 48
+            onColorsChanged: racine.majAccent()
+        }
     }
 
     function majAccent() {
-        if (!Parametres.valeur("couleurs.suivreAppliActive") || !fenetre || quantificateur.colors.length === 0)
+        const q = chargeurQuantificateur.item;
+        if (!Parametres.valeur("couleurs.suivreAppliActive") || !fenetre || !q || q.colors.length === 0)
             Theme.accentAppli = "transparent";
         else
-            Theme.accentAppli = choisir(quantificateur.colors);
+            Theme.accentAppli = choisir(q.colors);
     }
 
     Connections {

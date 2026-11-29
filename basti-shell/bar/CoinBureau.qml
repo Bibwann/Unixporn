@@ -10,7 +10,7 @@ import qs.services
 PanelWindow {
     id: racine
 
-    readonly property string choix: Parametres.valeur("barre.boutonBureau") ?? "bas-droite"
+    readonly property string choix: String(Parametres.valeur("barre.boutonBureau") || "bas-droite")
     readonly property bool droite: choix === "bas-droite"
     readonly property bool survole: zone.containsMouse || zone.pressed
 
@@ -26,7 +26,9 @@ PanelWindow {
         NumberAnimation { duration: racine.duree; easing.type: Easing.OutCubic }
     }
 
-    visible: choix !== "aucun"
+    readonly property bool pleinEcranActif: Kwin.fenetresDuBureau.some(f => !f.reduite && f.pleinEcran && (!racine.screen || f.ecran === "" || f.ecran === racine.screen.name))
+
+    visible: choix !== "aucun" && !pleinEcranActif
     anchors {
         bottom: true
         left: !droite
@@ -36,11 +38,15 @@ PanelWindow {
     implicitHeight: 30
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"
-    WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.namespace: "basti-coin-bureau"
+    WlrLayershell.layer: WlrLayer.Top
+    WlrLayershell.namespace: "dock"
 
+    // masque discret (sans réécrire la région Wayland à chaque frame d'animation)
     mask: Region {
-        item: zone
+        x: racine.droite ? (racine.implicitWidth - (racine.survole ? 78 : 36)) : 0
+        y: racine.implicitHeight - (racine.survole ? 22 : 12)
+        width: racine.survole ? 78 : 36
+        height: racine.survole ? 22 : 12
     }
 
     Item {
@@ -91,7 +97,7 @@ PanelWindow {
                     text: "desktop_windows"
                     color: zone.pressed ? Theme.surPrimaryContainer : Theme.primary
                     font.family: Theme.policeIcones
-                    font.pixelSize: 13
+                    font.pixelSize: Theme.px(13)
                 }
 
                 Text {
@@ -99,7 +105,7 @@ PanelWindow {
                     text: "Bureau"
                     color: zone.pressed ? Theme.surPrimaryContainer : Theme.texte
                     font.family: Theme.policeTexte
-                    font.pixelSize: 11
+                    font.pixelSize: Theme.px(11)
                     font.weight: Font.Medium
                     renderType: Text.NativeRendering
                 }
@@ -111,7 +117,7 @@ PanelWindow {
             id: raccordH
             readonly property real rc: Math.min(racine.r, corps.height)
             x: racine.droite ? (corps.x - rc) : (corps.x + corps.width)
-            y: parent.height - rc
+            y: parent ? (parent.height - rc) : 0
             width: rc
             height: rc
             preferredRendererType: Shape.CurveRenderer
@@ -138,7 +144,7 @@ PanelWindow {
         Shape {
             id: raccordV
             readonly property real rc: Math.min(racine.r, corps.width)
-            x: racine.droite ? (parent.width - rc) : 0
+            x: racine.droite ? (parent ? parent.width - rc : 0) : 0
             y: corps.y - rc
             width: rc
             height: rc
