@@ -1,15 +1,28 @@
 #!/usr/bin/env python3
-"""Écrit le schéma KDE BastiShell.colors et le thème Aurorae dynamique BastiShell
+"""Écrit le schéma KDE BastiShell.colors, le thème Aurorae et le thème d'icônes BastiShell
 à partir de ~/.local/state/basti-shell/couleurs.json et reglages.json,
 pour que les fenêtres KDE et leurs boutons suivent exactement la palette du shell."""
 import json
 import os
+import subprocess
 from pathlib import Path
 
 SOURCE = Path.home() / ".local/state/basti-shell/couleurs.json"
 REGLAGES = Path.home() / ".config/basti-shell/reglages.json"
 CIBLE_COLORS = Path.home() / ".local/share/color-schemes/BastiShell.colors"
 CIBLE_AURORAE = Path.home() / ".local/share/aurorae/themes/BastiShell"
+CIBLE_ICONES = Path.home() / ".local/share/icons/BastiShell"
+
+# symbole « folder » de Material Symbols Rounded (Apache 2.0), le même que dessine le bureau du shell
+DOSSIER = ("M160-160q-33 0-56.5-23.5T80-240v-480q0-33 23.5-56.5T160-800h207q16 0 30.5 6t25.5 17l57 57h320"
+           "q33 0 56.5 23.5T880-640v400q0 33-23.5 56.5T800-160H160Zm0-80h640v-400H447l-80-80H160v480Zm0 0v-480 480Z")
+ICONES = {
+    "places": ["folder", "inode-directory", "folder-documents", "folder-download", "folder-downloads", "folder-music",
+               "folder-pictures", "folder-videos", "folder-templates", "folder-publicshare", "folder-desktop",
+               "folder-development", "folder-git", "folder-home", "folder-root", "folder-network", "folder-remote",
+               "folder-open", "user-desktop", "user-home"],
+    "apps": ["org.kde.dolphin", "system-file-manager"],
+}
 
 
 def ecrire_atomique(chemin: Path, contenu: str):
@@ -231,6 +244,25 @@ TitleHeight=24
         ecrire_atomique(CIBLE_AURORAE / f"{nom}.svg", svg_bouton(nom))
 
 
+def ecrire_icones():
+    """Thème d'icônes : Papirus-Dark, avec les dossiers et Dolphin dessinés à la couleur d'accent."""
+    svg = ('<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 -960 960 960">'
+           f'<path fill="{c["primary"]}" d="{DOSSIER}"/></svg>\n')
+    sections = []
+    for dossier, noms in ICONES.items():
+        contexte = "Places" if dossier == "places" else "Applications"
+        sections.append(f"[{dossier}]\nSize=64\nType=Scalable\nMinSize=8\nMaxSize=512\nContext={contexte}\n")
+        for nom in noms:
+            ecrire_atomique(CIBLE_ICONES / dossier / f"{nom}.svg", svg)
+    ecrire_atomique(CIBLE_ICONES / "index.theme",
+                    "[Icon Theme]\nName=BastiShell\nComment=Dossiers aux couleurs de basti-shell\n"
+                    f"Inherits=Papirus-Dark,breeze-dark,hicolor\nDirectories={','.join(ICONES)}\n\n" + "\n".join(sections))
+    # les applis KDE ouvertes relisent leurs icônes
+    subprocess.run(["dbus-send", "--session", "--type=signal", "/KIconLoader", "org.kde.KIconLoader.iconChanged",
+                    "int32:0"], check=False)
+
+
 ecrire_colorscheme()
 ecrire_aurorae()
+ecrire_icones()
 print(CIBLE_COLORS)

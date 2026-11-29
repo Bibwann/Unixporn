@@ -84,7 +84,7 @@ ListView {
             NumberAnimation { property: "scale"; from: 0.6; to: 1; duration: Theme.dureeNormale; easing.type: Theme.courbe; easing.overshoot: Theme.rebond }
             NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Theme.dureeNormale; easing.type: Theme.courbeDouce }
             NumberAnimation {
-                property: "y"; from: Theme.niveauAnim >= 3 ? -10 : 0; to: 0
+                property: "y"; from: Theme.niveauAnim >= 3 ? (Theme.barreEnBas ? 10 : -10) : 0; to: 0
                 duration: Theme.dureeLente; easing.type: Easing.OutBounce
             }
         }

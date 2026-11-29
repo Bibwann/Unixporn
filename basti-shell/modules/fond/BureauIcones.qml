@@ -5,8 +5,8 @@ import Quickshell.Wayland
 import qs.bar
 import qs.services
 
-// Grille d'icônes de ~/Desktop dessinée directement dans le fond d'écran du shell.
-// Surveillée par inotifywait (0 % CPU au repos), triée proprement (dossiers → applis → fichiers).
+// Icônes de ~/Desktop dessinées dans le fond d'écran du shell : fichiers, menus et actions
+// (placement et sélection : GrilleIcones). Dossier surveillé par inotifywait, sans sondage.
 Item {
     id: racine
 
@@ -14,7 +14,6 @@ Item {
     readonly property string dossier: Quickshell.env("HOME") + "/Desktop"
     readonly property string tri: Parametres.valeur("fond.triBureau") ?? "type"
     property var elements: []
-    property string selection: ""
     property string modeSaisie: ""        // "" | "nouveauDossier" | "renommer"
     property string cibleRenommer: ""
     property bool cibleEstDesktop: false
@@ -24,7 +23,9 @@ Item {
     property bool rechargementEnAttente: false
     property string dernierJson: ""
 
-    focus: true
+    readonly property int tailleIcone: Parametres.valeur("fond.tailleIcones")
+    // positions choisies à la souris, par écran puis par nom de fichier
+    property var memoire: ({})
 
     Timer {
         id: effacerErreur
@@ -37,57 +38,91 @@ Item {
         effacerErreur.restart();
     }
 
-    function elementSelectionne() {
-        if (!selection)
-            return null;
-        return elements.find(e => e.chemin === selection) ?? null;
+    function jeter(liste) {
+        executerActionFichier(["gio", "trash", "--"].concat(liste.map(e => e.chemin)), "Impossible de mettre à la corbeille");
     }
 
-    function deplacerSelection(delta) {
-        if (elements.length === 0)
+    function renommer(el) {
+        demarrerSaisie("renommer", el.chemin, el.estDesktop ? el.nom : el.fichier, el.estDesktop);
+    }
+
+    // déplace ou copie des fichiers dans un dossier sans jamais écraser : code 1 si l'un d'eux est refusé
+    function transferer(commande, dossier, chemins) {
+        executerActionFichier(["sh", "-c",
+            "c=$1; d=$2; shift 2; r=0; for f; do b=${f%/}; b=${b##*/}; "
+            + "if [ -e \"$d/$b\" ] || [ -L \"$d/$b\" ]; then r=1; elif [ \"$c\" = mv ]; then mv -n -- \"$f\" \"$d/\" || r=1; "
+            + "else cp -a -n -- \"$f\" \"$d/\" || r=1; fi; done; exit $r",
+            "_", commande, dossier].concat(chemins), "Certains éléments n'ont pas été transférés (nom déjà pris ?)");
+    }
+
+    function deposerSur(cible, liste) {
+        if (cible.estDossier)
+            transferer("mv", cible.chemin, liste.map(e => e.chemin));
+        else
+            Etat.lancerAppli(["gio", "launch", cible.chemin].concat(liste.map(e => e.chemin)));
+    }
+
+    function recevoir(urls, cible, emplacement) {
+        const chemins = urls.filter(u => u.startsWith("file://")).map(u => decodeURIComponent(u.slice(7)));
+        if (chemins.length === 0) {
+            signalerErreur("Seuls des fichiers locaux peuvent être déposés ici");
             return;
-        const idx = elements.findIndex(e => e.chemin === selection);
-        const suivant = idx < 0 ? 0 : Math.max(0, Math.min(elements.length - 1, idx + delta));
-        selection = elements[suivant].chemin;
+        }
+        if (cible && !cible.estDossier) {
+            Etat.lancerAppli(["gio", "launch", cible.chemin].concat(chemins));
+            return;
+        }
+        if (!cible) {
+            const places = Object.assign({}, grille.cases);
+            for (const c of chemins) {
+                const nom = c.replace(/\/$/, "").split("/").pop();
+                if (!places[nom])
+                    places[nom] = emplacement;
+            }
+            memoriser(places);
+        }
+        transferer("cp", cible ? cible.chemin : dossier, chemins);
     }
 
+    // reçoit les touches que la grille ne traite pas
     Keys.onPressed: event => {
         if (modeSaisie !== "")
             return;
-        const el = elementSelectionne();
-        if (event.key === Qt.Key_Escape) {
-            selection = "";
-            event.accepted = true;
-        } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-            if (el) {
-                ouvrirElement(el);
-                event.accepted = true;
+        const choisis = grille.choisis();
+        if (event.key === Qt.Key_F2 && choisis.length === 1)
+            renommer(choisis[0]);
+        else if (event.key === Qt.Key_Delete && choisis.length > 0)
+            jeter(choisis);
+        else
+            return;
+        event.accepted = true;
+    }
+
+    FileView {
+        id: fichierPositions
+        path: (Quickshell.env("XDG_STATE_HOME") || (Quickshell.env("HOME") + "/.local/state")) + "/basti-shell/bureau-positions.json"
+        blockLoading: true
+        blockWrites: true
+        printErrors: false
+        onLoaded: {
+            try {
+                racine.memoire = JSON.parse(text());
+            } catch (e) {
+                console.warn("bureau-positions.json illisible :", e);
             }
-        } else if (event.key === Qt.Key_F2) {
-            if (el) {
-                demarrerSaisie("renommer", el.chemin, el.estDesktop ? el.nom : el.fichier, el.estDesktop);
-                event.accepted = true;
-            }
-        } else if (event.key === Qt.Key_Delete) {
-            if (el) {
-                executerActionFichier(["gio", "trash", "--", el.chemin], "Impossible de mettre à la corbeille");
-                event.accepted = true;
-            }
-        } else if (event.key === Qt.Key_Down) {
-            deplacerSelection(1);
-            event.accepted = true;
-        } else if (event.key === Qt.Key_Up) {
-            deplacerSelection(-1);
-            event.accepted = true;
-        } else if (event.key === Qt.Key_Right) {
-            const parCol = Math.max(1, Math.floor(grille.height / grille.cellHeight));
-            deplacerSelection(parCol);
-            event.accepted = true;
-        } else if (event.key === Qt.Key_Left) {
-            const parCol = Math.max(1, Math.floor(grille.height / grille.cellHeight));
-            deplacerSelection(-parCol);
-            event.accepted = true;
         }
+    }
+
+    function memoriser(positions) {
+        const copie = Object.assign({}, memoire);
+        copie[ecran.name] = positions;
+        memoire = copie;
+        fichierPositions.setText(JSON.stringify(copie) + "\n");
+    }
+
+    function ranger(tri) {
+        memoriser({});
+        Parametres.ecrire("fond.triBureau", tri);
     }
 
     property string _msgErreurAction: ""
@@ -174,28 +209,28 @@ Item {
         onTriggered: if (racine.visible) surveillant.running = true
     }
 
-    function ouvrirElement(el) {
-        if (!el)
-            return;
-        if (el.estDesktop)
-            Etat.lancerAppli(["kioclient", "exec", el.chemin]);
-        else
-            Etat.lancerAppli(["xdg-open", el.chemin]);
+    function ouvrirElements(liste) {
+        for (const el of liste.slice(0, 10)) {
+            if (el.estDesktop)
+                Etat.lancerAppli(["kioclient", "exec", el.chemin]);
+            else
+                Etat.lancerAppli(["xdg-open", el.chemin]);
+        }
     }
 
     function menuBureau(mx, my) {
-        menu.cible = racine;
-        menu.ouvrir(racine, [
+        menu.cible = grille;
+        menu.ouvrir(grille, [
             { "icone": "create_new_folder", "texte": "Nouveau dossier…", "action": () => racine.demarrerSaisie("nouveauDossier", "", "Nouveau dossier") },
             { "icone": "folder_open", "texte": "Ouvrir dans Dolphin", "action": () => Etat.lancerAppli(["dolphin", racine.dossier]) },
             { "icone": "terminal", "texte": "Ouvrir un terminal ici", "action": () => Etat.lancerAppli(["konsole", "--workdir", racine.dossier]) },
             { "sep": true },
             {
-                "icone": "sort", "texte": "Trier les icônes",
+                "icone": "sort", "texte": "Ranger les icônes",
                 "sous": [
-                    { "icone": "category", "texte": "Par type (Dossiers → Applis)", "coche": racine.tri === "type", "action": () => Parametres.ecrire("fond.triBureau", "type") },
-                    { "icone": "sort_by_alpha", "texte": "Par nom (A → Z)", "coche": racine.tri === "nom", "action": () => Parametres.ecrire("fond.triBureau", "nom") },
-                    { "icone": "schedule", "texte": "Par date récente", "coche": racine.tri === "date", "action": () => Parametres.ecrire("fond.triBureau", "date") }
+                    { "icone": "category", "texte": "Par type (Dossiers → Applis)", "coche": racine.tri === "type", "action": () => racine.ranger("type") },
+                    { "icone": "sort_by_alpha", "texte": "Par nom (A → Z)", "coche": racine.tri === "nom", "action": () => racine.ranger("nom") },
+                    { "icone": "schedule", "texte": "Par date récente", "coche": racine.tri === "date", "action": () => racine.ranger("date") }
                 ]
             },
             { "icone": "refresh", "texte": "Actualiser", "action": () => recharger.restart() },
@@ -204,20 +239,25 @@ Item {
         ], mx, my);
     }
 
-    function menuElement(item, el, mx, my) {
-        racine.selection = el.chemin;
-        menu.cible = item;
+    function menuSelection(mx, my) {
+        const liste = grille.choisis();
+        const n = liste.length;
+        const suffixe = n > 1 ? " (" + n + ")" : "";
         const entrees = [
-            { "icone": el.estDesktop ? "play_arrow" : "open_in_new", "texte": "Ouvrir", "action": () => racine.ouvrirElement(el) },
-            { "icone": "content_copy", "texte": "Copier le chemin", "action": () => Quickshell.execDetached(["wl-copy", "-n", "--", el.chemin]) },
-            { "icone": "edit", "texte": "Renommer…", "action": () => racine.demarrerSaisie("renommer", el.chemin, el.estDesktop ? el.nom : el.fichier, el.estDesktop) },
-            { "sep": true },
+            { "icone": "open_in_new", "texte": "Ouvrir" + suffixe, "action": () => racine.ouvrirElements(liste) },
             {
-                "icone": "delete", "texte": "Mettre à la corbeille", "danger": true, "confirmer": true,
-                "action": () => racine.executerActionFichier(["gio", "trash", "--", el.chemin], "Impossible de mettre à la corbeille")
+                "icone": "content_copy", "texte": n > 1 ? "Copier les chemins" : "Copier le chemin",
+                "action": () => Quickshell.execDetached(["wl-copy", "-n", "--", liste.map(e => e.chemin).join("\n")])
             }
         ];
-        menu.ouvrir(item, entrees, mx, my);
+        if (n === 1)
+            entrees.push({ "icone": "edit", "texte": "Renommer…", "action": () => racine.renommer(liste[0]) });
+        entrees.push({ "sep": true }, {
+            "icone": "delete", "texte": "Mettre à la corbeille" + suffixe, "danger": true, "confirmer": true,
+            "action": () => racine.jeter(liste)
+        });
+        menu.cible = grille;
+        menu.ouvrir(grille, entrees, mx, my);
     }
 
     function demarrerSaisie(mode, cible, initial, estDesktop) {
@@ -236,6 +276,10 @@ Item {
                     "Ce dossier existe déjà ou est invalide"
                 );
             } else if (modeSaisie === "renommer" && cibleRenommer !== "" && nom !== texteSaisie) {
+                // l'icône renommée garde sa place
+                const places = memoire[ecran.name];
+                if (!cibleEstDesktop && places && places[texteSaisie])
+                    memoriser(Object.assign({}, places, { [nom]: places[texteSaisie] }));
                 if (cibleEstDesktop) {
                     // pour un .desktop, met à jour Name= et Name[fr]= afin que le nom affiché change réellement
                     executerActionFichier(
@@ -255,73 +299,44 @@ Item {
         cibleEstDesktop = false;
     }
 
-    // fond cliquable : clic gauche désélectionne, clic droit ouvre le menu bureau
-    MouseArea {
-        anchors.fill: parent
-        acceptedButtons: Qt.LeftButton | Qt.RightButton
-        onClicked: mouse => {
-            racine.selection = "";
-            Etat.fermer();
-            if (mouse.button === Qt.RightButton)
-                racine.menuBureau(mouse.x, mouse.y);
-        }
-    }
-
-    // en tri « par type », commence chaque groupe (Dossiers / Applis / Fichiers) sur une nouvelle colonne propre
-    readonly property var elementsGrille: {
-        if (tri !== "type" || grille.height < grille.cellHeight)
-            return elements;
-        const parCol = Math.max(1, Math.floor(grille.height / grille.cellHeight));
-        const sortie = [];
-        let groupePrec = -1;
-        for (let i = 0; i < elements.length; i++) {
-            const el = elements[i];
-            if (groupePrec >= 0 && el.groupe !== groupePrec) {
-                const reste = sortie.length % parCol;
-                if (reste > 0) {
-                    for (let k = 0; k < parCol - reste; k++)
-                        sortie.push({ "vide": true });
-                }
-            }
-            sortie.push(el);
-            groupePrec = el.groupe;
-        }
-        return sortie;
-    }
-
-    GridView {
+    GrilleIcones {
         id: grille
         anchors.fill: parent
-        anchors.topMargin: Theme.hauteurBarre + 14
+        anchors.topMargin: (Theme.barreEnBas ? 0 : Theme.hauteurBarre) + 14
         anchors.leftMargin: 14
         anchors.rightMargin: 14
-        anchors.bottomMargin: 28
-        flow: GridView.FlowTopToBottom
-        cellWidth: 96
-        cellHeight: 98
-        clip: true
-        interactive: contentWidth > width
-        boundsBehavior: Flickable.StopAtBounds
-        model: racine.elementsGrille
+        anchors.bottomMargin: (Theme.barreEnBas ? Theme.hauteurBarre : 0) + 28
+        focus: true
+        elements: racine.elements
+        positions: racine.memoire[racine.ecran.name] ?? ({})
+        parGroupe: racine.tri === "type"
+        celluleL: racine.tailleIcone + 52
+        celluleH: racine.tailleIcone + 54
+        duree: Theme.dureeNormale
+        couleurCadre: Theme.primary
+        onAppui: Etat.fermer()
+        onOuvrir: liste => racine.ouvrirElements(liste)
+        onMenuElement: (x, y) => racine.menuSelection(x, y)
+        onMenuFond: (x, y) => racine.menuBureau(x, y)
+        onDeplacement: positions => racine.memoriser(positions)
+        onDepotSur: (cible, liste) => racine.deposerSur(cible, liste)
+        onDepotExterne: (urls, cible, emplacement) => racine.recevoir(urls, cible, emplacement)
 
-        delegate: Item {
+        tuile: Item {
             id: tuile
-            required property var modelData
-            readonly property bool estVide: modelData.vide === true
-            readonly property bool choisi: !estVide && racine.selection === modelData.chemin
-
-            width: grille.cellWidth
-            height: grille.cellHeight
+            readonly property var modelData: parent.element
+            readonly property bool choisi: parent.choisi
+            readonly property bool survole: parent.survole
+            readonly property bool vise: parent.vise
 
             Rectangle {
-                visible: !tuile.estVide
                 anchors.fill: parent
                 anchors.margins: 4
                 radius: Theme.rayonMoyen
-                color: tuile.choisi
+                color: tuile.choisi || tuile.vise
                     ? Qt.alpha(Theme.primaryContainer, 0.72)
-                    : (maTuile.containsMouse ? Qt.alpha(Theme.surfaceContainer, 0.58) : "transparent")
-                border.width: tuile.choisi ? 1 : 0
+                    : (tuile.survole ? Qt.alpha(Theme.surfaceContainer, 0.58) : "transparent")
+                border.width: tuile.vise ? 2 : (tuile.choisi ? 1 : 0)
                 border.color: Theme.primary
 
                 Behavior on color {
@@ -335,17 +350,19 @@ Item {
 
                     Item {
                         anchors.horizontalCenter: parent.horizontalCenter
-                        width: 44
-                        height: 44
-                        scale: maTuile.pressed ? 0.9 : (maTuile.containsMouse ? 1.05 : 1)
+                        width: racine.tailleIcone
+                        height: racine.tailleIcone
+                        scale: tuile.survole ? 1.05 : 1
 
                         Behavior on scale {
                             NumberAnimation { duration: Theme.dureeRapide; easing.type: Theme.courbe }
                         }
 
-                        // dossiers : icône vectorielle Material You assortie au thème (jamais invisible)
+                        // dossiers : le symbole du shell à la couleur d'accent (le thème BastiShell dessine le même dans Dolphin)
+                        readonly property bool dossierDuShell: tuile.modelData.estDossier && tuile.modelData.icone === "folder"
+
                         Item {
-                            visible: !tuile.estVide && modelData.estDossier && modelData.icone === "folder"
+                            visible: parent.dossierDuShell
                             anchors.fill: parent
 
                             Text {
@@ -354,43 +371,43 @@ Item {
                                 text: "folder"
                                 color: "#88000000"
                                 font.family: Theme.policeIcones
-                                font.pixelSize: Theme.px(44)
+                                font.pixelSize: racine.tailleIcone
                             }
                             Text {
                                 anchors.centerIn: parent
                                 text: "folder"
                                 color: Theme.primary
                                 font.family: Theme.policeIcones
-                                font.pixelSize: Theme.px(44)
+                                font.pixelSize: racine.tailleIcone
                             }
                         }
 
                         Image {
                             id: imgIcone
-                            visible: !tuile.estVide && !(modelData.estDossier && modelData.icone === "folder")
+                            visible: !parent.dossierDuShell
                             anchors.fill: parent
                             asynchronous: true
-                            fillMode: modelData.miniature ? Image.PreserveAspectCrop : Image.PreserveAspectFit
-                            sourceSize: Qt.size(88, 88)
+                            fillMode: tuile.modelData.miniature ? Image.PreserveAspectCrop : Image.PreserveAspectFit
+                            sourceSize: Qt.size(racine.tailleIcone * 2, racine.tailleIcone * 2)
                             source: {
-                                if (tuile.estVide || (modelData.estDossier && modelData.icone === "folder"))
+                                if (parent.dossierDuShell)
                                     return "";
-                                if (modelData.miniature)
-                                    return modelData.uri || Etat.urlFichier(modelData.chemin);
-                                if (modelData.icone.startsWith("/"))
-                                    return modelData.iconeUri || Etat.urlFichier(modelData.icone);
-                                return Quickshell.iconPath(modelData.icone, modelData.estDossier ? "folder" : "application-x-executable");
+                                if (tuile.modelData.miniature)
+                                    return tuile.modelData.uri || Etat.urlFichier(tuile.modelData.chemin);
+                                if (tuile.modelData.icone.startsWith("/"))
+                                    return tuile.modelData.iconeUri || Etat.urlFichier(tuile.modelData.icone);
+                                return Quickshell.iconPath(tuile.modelData.icone, tuile.modelData.estDossier ? "folder" : "application-x-executable");
                             }
                         }
 
-                        // secours vectoriel si une icône d'appli/fichier n'existe pas dans le thème
+                        // secours vectoriel si une icône n'existe pas dans le thème
                         Text {
                             visible: imgIcone.visible && imgIcone.status !== Image.Ready
                             anchors.centerIn: parent
-                            text: !tuile.estVide && modelData.estDesktop ? "apps" : "description"
+                            text: tuile.modelData.estDesktop ? "apps" : "description"
                             color: Theme.texteSecondaire
                             font.family: Theme.policeIcones
-                            font.pixelSize: Theme.px(38)
+                            font.pixelSize: racine.tailleIcone - 6
                         }
                     }
 
@@ -402,7 +419,7 @@ Item {
                             x: 0
                             y: 1
                             width: parent.width
-                            text: tuile.estVide ? "" : modelData.nom
+                            text: tuile.modelData.nom
                             textFormat: Text.PlainText
                             color: "#cc000000"
                             font.family: Theme.policeTexte
@@ -418,7 +435,7 @@ Item {
                         Text {
                             id: etiquette
                             width: parent.width
-                            text: tuile.estVide ? "" : modelData.nom
+                            text: tuile.modelData.nom
                             textFormat: Text.PlainText
                             color: tuile.choisi ? Theme.surPrimaryContainer : "#ffffff"
                             font.family: Theme.policeTexte
@@ -432,26 +449,6 @@ Item {
                         }
                     }
                 }
-
-                MouseArea {
-                    id: maTuile
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    acceptedButtons: Qt.LeftButton | Qt.RightButton
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: mouse => {
-                        Etat.fermer();
-                        racine.forceActiveFocus();
-                        if (mouse.button === Qt.RightButton)
-                            racine.menuElement(tuile, modelData, mouse.x, mouse.y);
-                        else
-                            racine.selection = modelData.chemin;
-                    }
-                    onDoubleClicked: mouse => {
-                        if (mouse.button === Qt.LeftButton)
-                            racine.ouvrirElement(modelData);
-                    }
-                }
             }
         }
     }
@@ -461,7 +458,7 @@ Item {
         visible: racine.erreurFichier !== ""
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: 42
+        anchors.bottomMargin: (Theme.barreEnBas ? Theme.hauteurBarre : 0) + 42
         width: txtErrBureau.implicitWidth + 28
         height: 36
         radius: height / 2

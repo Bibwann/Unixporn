@@ -18,9 +18,9 @@ Scope {
 
             visible: true
             anchor.item: racine.cible
-            anchor.edges: Edges.Bottom
-            anchor.gravity: Edges.Bottom
-            anchor.margins.top: Theme.espaceMoyen
+            anchor.edges: Theme.barreEnBas ? Edges.Top : Edges.Bottom
+            anchor.gravity: Theme.barreEnBas ? Edges.Top : Edges.Bottom
+            anchor.margins.top: Theme.barreEnBas ? 0 : Theme.espaceMoyen
             anchor.adjustment: PopupAdjustment.Slide
 
             implicitWidth: Math.min(etiquette.implicitWidth, 320) + 2 * Theme.espaceGrand

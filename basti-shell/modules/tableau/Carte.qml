@@ -14,7 +14,7 @@ Rectangle {
     radius: Theme.rayonMoyen
     color: Theme.surfaceContainer
     opacity: Math.min(1, entree)
-    transform: Translate { y: (racine.entree - 1) * 18 }
+    transform: Translate { y: (racine.entree - 1) * (Theme.barreEnBas ? -18 : 18) }
 
     // rang : position de la carte dans la cascade ; delai : attente avant la première carte (ms)
     function jouer(rang, delai) {

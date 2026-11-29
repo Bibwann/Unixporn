@@ -19,12 +19,12 @@ Singleton {
     function contactSur(ecran) {
         if (!etatRecu)
             return true;
-        // kwin_script.js envoie déjà un y relatif à l'écran (w.output.geometry.y soustrait)
+        // kwin_script.js envoie y (haut) et bas (distance au bas), relatifs à l'écran
         const seuil = Theme.hauteurBarre + (barreFlottante ? Theme.espaceMoyen * 2 : 0) + 4;
         return Kwin.fenetres.some(f => !f.reduite
             && (f.bureaux.length === 0 || f.bureaux.includes(Kwin.bureau))
             && (!ecran || f.ecran === "" || f.ecran === ecran.name)
-            && (f.pleinEcran || f.y <= seuil));
+            && (f.pleinEcran || (Theme.barreEnBas ? f.bas : f.y) <= seuil));
     }
 
     function nettoyer(s) {

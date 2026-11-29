@@ -17,11 +17,23 @@
 - `ui basti-shell` n'arrête plus le service ; `Conflicts=` retiré de l'unité (copiée et rechargée) ; Meta+V attribué au presse-papiers.
 - Texte externe affiché en `PlainText` ; personnalisation : `police.taille` sur tout le shell, `apparence.densite`, `couleurs.preference`, seuil batterie de la barre.
 
+## Bureau (2026-11-29, non commité)
+- `modules/fond/GrilleIcones.qml` : placement libre aimanté (positions dans `~/.local/state/basti-shell/bureau-positions.json`), rectangle de sélection, Ctrl et Maj+clic, glisser d'un groupe, Ctrl+A, flèches, corbeille multiple. Réglage `fond.tailleIcones`.
+- Tests souris et clavier : `QT_QPA_PLATFORM=offscreen qmltestrunner-qt6 -input tools/tests`. Déplacement d'icônes constaté sur le bureau réel.
+- Glisser au centre d'un dossier déplace, au centre d'une appli ouvre, dépôt depuis Dolphin copie (jamais d'écrasement ; dépôt depuis Dolphin non essayé). Absent : glisser vers une autre fenêtre, copier/coller de fichiers.
+- Dossiers : même symbole à la couleur d'accent sur le bureau et dans Dolphin (thème d'icônes `BastiShell`, héritier de Papirus-Dark, généré par `ui/styles/basti-shell-couleurs.py`). Les fenêtres Dolphin déjà ouvertes gardent leurs icônes jusqu'à réouverture.
+- Pont : éjection de toutes les partitions et échec de `PowerOff` signalé, sortie si le script KWin ne se charge pas (non essayé avec une clé).
+
+## Position de la barre et animations (contrat 14)
+- `barre.position` haut ou bas ; `animations.panneaux`, `animations.notifications`, `animations.courbe`. Barre en haut et en bas vérifiées avec les cinq panneaux.
+- Non testé : menus, infobulles et renommage de bureau en bas, barre flottante en bas, rendu en mouvement des styles d'animation, plusieurs écrans. Pas de barre verticale.
+- Aussi : seuil de survol du lanceur, palette régénérée même si Personnaliser se ferme, « il y a N min » rafraîchi (non essayés).
+
 ## Reste à faire
 - Brave (lancé avant l'isolation) tourne dans le cgroup de `basti-shell` : un arrêt du service ou `ui <autre style>` le fermerait.
-- Pont Rust : éjection USB à plusieurs partitions et échec de `PowerOff` ignoré, montages faits ailleurs non suivis, chargement initial sans reprise, abonnement `NameOwnerChanged` trop large.
+- Pont Rust : montages faits ailleurs non suivis, abonnement `NameOwnerChanged` trop large.
 - « L'accent suit l'appli active » ne fonctionne pas (`ColorQuantizer` ne lit pas `image://icon`).
-- Centre de notifications figé (remplacements, « À l'instant ») ; lanceur : sélection volée au frôlement ; palette non régénérée si Personnaliser se ferme sous 350 ms ; panneaux toujours sur l'écran principal.
+- Centre de notifications figé quand une appli remplace une notification ; panneaux toujours sur l'écran principal.
 - Au-delà de 14 px ou de 1,3× d'espacement, des textes sont coupés : les curseurs sont bornés à ces valeurs.
 - Une bulle de notification avec décompte coûte environ 57 % d'un cœur tant qu'elle est affichée (0 sans décompte). `QSG_RENDER_LOOP=basic` de l'unité ne s'applique qu'à partir de la prochaine ouverture de session : remesurer ensuite.
 - Caféine sans bouton ; `pont.py` (repli) diverge du pont Rust.

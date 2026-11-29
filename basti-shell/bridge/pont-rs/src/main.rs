@@ -579,36 +579,51 @@ fn action_disque(sortie: Arc<Mutex<io::Stdout>>, cmd: String, objet: String, dri
                 );
             }
         } else if cmd == "ejecterDisque" {
-            let err_unmount = sys.call_method(
-                Some("org.freedesktop.UDisks2"),
-                objet.as_str(),
-                Some("org.freedesktop.UDisks2.Filesystem"),
-                "Unmount",
-                &(&opts,),
-            );
-            if let Err(e) = err_unmount {
-                let s = e.to_string();
-                if !s.contains("NotMounted") {
-                    let msg = if s.contains("DeviceBusy") {
-                        "Volume occupé (ferme les fichiers ouverts dessus)".to_string()
-                    } else {
-                        format!("Démontage impossible : {s}")
-                    };
-                    emettre_ligne(
-                        &sortie,
-                        &json!({ "type": "disqueErreur", "nom": nom, "message": msg }).to_string(),
-                    );
-                    return;
+            let signaler = |message: String| {
+                emettre_ligne(
+                    &sortie,
+                    &json!({ "type": "disqueErreur", "nom": nom, "message": message }).to_string(),
+                );
+            };
+            // toutes les partitions du même disque : le couper avec l'une d'elles montée perdrait des données
+            let mut volumes = vec![objet.clone()];
+            for d in lister_disques_amovibles(&sys) {
+                let voisin = d.get("objet").and_then(Value::as_str);
+                if !drive.is_empty() && d.get("drive").and_then(Value::as_str) == Some(drive.as_str()) {
+                    if let Some(v) = voisin.filter(|v| *v != objet.as_str()) {
+                        volumes.push(v.to_string());
+                    }
+                }
+            }
+            for volume in &volumes {
+                if let Err(e) = sys.call_method(
+                    Some("org.freedesktop.UDisks2"),
+                    volume.as_str(),
+                    Some("org.freedesktop.UDisks2.Filesystem"),
+                    "Unmount",
+                    &(&opts,),
+                ) {
+                    let s = e.to_string();
+                    if !s.contains("NotMounted") {
+                        signaler(if s.contains("DeviceBusy") {
+                            "Volume occupé (ferme les fichiers ouverts dessus)".to_string()
+                        } else {
+                            format!("Démontage impossible : {s}")
+                        });
+                        return;
+                    }
                 }
             }
             if !drive.is_empty() {
-                let _ = sys.call_method(
+                if let Err(e) = sys.call_method(
                     Some("org.freedesktop.UDisks2"),
                     drive.as_str(),
                     Some("org.freedesktop.UDisks2.Drive"),
                     "PowerOff",
                     &(&opts,),
-                );
+                ) {
+                    signaler(format!("Disque démonté mais pas mis hors tension : {e}"));
+                }
             }
         }
         let liste = lister_disques_amovibles(&sys);
@@ -858,7 +873,9 @@ fn main() {
     }
 
     if !charger_script_avec_reessai(&conn, &script, NOM_SCRIPT) {
+        // sans script la barre resterait vide : sortir pour que services/Kwin.qml relance le pont
         eprintln!("basti-pont : impossible de charger {NOM_SCRIPT} après réessais");
+        std::process::exit(1);
     }
 
     // Rechargement automatique si KWin redémarre (NameOwnerChanged)

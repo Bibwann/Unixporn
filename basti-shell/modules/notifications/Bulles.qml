@@ -77,7 +77,7 @@ Scope {
                 right: Parametres.valeur("notifications.position") === "droite"
             }
             margins {
-                top: Theme.hauteurBarre + Theme.espaceMoyen
+                top: (Theme.barreEnBas ? 0 : Theme.hauteurBarre) + Theme.espaceMoyen
                 right: Parametres.valeur("notifications.position") === "droite" ? Theme.espaceGrand : 0
             }
             implicitWidth: 380
@@ -99,20 +99,32 @@ Scope {
                     model: modele
                     spacing: 0
 
+                    // animations.notifications : l'entrée et la sortie suivent le même style
+                    readonly property string style: Theme.animNotifications
+
                     add: Transition {
+                        id: entree
                         ParallelAnimation {
                             NumberAnimation {
                                 property: "x"
-                                from: 400
+                                from: vue.style === "glisse" ? 400 : 0
                                 to: 0
                                 duration: Theme.dureeNormale
-                                easing.type: Theme.courbeEmphase.type
+                                easing.type: Theme.courbeImposee ? Theme.courbe : Theme.courbeEmphase.type
                                 easing.bezierCurve: Theme.courbeEmphase.bezierCurve
+                                easing.overshoot: Theme.rebond
+                            }
+                            NumberAnimation {
+                                property: "y"
+                                from: entree.ViewTransition.destination.y - (vue.style === "chute" ? 120 : 0)
+                                duration: Theme.dureeLente
+                                easing.type: Theme.courbe
+                                easing.overshoot: Theme.rebond
                             }
                             NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Theme.dureeNormale; easing.type: Theme.courbeDouce }
                             NumberAnimation {
                                 property: "scale"
-                                from: Theme.niveauAnim >= 2 ? 0.88 : 1
+                                from: vue.style === "zoom" ? 0.5 : vue.style === "glisse" && Theme.niveauAnim >= 2 ? 0.88 : 1
                                 to: 1
                                 duration: Theme.dureeNormale * 1.3
                                 easing.type: Theme.courbe
@@ -121,8 +133,16 @@ Scope {
                         }
                     }
                     remove: Transition {
+                        id: sortie
                         ParallelAnimation {
-                            NumberAnimation { property: "x"; to: 400; duration: Theme.dureeNormale; easing.type: Easing.InCubic }
+                            NumberAnimation { property: "x"; to: vue.style === "glisse" ? 400 : 0; duration: Theme.dureeNormale; easing.type: Easing.InCubic }
+                            NumberAnimation {
+                                property: "y"
+                                to: (sortie.ViewTransition.item?.y ?? 0) - (vue.style === "chute" ? 120 : 0)
+                                duration: Theme.dureeNormale
+                                easing.type: Easing.InCubic
+                            }
+                            NumberAnimation { property: "scale"; to: vue.style === "zoom" ? 0.5 : sortie.ViewTransition.item?.scale ?? 1; duration: Theme.dureeNormale; easing.type: Easing.InCubic }
                             NumberAnimation { property: "opacity"; to: 0; duration: Theme.dureeNormale }
                         }
                     }
@@ -133,6 +153,7 @@ Scope {
                             easing.type: Theme.courbeEmphase.type
                             easing.bezierCurve: Theme.courbeEmphase.bezierCurve
                         }
+                        NumberAnimation { property: "opacity"; to: 1; duration: Theme.dureeNormale }
                     }
 
                     delegate: Bulle {

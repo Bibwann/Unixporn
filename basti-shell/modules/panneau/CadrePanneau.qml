@@ -5,7 +5,7 @@ import Quickshell.Wayland
 import qs.services
 
 // Fenêtre plein écran (capteur de clics) qui n'existe que pendant l'ouverture, la vie et la fermeture du panneau.
-// Le panneau naît de la barre : barre + panneau forment une seule forme grâce aux coins inversés.
+// Le panneau naît de la barre (en haut ou en bas) : une seule forme grâce aux coins inversés.
 PanelWindow {
     id: racine
 
@@ -19,14 +19,16 @@ PanelWindow {
     default property alias contenu: zone.data
 
     readonly property bool ouvert: Etat.panneau === nom
+    readonly property string style: Theme.animPanneaux
+    readonly property bool morphing: style === "morphing"
     // 0 -> 1 : largeur (niveau 3), hauteur ou glissement, contenu
     property real pLarg: 0
     property real pHaut: 0
     property real pContenu: 0
 
     // délai avant l'arrivée du contenu (ms), lu par les cartes et lignes pour caler leur cascade
-    readonly property real delaiContenu: Theme.niveauAnim >= 3 ? 0.5 * Theme.dureeLente
-        : Theme.niveauAnim === 2 ? 0.3 * Theme.dureeLente : 0
+    readonly property real delaiContenu: morphing ? 0.5 * Theme.dureeLente
+        : style === "deplie" ? 0.3 * Theme.dureeLente : 0
 
     readonly property real hauteurMax: fond.height
     property real hauteurFinale: Math.min(hauteurPanneau > 0 ? hauteurPanneau : hauteurMax, hauteurMax)
@@ -46,11 +48,11 @@ PanelWindow {
 
         NumberAnimation {
             target: racine; property: "pLarg"; to: 1
-            duration: Theme.niveauAnim >= 3 ? 0.55 * Theme.dureeLente : 0
+            duration: racine.morphing ? 0.55 * Theme.dureeLente : 0
             easing.type: Easing.OutCubic
         }
         SequentialAnimation {
-            PauseAnimation { duration: Theme.niveauAnim >= 3 ? 0.18 * Theme.dureeLente : 0 }
+            PauseAnimation { duration: racine.morphing ? 0.18 * Theme.dureeLente : 0 }
             NumberAnimation {
                 target: racine; property: "pHaut"; to: 1
                 duration: Theme.niveauAnim === 1 ? Theme.dureeNormale * 1.2 : Theme.dureeLente
@@ -78,10 +80,10 @@ PanelWindow {
             easing.type: Theme.courbeDouce
         }
         SequentialAnimation {
-            PauseAnimation { duration: Theme.niveauAnim >= 3 ? 0.25 * 0.7 * Theme.dureeLente : 0 }
+            PauseAnimation { duration: racine.morphing ? 0.25 * 0.7 * Theme.dureeLente : 0 }
             NumberAnimation {
                 target: racine; property: "pLarg"; to: 0
-                duration: Theme.niveauAnim >= 3 ? 0.45 * 0.7 * Theme.dureeLente : 0
+                duration: racine.morphing ? 0.45 * 0.7 * Theme.dureeLente : 0
                 easing.type: Easing.InOutCubic
             }
         }
@@ -117,7 +119,8 @@ PanelWindow {
         left: true
         right: true
     }
-    margins.top: Theme.hauteurBarre
+    margins.top: Theme.barreEnBas ? 0 : Theme.hauteurBarre
+    margins.bottom: Theme.barreEnBas ? Theme.hauteurBarre : 0
 
     Component.onCompleted: {
         if (ouvert) {
@@ -159,34 +162,52 @@ PanelWindow {
         Item {
             id: panneau
 
-            readonly property bool morphing: Theme.niveauAnim >= 3
-            readonly property real pL: morphing ? racine.pLarg : 1
+            readonly property real pL: racine.morphing ? racine.pLarg : 1
             readonly property real largeurEnCours: racine.largeurBouton + (racine.largeurFinale - racine.largeurBouton) * pL
+            readonly property bool glisse: racine.style === "glisse"
+            // glissement : le dépassement de la courbe étire le panneau sans le décoller de la barre
+            readonly property real recul: glisse ? racine.hauteurFinale * Math.max(0, 1 - racine.pHaut) : 0
+            readonly property bool seDeplie: racine.style === "deplie" || racine.morphing
 
-            x: morphing ? (racine.centreBouton - racine.largeurBouton / 2) * (1 - pL) + racine.xFinal * pL : racine.xFinal
-            y: Theme.niveauAnim === 1 ? -racine.hauteurFinale * (1 - racine.pHaut) : 0
-            width: morphing ? largeurEnCours : racine.largeurFinale
-            height: Theme.niveauAnim === 1 || Theme.niveauAnim === 0
-                ? racine.hauteurFinale : Math.max(0, racine.hauteurFinale * racine.pHaut)
-            opacity: Theme.niveauAnim === 1 ? Math.min(1, racine.pHaut) : 1
+            x: racine.morphing ? (racine.centreBouton - racine.largeurBouton / 2) * (1 - pL) + racine.xFinal * pL : racine.xFinal
+            y: Theme.barreEnBas ? fond.height - height + recul : -recul
+            width: racine.morphing ? largeurEnCours : racine.largeurFinale
+            height: seDeplie ? Math.max(0, racine.hauteurFinale * racine.pHaut)
+                : glisse ? racine.hauteurFinale * Math.max(1, racine.pHaut) : racine.hauteurFinale
+            opacity: seDeplie ? 1 : Math.max(0, Math.min(1, racine.pHaut))
+            transform: Scale {
+                readonly property real facteur: racine.style === "zoom" ? 0.8 + 0.2 * racine.pHaut : 1
+                origin.x: Math.max(0, Math.min(panneau.width, racine.centreBouton - panneau.x))
+                origin.y: Theme.barreEnBas ? panneau.height : 0
+                xScale: facteur
+                yScale: facteur
+            }
 
             readonly property real rayon: Theme.rayonGrand
             readonly property real rayonGauche: Math.min(rayon, x, height)
             readonly property real rayonDroit: Math.min(rayon, fond.width - x - width, height)
 
-            // le panneau déborde au-dessus de la fenêtre (coins du haut cachés) : il se fond dans la barre
-            Rectangle {
-                y: -panneau.rayon - 2 * Theme.epaisseurBordure
-                width: parent.width
-                height: parent.height + panneau.rayon + 2 * Theme.epaisseurBordure
-                radius: panneau.rayon
-                topLeftRadius: panneau.rayon
-                topRightRadius: panneau.rayon
-                bottomLeftRadius: panneau.rayonGauche
-                bottomRightRadius: panneau.rayonDroit
-                color: Theme.surface
-                border.width: Theme.epaisseurBordure
-                border.color: Theme.couleurBordure
+            Item {
+                anchors.fill: parent
+                transform: Scale {
+                    origin.y: panneau.height / 2
+                    yScale: Theme.barreEnBas ? -1 : 1
+                }
+
+                // le panneau déborde au-dessus de la fenêtre (coins du haut cachés) : il se fond dans la barre
+                Rectangle {
+                    y: -panneau.rayon - 2 * Theme.epaisseurBordure
+                    width: parent.width
+                    height: parent.height + panneau.rayon + 2 * Theme.epaisseurBordure
+                    radius: panneau.rayon
+                    topLeftRadius: panneau.rayon
+                    topRightRadius: panneau.rayon
+                    bottomLeftRadius: panneau.rayonGauche
+                    bottomRightRadius: panneau.rayonDroit
+                    color: Theme.surface
+                    border.width: Theme.epaisseurBordure
+                    border.color: Theme.couleurBordure
+                }
             }
 
             MouseArea {
@@ -200,61 +221,71 @@ PanelWindow {
                 Item {
                     id: zone
                     x: racine.xFinal - panneau.x
+                    // contenu fixe à l'écran : c'est le bord mobile du panneau qui le découvre
+                    y: Theme.barreEnBas ? panneau.height - racine.hauteurFinale : 0
                     width: racine.largeurFinale
                     height: racine.hauteurFinale
                     opacity: racine.pContenu
                 }
             }
 
-            // coin inversé côté droit (concave) : raccord panneau / barre
-            Shape {
-                x: panneau.width
-                y: 0
-                width: panneau.rayonDroit
-                height: panneau.rayonDroit
-                visible: panneau.rayonDroit > 0.5
-                preferredRendererType: Shape.CurveRenderer
-
-                ShapePath {
-                    fillColor: Theme.surface
-                    strokeWidth: -1
-                    startX: 0
-                    startY: 0
-                    PathLine { x: panneau.rayonDroit; y: 0 }
-                    PathArc {
-                        x: 0
-                        y: panneau.rayonDroit
-                        radiusX: panneau.rayonDroit
-                        radiusY: panneau.rayonDroit
-                        direction: PathArc.Counterclockwise
-                    }
-                    PathLine { x: 0; y: 0 }
+            Item {
+                anchors.fill: parent
+                transform: Scale {
+                    origin.y: panneau.height / 2
+                    yScale: Theme.barreEnBas ? -1 : 1
                 }
-            }
 
-            // coin inversé côté gauche
-            Shape {
-                x: -panneau.rayonGauche
-                y: 0
-                width: panneau.rayonGauche
-                height: panneau.rayonGauche
-                visible: panneau.rayonGauche > 0.5
-                preferredRendererType: Shape.CurveRenderer
+                // coin inversé côté droit (concave) : raccord panneau / barre
+                Shape {
+                    x: panneau.width
+                    y: 0
+                    width: panneau.rayonDroit
+                    height: panneau.rayonDroit
+                    visible: panneau.rayonDroit > 0.5
+                    preferredRendererType: Shape.CurveRenderer
 
-                ShapePath {
-                    fillColor: Theme.surface
-                    strokeWidth: -1
-                    startX: panneau.rayonGauche
-                    startY: 0
-                    PathLine { x: 0; y: 0 }
-                    PathArc {
-                        x: panneau.rayonGauche
-                        y: panneau.rayonGauche
-                        radiusX: panneau.rayonGauche
-                        radiusY: panneau.rayonGauche
-                        direction: PathArc.Clockwise
+                    ShapePath {
+                        fillColor: Theme.surface
+                        strokeWidth: -1
+                        startX: 0
+                        startY: 0
+                        PathLine { x: panneau.rayonDroit; y: 0 }
+                        PathArc {
+                            x: 0
+                            y: panneau.rayonDroit
+                            radiusX: panneau.rayonDroit
+                            radiusY: panneau.rayonDroit
+                            direction: PathArc.Counterclockwise
+                        }
+                        PathLine { x: 0; y: 0 }
                     }
-                    PathLine { x: panneau.rayonGauche; y: 0 }
+                }
+
+                // coin inversé côté gauche
+                Shape {
+                    x: -panneau.rayonGauche
+                    y: 0
+                    width: panneau.rayonGauche
+                    height: panneau.rayonGauche
+                    visible: panneau.rayonGauche > 0.5
+                    preferredRendererType: Shape.CurveRenderer
+
+                    ShapePath {
+                        fillColor: Theme.surface
+                        strokeWidth: -1
+                        startX: panneau.rayonGauche
+                        startY: 0
+                        PathLine { x: 0; y: 0 }
+                        PathArc {
+                            x: panneau.rayonGauche
+                            y: panneau.rayonGauche
+                            radiusX: panneau.rayonGauche
+                            radiusY: panneau.rayonGauche
+                            direction: PathArc.Clockwise
+                        }
+                        PathLine { x: panneau.rayonGauche; y: 0 }
+                    }
                 }
             }
         }

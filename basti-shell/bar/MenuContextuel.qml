@@ -16,6 +16,7 @@ Item {
     property real ancreX: 0
     property real ancreY: 0
     property var entrees: []
+    property bool versHaut: false      // barre en bas : le menu s'ouvre au-dessus de son ancre
 
     function ouvrir(item, liste, x, y) {
         fermeture.stop();
@@ -115,11 +116,11 @@ Item {
 
                 anchor.item: racine.ancreItem
                 anchor.rect.x: racine.ancreX
-                anchor.rect.y: racine.ancreY
+                anchor.rect.y: racine.versHaut && racine.ancreItem ? racine.ancreItem.height - racine.ancreY : racine.ancreY
                 anchor.rect.width: 1
                 anchor.rect.height: 1
                 anchor.edges: Edges.Top | Edges.Left
-                anchor.gravity: Edges.Bottom | Edges.Right
+                anchor.gravity: (racine.versHaut ? Edges.Top : Edges.Bottom) | Edges.Right
                 anchor.adjustment: PopupAdjustment.Slide
 
                 Rectangle {
@@ -134,9 +135,9 @@ Item {
                     border.color: Theme.outlineVariant
                     opacity: racine.ouvert ? 1 : 0
                     scale: racine.ouvert || Theme.niveauAnim < 2 ? 1 : 0.94
-                    transformOrigin: Item.TopLeft
+                    transformOrigin: racine.versHaut ? Item.BottomLeft : Item.TopLeft
                     transform: Translate {
-                        y: racine.ouvert ? 0 : (Theme.niveauAnim >= 1 ? -8 : 0)
+                        y: racine.ouvert || Theme.niveauAnim < 1 ? 0 : (racine.versHaut ? 8 : -8)
                         Behavior on y { NumberAnimation { duration: Theme.dureeNormale; easing.type: Theme.courbeDouce } }
                     }
 

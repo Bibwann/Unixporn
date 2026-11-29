@@ -194,7 +194,7 @@ PanelWindow {
     Behavior on progression {
         NumberAnimation {
             duration: racine.ouvert ? Theme.dureeLente : Theme.dureeNormale * 0.65
-            easing.type: racine.ouvert ? (Theme.niveauAnim >= 2 ? Theme.courbe : Easing.BezierSpline) : Easing.InOutCubic
+            easing.type: racine.ouvert ? (Theme.niveauAnim >= 2 || Theme.courbeImposee ? Theme.courbe : Easing.BezierSpline) : Easing.InOutCubic
             easing.bezierCurve: Theme.courbeEmphase.bezierCurve
             easing.overshoot: Theme.rebond
         }
@@ -218,7 +218,8 @@ PanelWindow {
         left: true
         right: true
     }
-    margins.top: hauteurBarre
+    margins.top: Theme.barreEnBas ? 0 : hauteurBarre
+    margins.bottom: Theme.barreEnBas ? hauteurBarre : 0
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "basti-reglages"
     WlrLayershell.keyboardFocus: ouvert ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
@@ -369,11 +370,17 @@ PanelWindow {
         }
 
         Shape {
-            x: panneau.x - Theme.rayonGrand
-            y: 0
+            // en zoom, le raccord suit le bord visible du panneau
+            x: panneau.x + panneau.width * (1 - panneau.facteur) - Theme.rayonGrand
+            y: Theme.barreEnBas ? zone.height - height : 0
+            transform: Scale {
+                origin.y: Theme.rayonGrand / 2
+                yScale: Theme.barreEnBas ? -1 : 1
+            }
             width: Theme.rayonGrand
             height: Theme.rayonGrand
-            opacity: Math.max(0, Math.min(1, (racine.progression - 0.4) * 2.5))
+            opacity: Math.max(0, Math.min(1, Theme.animPanneaux === "fondu" ? racine.progression
+                : Theme.animPanneaux === "zoom" ? (racine.progression - 0.8) * 5 : (racine.progression - 0.4) * 2.5))
             preferredRendererType: Shape.CurveRenderer
 
             ShapePath {
@@ -399,21 +406,34 @@ PanelWindow {
             readonly property real hauteurMax: Math.max(200, zone.height - 16)
             readonly property real hauteurPleine: Math.min(hauteurMax, contenu.implicitHeight + 2 * Theme.espaceGrand)
 
+            readonly property string style: Theme.animPanneaux
+            readonly property bool morphing: style === "morphing"
+            readonly property bool seDeplie: style === "deplie" || morphing
+            readonly property real recul: style === "glisse" ? hauteurPleine * Math.max(0, 1 - p) : 0
+            readonly property real facteur: style === "zoom" ? 0.8 + 0.2 * p : 1
+
             anchors.right: parent.right
-            anchors.rightMargin: Theme.niveauAnim >= 3 ? Math.max(0, racine.margeBouton * (1 - p)) : 0
-            width: Theme.niveauAnim >= 3 ? racine.largeurBouton + (largeurPleine - racine.largeurBouton) * p : largeurPleine
-            height: Theme.niveauAnim >= 2 ? Math.max(0, hauteurPleine * p) : hauteurPleine
-            y: Theme.niveauAnim >= 2 ? 0 : -height * (1 - p)
-            opacity: Theme.niveauAnim >= 2 ? Math.min(1, p * 4) : Math.min(1, p)
+            anchors.rightMargin: morphing ? Math.max(0, racine.margeBouton * (1 - p)) : 0
+            width: morphing ? racine.largeurBouton + (largeurPleine - racine.largeurBouton) * p : largeurPleine
+            height: seDeplie ? Math.max(0, hauteurPleine * p)
+                : style === "glisse" ? hauteurPleine * Math.max(1, p) : hauteurPleine
+            y: Theme.barreEnBas ? zone.height - height + recul : -recul
+            opacity: Math.max(0, Math.min(1, seDeplie ? p * 4 : p))
             clip: true
+            transform: Scale {
+                origin.x: panneau.width
+                origin.y: Theme.barreEnBas ? panneau.height : 0
+                xScale: panneau.facteur
+                yScale: panneau.facteur
+            }
 
             Behavior on height {
                 enabled: racine.ouvert && racine.progression > 0.99
-                NumberAnimation { duration: Theme.dureeNormale; easing.type: Theme.courbeDouce }
+                NumberAnimation { id: animationHauteur; duration: Theme.dureeNormale; easing.type: Theme.courbeDouce }
             }
 
             Rectangle {
-                y: -Theme.rayonGrand
+                y: Theme.barreEnBas ? 0 : -Theme.rayonGrand
                 width: parent.width
                 height: parent.height + Theme.rayonGrand
                 radius: Theme.rayonGrand
@@ -426,9 +446,10 @@ PanelWindow {
 
             Flickable {
                 x: panneau.width - panneau.largeurPleine + Theme.espaceGrand
-                y: Theme.espaceGrand
+                // barre en bas : contenu fixe à l'écran pendant que le panneau monte
+                y: Theme.espaceGrand + (Theme.barreEnBas && !animationHauteur.running ? panneau.height - panneau.hauteurPleine : 0)
                 width: panneau.largeurPleine - 2 * Theme.espaceGrand
-                height: Math.max(0, panneau.height - 2 * Theme.espaceGrand)
+                height: Math.max(0, (Theme.barreEnBas ? panneau.hauteurPleine : panneau.height) - 2 * Theme.espaceGrand)
                 contentHeight: contenu.implicitHeight
                 boundsBehavior: Flickable.StopAtBounds
                 clip: true

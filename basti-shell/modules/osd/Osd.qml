@@ -125,7 +125,7 @@ Scope {
 
             visible: true
             anchors.bottom: true
-            margins.bottom: 56
+            margins.bottom: 56 + (Theme.barreEnBas ? Theme.hauteurBarre + (Parametres.valeur("barre.forme") === "flottante" ? Theme.espaceMoyen : 0) : 0)
             implicitWidth: 244
             implicitHeight: 54
             exclusionMode: ExclusionMode.Ignore

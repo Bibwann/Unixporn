@@ -133,6 +133,17 @@ Singleton {
     property string _paletteEnAttente: ""
     property bool _paletteRelance: false
 
+    // regroupe les changements rapprochés (curseur de contraste) ; ici pour survivre à la fermeture de Personnaliser
+    function regenererPaletteBientot() {
+        delaiPalette.restart();
+    }
+
+    Timer {
+        id: delaiPalette
+        interval: 350
+        onTriggered: racine.regenererPalette("")
+    }
+
     function regenererPalette(cheminFond) {
         Parametres.enregistrer();
         const cible = cheminFond ? String(cheminFond) : "";

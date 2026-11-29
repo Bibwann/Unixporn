@@ -20,6 +20,7 @@ Singleton {
         },
         "barre": {
             "hauteur": 40,                // épaisseur de la barre
+            "position": "haut",           // haut | bas : bord de l'écran où se pose la barre
             "boutonBureau": "bas-droite", // aucun | bas-gauche | bas-droite : bouton discret pour afficher le bureau
             "forme": "collee",            // collee | flottante
             "opacite": 1.0,
@@ -50,6 +51,7 @@ Singleton {
         "fond": {
             "parLeShell": true,
             "iconesBureau": true,         // grille des fichiers/raccourcis de ~/Desktop
+            "tailleIcones": 44,           // icônes du bureau (px)
             "triBureau": "type",          // type (Dossiers → Applis → Fichiers) | nom | date
             "dossier": "",                // vide = ~/Pictures/Wallpapers
             "actuel": ""                  // chemin de l'image active
@@ -91,7 +93,10 @@ Singleton {
         },
         "animations": {
             "niveau": "expressif",        // aucune | sobre | expressif | maximum
-            "vitesse": 1.0                // multiplicateur des durées (0.5 = deux fois plus vite)
+            "vitesse": 1.0,               // multiplicateur des durées (0.5 = deux fois plus vite)
+            "panneaux": "auto",           // auto (selon le niveau) | glisse | deplie | morphing | fondu | zoom
+            "notifications": "glisse",    // glisse | fondu | zoom | chute
+            "courbe": "auto"              // auto | douce | ressort | rebond | nette
         },
         "police": {
             "texte": "Rubik",

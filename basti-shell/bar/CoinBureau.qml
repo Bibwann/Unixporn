@@ -34,6 +34,13 @@ PanelWindow {
         left: !droite
         right: droite
     }
+    // barre en bas : la languette se pose sur son bord intérieur
+    readonly property bool barreFlottante: Parametres.valeur("barre.forme") === "flottante"
+    margins {
+        bottom: Theme.barreEnBas ? Theme.hauteurBarre + (barreFlottante ? Theme.espaceMoyen : 0) : 0
+        left: Theme.barreEnBas && barreFlottante && !droite ? Theme.espaceMoyen + Theme.rayonGrand : 0
+        right: Theme.barreEnBas && barreFlottante && droite ? Theme.espaceMoyen + Theme.rayonGrand : 0
+    }
     implicitWidth: 86
     implicitHeight: 30
     exclusionMode: ExclusionMode.Ignore
@@ -143,6 +150,7 @@ PanelWindow {
         // raccord concave vertical (bord latéral)
         Shape {
             id: raccordV
+            visible: !(Theme.barreEnBas && racine.barreFlottante)
             readonly property real rc: Math.min(racine.r, corps.width)
             x: racine.droite ? (parent ? parent.width - rc : 0) : 0
             y: corps.y - rc

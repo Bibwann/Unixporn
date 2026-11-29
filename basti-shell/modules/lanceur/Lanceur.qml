@@ -187,7 +187,17 @@ CadrePanneau {
         liste.defilerVers(0);
     }
 
+    // le survol ne prend la sélection qu'après un vrai mouvement de la souris (pas quand la liste glisse dessous)
+    property var reperSouris: null
+    function sourisBougee(point) {
+        const bouge = reperSouris !== null && Math.hypot(point.x - reperSouris.x, point.y - reperSouris.y) >= 4;
+        if (bouge || reperSouris === null)
+            reperSouris = point;
+        return bouge;
+    }
+
     onOuverture: {
+        reperSouris = null;
         lancement = false;
         copieVisible = false;
         fermerApresCopie.stop();
@@ -631,7 +641,10 @@ CadrePanneau {
                 anchors.fill: parent
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
-                onPositionChanged: if (!racine.lancement) liste.currentIndex = ligne.index
+                onPositionChanged: mouse => {
+                    if (racine.sourisBougee(mapToItem(null, mouse.x, mouse.y)) && !racine.lancement)
+                        liste.currentIndex = ligne.index;
+                }
                 onClicked: {
                     liste.currentIndex = ligne.index;
                     racine.lancer();

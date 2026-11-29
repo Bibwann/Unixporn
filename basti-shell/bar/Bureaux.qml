@@ -140,7 +140,10 @@ Item {
         const fenetre = QsWindow.window;
         const p = item.mapToItem(null, 0, item.height);
         renommeX = p.x + (fenetre ? fenetre.margins.left : 0);
-        renommeY = p.y + (fenetre ? fenetre.margins.top : 0) + 4;
+        // en barre basse : distance entre le bas de l'écran et le haut de la pastille
+        renommeY = Theme.barreEnBas
+            ? (fenetre ? fenetre.height - item.mapToItem(null, 0, 0).y + fenetre.margins.bottom : item.height) + 4
+            : p.y + (fenetre ? fenetre.margins.top : 0) + 4;
         const b = Kwin.bureaux.find(x => x.id === ident);
         renommeInitial = b ? b.nom : "";
         renommeId = ident;
@@ -368,7 +371,7 @@ Item {
 
             Rectangle {
                 x: Math.max(8, Math.min(parent.width - width - 8, racine.renommeX - 8))
-                y: racine.renommeY
+                y: Theme.barreEnBas ? parent.height - racine.renommeY - height : racine.renommeY
                 width: 200
                 height: 38
                 radius: Theme.rayonMoyen

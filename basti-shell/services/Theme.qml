@@ -76,6 +76,8 @@ Singleton {
 
     readonly property int hauteurBarre: Parametres.valeur("barre.hauteur")
 
+    readonly property bool barreEnBas: Parametres.valeur("barre.position") === "bas"
+
     // 0 aucune, 1 sobre, 2 expressif, 3 maximum : les composants activent leurs effets selon ce niveau
     readonly property int niveauAnim: ["aucune", "sobre", "expressif", "maximum"].indexOf(Parametres.valeur("animations.niveau"))
     readonly property real facteurDuree: niveauAnim <= 0 ? 0 : Parametres.valeur("animations.vitesse") * (niveauAnim === 3 ? 1.15 : 1)
@@ -85,8 +87,21 @@ Singleton {
     readonly property int dureeLente: 450 * facteurDuree
 
     // courbe des mouvements : douce en sobre, avec léger dépassement en expressif, franc en maximum
-    readonly property int courbe: niveauAnim >= 2 ? Easing.OutBack : Easing.OutCubic
-    readonly property real rebond: niveauAnim === 3 ? 1.8 : niveauAnim === 2 ? 1.1 : 0
+    // animations.courbe impose sa forme ; "auto" la laisse au niveau
+    readonly property string choixCourbe: Parametres.valeur("animations.courbe")
+    readonly property bool courbeImposee: choixCourbe !== "auto"
+    readonly property int courbe: courbeImposee
+        ? ({ "douce": Easing.InOutSine, "ressort": Easing.OutBack, "rebond": Easing.OutBounce, "nette": Easing.OutExpo })[choixCourbe]
+        : niveauAnim >= 2 ? Easing.OutBack : Easing.OutCubic
+    readonly property real rebond: courbeImposee ? (choixCourbe === "ressort" ? 1.6 : 0)
+        : niveauAnim === 3 ? 1.8 : niveauAnim === 2 ? 1.1 : 0
+
+    // style d'ouverture des panneaux : glisse | deplie | morphing | fondu | zoom
+    readonly property string animPanneaux: {
+        const choix = Parametres.valeur("animations.panneaux");
+        return choix !== "auto" ? choix : niveauAnim >= 3 ? "morphing" : niveauAnim === 2 ? "deplie" : "glisse";
+    }
+    readonly property string animNotifications: Parametres.valeur("animations.notifications")
     readonly property int courbeDouce: Easing.OutCubic
     readonly property var courbeEmphase: ({
         "type": Easing.BezierSpline,

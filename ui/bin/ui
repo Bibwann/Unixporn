@@ -474,7 +474,7 @@ style_bastishell() {   # shell maison Quickshell (barre, lanceur, tableau de bor
     # le service n'est jamais arrêté ici : Quickshell recharge seul, et l'arrêter retire les notifications
     ~/.config/quickshell/basti-shell/bridge/couleurs.sh "$FOND" >/dev/null
     theme_global org.kde.breezedark.desktop basti-shell
-    apparence BastiShell Papirus-Dark breeze_cursors "$FOND"
+    apparence BastiShell BastiShell breeze_cursors "$FOND"   # icônes : générées par couleurs.sh
     style_qt Breeze
     fenetres org.kde.kwin.aurorae __aurorae__svg__BastiShell "" IAX None
     gtk Breeze

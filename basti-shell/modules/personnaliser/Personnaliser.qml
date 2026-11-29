@@ -44,13 +44,7 @@ FloatingWindow {
 
     // Palette, KWin et boutons de fenêtre délégués au singleton Etat (survivent à la fermeture de la fenêtre).
     function regenerer() {
-        relance.restart();
-    }
-
-    Timer {
-        id: relance
-        interval: 350
-        onTriggered: Etat.regenererPalette("")
+        Etat.regenererPaletteBientot();
     }
 
     function appliquerKwin() {

@@ -30,7 +30,14 @@ Singleton {
         return !!(app && appMuettes[app]);
     }
 
+    // fait réévaluer « il y a N min » chaque minute
+    SystemClock {
+        id: minute
+        precision: SystemClock.Minutes
+    }
+
     function tempsRelatif(id) {
+        void minute.date;
         const ts = horodatages[id];
         if (!ts)
             return "";

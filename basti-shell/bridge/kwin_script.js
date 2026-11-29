@@ -6,6 +6,8 @@ function estTache(w) {
 function fenetre(w) {
     var origineY = (w.output && w.output.geometry) ? w.output.geometry.y : 0;
     var yRelatif = Math.min(Math.round(w.frameGeometry.y - origineY), 140);
+    var hauteurEcran = (w.output && w.output.geometry) ? w.output.geometry.height : workspace.virtualScreenSize.height;
+    var ecartBas = Math.min(Math.round(origineY + hauteurEcran - w.frameGeometry.y - w.frameGeometry.height), 140);
     return {
         id: w.internalId.toString(),
         titre: w.caption,
@@ -15,6 +17,7 @@ function fenetre(w) {
         active: w === workspace.activeWindow,
         bureaux: w.desktops ? w.desktops.map(function (d) { return d.id; }) : [],
         y: yRelatif,
+        bas: ecartBas,
         pleinEcran: w.fullScreen,
         pid: w.pid,
         dessus: w.keepAbove,

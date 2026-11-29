@@ -30,12 +30,14 @@ PanelWindow {
     }
 
     anchors {
-        top: true
+        top: !Theme.barreEnBas
+        bottom: Theme.barreEnBas
         left: true
         right: true
     }
     margins {
         top: Math.max(0, Math.round(marge))
+        bottom: Math.max(0, Math.round(marge))
         left: Math.max(0, Math.round(marge))
         right: Math.max(0, Math.round(marge))
     }
@@ -74,13 +76,14 @@ PanelWindow {
         radius: fond.radius
         blur: 10
         spread: 0
-        offset: Qt.vector2d(0, 2)
+        offset: Qt.vector2d(0, Theme.barreEnBas ? -2 : 2)
         color: Qt.rgba(0, 0, 0, 0.32 * racine.alphaFond)
     }
 
     // fond de la barre
     Rectangle {
         id: fond
+        y: Theme.barreEnBas && racine.flottante ? racine.basOmbre : 0
         width: parent.width
         height: Theme.hauteurBarre
         radius: racine.flottante ? Theme.rayonGrand : 0
@@ -96,9 +99,9 @@ PanelWindow {
         }
     }
 
-    // trait sous la barre collée
+    // trait entre la barre collée et le bureau
     Rectangle {
-        anchors.bottom: fond.bottom
+        y: Theme.barreEnBas ? fond.y : fond.y + fond.height - height
         width: parent.width
         height: racine.flottante ? 0 : Theme.epaisseurBordure
         color: Theme.couleurBordure
@@ -120,19 +123,21 @@ PanelWindow {
 
     // voile dégradé léger sous le contenu quand la barre est transparente (sans FBO offscreen ni MultiEffect)
     Rectangle {
+        y: fond.y
         width: fond.width
         height: fond.height
         radius: fond.radius
         opacity: racine.ombreTexteAnim
         visible: opacity > 0.01
         gradient: Gradient {
-            GradientStop { position: 0.0; color: Qt.rgba(0, 0, 0, 0.42) }
-            GradientStop { position: 1.0; color: "transparent" }
+            GradientStop { position: 0.0; color: Theme.barreEnBas ? "transparent" : Qt.rgba(0, 0, 0, 0.42) }
+            GradientStop { position: 1.0; color: Theme.barreEnBas ? Qt.rgba(0, 0, 0, 0.42) : "transparent" }
         }
     }
 
     Item {
         id: contenu
+        y: fond.y
         width: fond.width
         height: fond.height
 
@@ -216,6 +221,7 @@ PanelWindow {
     MenuContextuel {
         id: menu
         ecran: racine.screen
+        versHaut: Theme.barreEnBas
     }
 
     CoinBureau {

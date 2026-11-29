@@ -49,7 +49,13 @@ Page {
     }
 
     Ligne {
+        titre: "Taille des icônes"
+        CurseurValeur { min: 32; max: 72; pas: 4; valeur: Parametres.valeur("fond.tailleIcones"); suffixe: " px"; onChange: v => Parametres.ecrire("fond.tailleIcones", v) }
+    }
+
+    Ligne {
         titre: "Tri des icônes"
+        description: "Pour les icônes non déplacées. Clic droit sur le bureau → Ranger les replace toutes."
         Segments {
             modele: [
                 { "v": "type", "t": "Par type" },

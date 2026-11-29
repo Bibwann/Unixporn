@@ -15,6 +15,7 @@ Page {
 
         function onNiveauAnimChanged() { Qt.callLater(racine.rejouer); }
         function onFacteurDureeChanged() { Qt.callLater(racine.rejouer); }
+        function onChoixCourbeChanged() { Qt.callLater(racine.rejouer); }
     }
 
     Ligne {
@@ -25,6 +26,42 @@ Page {
             modele: [{ "v": "aucune", "t": "Aucune" }, { "v": "sobre", "t": "Sobre" }, { "v": "expressif", "t": "Expressif" }, { "v": "maximum", "t": "Maximum" }]
             valeur: Parametres.valeur("animations.niveau")
             onChoisi: v => Parametres.ecrire("animations.niveau", v)
+        }
+    }
+
+    Ligne {
+        titre: "Ouverture des panneaux"
+        description: "Sans effet au niveau « Aucune »."
+        pleine: true
+        Segments {
+            largeurMax: parent.width
+            modele: [{ "v": "auto", "t": "Selon le niveau" }, { "v": "glisse", "t": "Glissement" }, { "v": "deplie", "t": "Dépliage" }, { "v": "morphing", "t": "Métamorphose" }, { "v": "fondu", "t": "Fondu" }, { "v": "zoom", "t": "Zoom" }]
+            valeur: Parametres.valeur("animations.panneaux")
+            onChoisi: v => Parametres.ecrire("animations.panneaux", v)
+        }
+    }
+
+    Ligne {
+        titre: "Arrivée des notifications"
+        description: "La disparition suit le même style."
+        pleine: true
+        Segments {
+            largeurMax: parent.width
+            modele: [{ "v": "glisse", "t": "Glissement" }, { "v": "fondu", "t": "Fondu" }, { "v": "zoom", "t": "Zoom" }, { "v": "chute", "t": "Chute" }]
+            valeur: Parametres.valeur("animations.notifications")
+            onChoisi: v => Parametres.ecrire("animations.notifications", v)
+        }
+    }
+
+    Ligne {
+        titre: "Courbe des mouvements"
+        description: "Façon dont les mouvements accélèrent et s'arrêtent."
+        pleine: true
+        Segments {
+            largeurMax: parent.width
+            modele: [{ "v": "auto", "t": "Selon le niveau" }, { "v": "douce", "t": "Douce" }, { "v": "ressort", "t": "Ressort" }, { "v": "rebond", "t": "Rebond" }, { "v": "nette", "t": "Nette" }]
+            valeur: Parametres.valeur("animations.courbe")
+            onChoisi: v => Parametres.ecrire("animations.courbe", v)
         }
     }
 

@@ -11,6 +11,14 @@ Page {
     }
 
     Ligne {
+        titre: "Position"
+        Segments {
+            modele: [{ "v": "haut", "t": "En haut" }, { "v": "bas", "t": "En bas" }]
+            valeur: racine.b("barre.position")
+            onChoisi: v => Parametres.ecrire("barre.position", v)
+        }
+    }
+    Ligne {
         titre: "Hauteur"
         CurseurValeur { min: 32; max: 56; valeur: racine.b("barre.hauteur"); suffixe: " px"; onChange: v => Parametres.ecrire("barre.hauteur", v) }
     }
