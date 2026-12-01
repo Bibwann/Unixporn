@@ -92,7 +92,9 @@ impl Lecteur {
             }
             for (nom, valeur) in [
                 (c"config", c"no"), (c"load-scripts", c"no"), (c"ytdl", c"no"), (c"osc", c"no"),
-                (c"input-default-bindings", c"no"), (c"terminal", c"yes"), (c"msg-level", c"all=warn"),
+                (c"input-default-bindings", c"no"), (c"terminal", c"yes"),
+                // un fichier « vidéo » qui est en fait une liste n'ouvre pas ce qu'il désigne
+                (c"access-references", c"no"), (c"msg-level", c"all=warn"),
                 (c"vo", c"libmpv"), (c"hwdec", c"vaapi"), (c"audio", c"no"), (c"sid", c"no"),
                 (c"loop-file", c"inf"), (c"panscan", c"1.0"),
                 (c"demuxer-max-bytes", c"16MiB"), (c"demuxer-max-back-bytes", c"0"),

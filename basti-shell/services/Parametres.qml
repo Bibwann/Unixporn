@@ -107,6 +107,9 @@ Singleton {
             "barreDroite": ["tray", "indicateurs"],
             "masques": []                 // "zone.element" retirés de l'affichage
         },
+        "pressepapiers": {
+            "expirationHeures": 24        // une copie est effacée après ce délai ; 0 = jamais
+        },
         "police": {
             "texte": "Rubik",
             "taille": 13

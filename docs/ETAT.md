@@ -1,6 +1,14 @@
 # État de basti-shell — 2026-12-01 08:35
 
-## Séance du 2026-12-01 (non commité)
+## Rust : presse-papiers, fréquence d'écran, durcissement (2026-12-01 ; commit précédent `ec5e475`)
+- `bridge/presse-rs` (`basti-presse`) remplace `presse-papiers.py` : même fichier d'historique et mêmes identifiants. Nouveau : expiration (`pressepapiers.expirationHeures`, 24, Personnaliser > Système ; durée à confirmer par Bastien), copies de plus de 64 Ko sans blocage de 2 s. 15 essais dans un compositeur virtuel ; une copie réelle enregistrée dans la session (10:13). Ré-offre réelle, panneau et réglage non essayés.
+- `systemd/ecran-hz` (`basti-hz`) remplace `~/.local/bin/ecran-auto-hz.py` : 28 Mo -> 3 Mo (RSS). Mode vérifié au démarrage ; bascule secteur/profil non essayée. Retour : renommer `ecran-auto-hz.py.avant-2026-12-01` et `ecran-auto-hz.service.avant-2026-12-01`, `systemctl --user daemon-reload && systemctl --user restart ecran-auto-hz`.
+- `pont-rs` : `Etat` accepté seulement de KWin, scripts d'action dans `$XDG_RUNTIME_DIR/basti-pont` (0700), suivi D-Bus limité à KWin. `pont.py` (secours) n'a pas ces protections.
+- `fond-rs` : `project.json` ordinaire et limité à 1 Mo, `access-references=no`, dossier du socket refermé. Lecture vérifiée dans la session. Les actions de la barre des tâches (nouveau dossier de scripts) ne sont pas essayées.
+- Non contrôlé : avis de sécurité des dépendances (`cargo-audit` absent).
+- Essais en compositeur virtuel : bus D-Bus sans répertoire de services et `prlimit --core=1:1`, sinon le portail KDE plante en boucle (arrivé une fois).
+
+## Séance du 2026-12-01 (`ec5e475`)
 - Batterie : `services/Batterie.qml` lit sysfs chaque seconde tant que Réglages est ouvert (puissance, autonomie, fin de charge jusqu'au seuil du firmware). Vu sur capture en décharge ; branchement et changement de profil non essayés.
 - Personnaliser > Avancé : ordre et visibilité des blocs de Réglages, du tableau de bord et des deux côtés de la barre (`disposition.*`). Ordres modifiés vérifiés sur capture ; glisser, flèches, œil et « Par défaut » non essayés à la souris.
 - Détails système dépliables sous les jauges, réglage `tableau.detailsOuverts` (Panneaux).
@@ -10,7 +18,6 @@
 - Mesures : shell environ 0,4 % d'un cœur au repos, 7 % avec une bulle affichée ; pont Rust 0.
 - Wallpaper Engine : bouton Workshop (non essayé). Scènes et web non pris en charge (choix : pas de web).
 - Fond vidéo : `bridge/fond-rs` (Rust, libmpv sur layer-shell, sous `bwrap` sans réseau ni dossier personnel), `services/FondAnime.qml`, réglage `fond.secteur`. Vidéos seulement ; jamais en profil Économie, sur batterie selon `fond.videoSurBatterie` (vrai, choix de Bastien) ; sinon image fixe ; palette calée sur `fond.actuel`. Vu sur capture avec secteur simulé (environ 3 % d'un cœur, 100 Mo PSS, cgroup 200 à 400 Mo) ; branchement réel, Meta+D et verrouillage non essayés. agy a échoué deux fois (permissions), contrat 15.
-- Sécurité à traiter : KDE Connect ouvert sur le réseau public, `passim` en écoute, `org.basti.shell.etat` accepte tout appelant de la session.
 - 2026-12-01 09:03 : fond de Bastien = image extraite `~/Pictures/Wallpapers/pokemon-cascade.png` (hors dépôt), vidéo 2913091682 sur secteur ; palette adaptée, vue sur capture. Avant : `caelestia.webp`.
 - Mémoire : `localsearch-3` masqué (retour : `systemctl --user unmask --now localsearch-3`), rapporteurs DrKonqi arrêtés. Shell 193 Mo (PSS) ; `xdg-desktop-portal-kde` 282 Mo, non traité. plasmashell non mesuré.
 - L'icône de Brave revient en engrenage après régénération de la palette.
@@ -18,7 +25,7 @@
 - Puis : pas de relance du rendu après erreur, sortie non choisie (multi-écran), relance à chaque rechargement, `etat` ouvert à tout appelant, presse-papiers sans expiration.
 - Démarrage : `liveinst-setup` et `kunifiedpush` retirés (retour : supprimer leurs fichiers dans `~/.config/autostart`, `systemctl --user unmask kunifiedpush-distributor`).
 - Services (2026-12-01, demande de Bastien), avec le retour en arrière :
-  - KDE Connect : supprimer `~/.config/autostart/org.kde.kdeconnect.daemon.desktop` et `~/.local/share/dbus-1/services/org.kde.kdeconnect.service` ; remettre son lancement dans `shell.qml`. Port toujours autorisé au pare-feu (sudo).
+  - KDE Connect : supprimer `~/.config/autostart/org.kde.kdeconnect.daemon.desktop` et `~/.local/share/dbus-1/services/org.kde.kdeconnect.service` ; remettre son lancement dans `shell.qml`.
   - `systemctl --user enable --now power-logger.service battery-log.timer` (journaux conservés).
   - Mica : `[startup] enabled = true` dans son `config.toml`, retirer `Hidden=true` de son fichier autostart.
   - Ollama à la demande : unités utilisateur `ollama.socket`, `ollama-porte.service`, `ollama.service` (hors dépôt), chaîne essayée sur ports libres. **Reste** : `sudo systemctl disable --now ollama.service` puis `systemctl --user start ollama.socket`. Retour : désactiver le socket, réactiver l'unité système.
@@ -73,3 +80,6 @@
 ## Suite possible
 1. Tester à l'usage ce qui ne l'est pas (liste ci-dessus). Push seulement avec l'accord explicite de Bastien.
 2. Contrat 10 : applis épinglées ; contrat 11 : vue d'ensemble.
+
+## Fonds (2026-12-01)
+- Personnaliser sépare Images et Wallpaper Engine ; choisir l'un arrête l'autre. Clics réels sur la page non essayés.

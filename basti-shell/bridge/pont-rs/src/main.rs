@@ -2,21 +2,25 @@
 //! - DBus session : org.basti.shell (/Shell) + org.kde.osdService (/org/kde/osdService)
 //! - DBus système : UDisks2 (clés USB / disques amovibles) + login1 PrepareForSleep
 //! - Protocole JSON ligne par ligne sur stdout/stdin.
+//!
+//! L'état des fenêtres n'est accepté que de KWin : le shell agit sur ce qu'il reçoit (dont des PID à fermer).
 
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
 use std::env;
 use std::fs;
 use std::io::{self, BufRead, Write};
+use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
 use zbus::blocking::fdo::DBusProxy;
 use zbus::blocking::{Connection, Proxy};
 use zbus::fdo::{RequestNameFlags, RequestNameReply};
 use zbus::interface;
+use zbus::message::Header;
 use zbus::names::BusName;
 use zbus::zvariant::{OwnedObjectPath, OwnedValue, Value as ZValue};
 
@@ -62,16 +66,29 @@ fn emettre_ligne(sortie: &Arc<Mutex<io::Stdout>>, ligne: &str) {
     }
 }
 
+/// Nom unique de la connexion qui possède `org.kde.KWin`.
+type ProprietaireKWin = Arc<Mutex<Option<String>>>;
+
+fn etat_recevable(expediteur: Option<&str>, kwin: Option<&str>, payload: &str) -> bool {
+    kwin.is_some()
+        && expediteur == kwin
+        && !payload.contains('\n')
+        && serde_json::from_str::<Value>(payload).is_ok_and(|v| v["type"] == "etat")
+}
+
 struct ShellIface {
+    kwin: ProprietaireKWin,
     etat: Arc<Mutex<EtatPartage>>,
     sortie: Arc<Mutex<io::Stdout>>,
 }
 
 #[interface(name = "org.basti.shell")]
 impl ShellIface {
-    fn etat(&self, payload: &str) {
+    fn etat(&self, #[zbus(header)] entete: Header<'_>, payload: &str) {
         let propre = payload.trim();
-        if propre.is_empty() || propre.contains('\n') {
+        let kwin = self.kwin.lock().ok().and_then(|k| k.clone());
+        if !etat_recevable(entete.sender().map(|s| s.as_str()), kwin.as_deref(), propre) {
+            eprintln!("basti-pont : état refusé, il ne vient pas de KWin ou n'est pas un état");
             return;
         }
         if let Ok(mut e) = self.etat.lock() {
@@ -260,17 +277,27 @@ fn charger_script_avec_reessai(conn: &Connection, chemin: &str, nom: &str) -> bo
     false
 }
 
+fn ecrire_script_prive(nom: &str, code: &str) -> io::Result<PathBuf> {
+    let execution = env::var_os("XDG_RUNTIME_DIR")
+        .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "XDG_RUNTIME_DIR absente"))?;
+    let dossier = PathBuf::from(execution).join("basti-pont");
+    fs::DirBuilder::new().recursive(true).mode(0o700).create(&dossier)?;
+    let chemin = dossier.join(format!("{nom}.js"));
+    let _ = fs::remove_file(&chemin); // reste d'un pont qui avait le même PID
+    fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(&chemin)?.write_all(code.as_bytes())?;
+    Ok(chemin)
+}
+
 fn executer_une_fois(conn: &Connection, actions: &ActionsActives, code: &str) {
     let seq = COMPTEUR_ACTION.fetch_add(1, Ordering::Relaxed);
-    let ts = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_nanos())
-        .unwrap_or(0);
     let nom = format!("basti-shell-action-{}-{seq}", std::process::id());
-    let chemin = env::temp_dir().join(format!("{nom}-{ts}.js"));
-    if fs::write(&chemin, code).is_err() {
-        return;
-    }
+    let chemin = match ecrire_script_prive(&nom, code) {
+        Ok(chemin) => chemin,
+        Err(e) => {
+            eprintln!("basti-pont : script d'action non écrit : {e}");
+            return;
+        }
+    };
     if let Ok(mut liste) = actions.lock() {
         liste.push((nom.clone(), chemin.clone()));
     }
@@ -680,8 +707,8 @@ fn traiter_commande(
             bureaux_dbus(conn, "setDesktopName", &(id_brut, nom));
         }
         "tuer" => {
-            if let Some(pid) = c.get("pid").and_then(Value::as_i64) {
-                tuer_pid(pid as i32, 9);
+            if let Some(pid) = c.get("pid").and_then(Value::as_i64).and_then(|p| i32::try_from(p).ok()) {
+                tuer_pid(pid, 9);
             }
         }
         "versBureau" => {
@@ -799,7 +826,24 @@ fn main() {
         }
     };
 
+    // abonnement avant la première lecture : un redémarrage de KWin entre les deux ne peut pas échapper
+    let kwin: ProprietaireKWin = Arc::new(Mutex::new(None));
+    let (changements_kwin, bus) = match DBusProxy::new(&conn).and_then(|bus| {
+        let flux = bus.receive_name_owner_changed_with_args(&[(0, "org.kde.KWin")])?;
+        Ok((flux, bus))
+    }) {
+        Ok(ouverts) => ouverts,
+        Err(e) => {
+            eprintln!("basti-pont : suivi de KWin impossible : {e}");
+            std::process::exit(1);
+        }
+    };
+    if let (Ok(nom), Ok(mut k)) = (BusName::try_from("org.kde.KWin"), kwin.lock()) {
+        *k = bus.get_name_owner(nom).ok().map(|n| n.to_string());
+    }
+
     let iface = ShellIface {
+        kwin: Arc::clone(&kwin),
         etat: Arc::clone(&etat),
         sortie: Arc::clone(&sortie),
     };
@@ -878,26 +922,26 @@ fn main() {
         std::process::exit(1);
     }
 
-    // Rechargement automatique si KWin redémarre (NameOwnerChanged)
-    if let Ok(dbus_kwin) = DBusProxy::new(&conn) {
-        if let Ok(mut flux) = dbus_kwin.receive_name_owner_changed() {
-            let conn_kwin = conn.clone();
-            let script_kwin = script.clone();
-            let possede_kwin = Arc::clone(&possede);
-            thread::spawn(move || {
-                for sig in &mut flux {
-                    if let Ok(args) = sig.args() {
-                        if args.name().as_str() == "org.kde.KWin"
-                            && args.new_owner().is_some()
-                            && possede_kwin.load(Ordering::SeqCst)
-                        {
-                            thread::sleep(Duration::from_millis(450));
-                            let _ = charger_script_avec_reessai(&conn_kwin, &script_kwin, NOM_SCRIPT);
-                        }
-                    }
+    // Rechargement automatique si KWin redémarre : noter son nouveau nom puis recharger le script
+    {
+        let conn_kwin = conn.clone();
+        let script_kwin = script.clone();
+        let possede_kwin = Arc::clone(&possede);
+        let kwin_suivi = Arc::clone(&kwin);
+        thread::spawn(move || {
+            for sig in changements_kwin {
+                let Ok(args) = sig.args() else { continue };
+                let nouveau = args.new_owner().as_ref().map(|n| n.to_string());
+                let present = nouveau.is_some();
+                if let Ok(mut k) = kwin_suivi.lock() {
+                    *k = nouveau;
                 }
-            });
-        }
+                if present && possede_kwin.load(Ordering::SeqCst) {
+                    thread::sleep(Duration::from_millis(450));
+                    let _ = charger_script_avec_reessai(&conn_kwin, &script_kwin, NOM_SCRIPT);
+                }
+            }
+        });
     }
 
     // Vérification au réveil de veille (PrepareForSleep(false))
@@ -948,4 +992,25 @@ fn main() {
     }
 
     nettoyer(&conn, &possede, &actions);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::etat_recevable;
+
+    const ETAT: &str = r#"{"type":"etat","fenetres":[]}"#;
+
+    #[test]
+    fn seul_kwin_envoie_l_etat() {
+        assert!(etat_recevable(Some(":1.34"), Some(":1.34"), ETAT));
+        assert!(!etat_recevable(Some(":1.99"), Some(":1.34"), ETAT));
+        assert!(!etat_recevable(None, None, ETAT));
+    }
+
+    #[test]
+    fn kwin_ne_peut_envoyer_qu_un_etat() {
+        for payload in [r#"{"type":"disqueErreur","message":"x"}"#, "pas du json", "{\"type\":\"etat\"}\n{}", ""] {
+            assert!(!etat_recevable(Some(":1.34"), Some(":1.34"), payload), "{payload}");
+        }
+    }
 }

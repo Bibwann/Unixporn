@@ -10,6 +10,8 @@ pub struct Fond {
     pub apercu: Option<PathBuf>,
 }
 
+const MAX_PROJET: u64 = 1024 * 1024;
+
 pub fn racine() -> PathBuf {
     Path::new(&std::env::var("HOME").unwrap_or_default()).join(".local/share/Steam/steamapps/workshop/content/431960")
 }
@@ -29,7 +31,13 @@ pub fn lire(racine: &Path, id: &str) -> Option<Fond> {
         return None;
     }
     let dossier = racine.join(id);
-    let texte = std::fs::read_to_string(dossier.join("project.json")).ok()?;
+    // un lien vers /dev/zero ou un fichier énorme remplirait la mémoire
+    let description = dossier.join("project.json");
+    let attributs = description.symlink_metadata().ok()?;
+    if !attributs.is_file() || attributs.len() > MAX_PROJET {
+        return None;
+    }
+    let texte = std::fs::read_to_string(description).ok()?;
     let projet: Value = serde_json::from_str(texte.trim_start_matches('\u{feff}')).ok()?;
     if !projet["type"].as_str()?.eq_ignore_ascii_case("video") {
         return None;
@@ -86,6 +94,16 @@ mod tests {
         ] {
             assert!(lire(&projet(id, contenu), id).is_none(), "{contenu}");
         }
+    }
+
+    #[test]
+    fn refuse_un_projet_trop_gros_ou_en_lien() {
+        let gros = format!(r#"{{"type":"video","file":"a.mp4","x":"{}"}}"#, "a".repeat(MAX_PROJET as usize));
+        assert!(lire(&projet("7", &gros), "7").is_none());
+        let r = projet("8", "{}");
+        std::fs::remove_file(r.join("8/project.json")).unwrap();
+        std::os::unix::fs::symlink("/dev/zero", r.join("8/project.json")).unwrap();
+        assert!(lire(&r, "8").is_none());
     }
 
     #[test]

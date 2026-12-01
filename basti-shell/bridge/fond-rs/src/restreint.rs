@@ -1,9 +1,9 @@
 //! Socket Wayland réservé au rendu. Le compositeur sait que ses clients sont confinés
 //! (`wp_security_context_v1`) et leur cache presse-papiers, capture, saisie simulée et gestion des fenêtres.
 
-use std::fs::DirBuilder;
+use std::fs::{DirBuilder, Permissions};
 use std::os::fd::AsFd;
-use std::os::unix::fs::DirBuilderExt;
+use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 use wayland_client::globals::{registry_queue_init, GlobalListContents};
@@ -32,6 +32,8 @@ pub fn ouvrir(execution: &Path) -> Result<Socket, String> {
     let texte = |e: &dyn std::fmt::Display| format!("socket confiné : {e}");
     let dossier = execution.join("basti-fond");
     DirBuilder::new().recursive(true).mode(0o700).create(&dossier).map_err(|e| texte(&e))?;
+    // `mode` ne vaut qu'à la création : un dossier déjà là est refermé aussi
+    std::fs::set_permissions(&dossier, Permissions::from_mode(0o700)).map_err(|e| texte(&e))?;
     let chemin = dossier.join("wayland");
     let _ = std::fs::remove_file(&chemin); // reste d'une exécution précédente
     let ecoute = UnixListener::bind(&chemin).map_err(|e| texte(&e))?;

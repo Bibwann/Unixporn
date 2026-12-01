@@ -50,4 +50,24 @@ Page {
         titre: "Seuil batterie critique"
         CurseurValeur { min: 5; max: 15; pas: 1; suffixe: " %"; valeur: racine.b("energie.seuilCritique"); onChange: v => Parametres.ecrire("energie.seuilCritique", v) }
     }
+
+    Text {
+        topPadding: 8
+        text: "Presse-papiers"
+        color: Theme.primary
+        font.family: Theme.policeTexte
+        font.pixelSize: Theme.tailleTexte
+        font.weight: Font.Medium
+        renderType: Text.NativeRendering
+    }
+
+    Ligne {
+        titre: "Effacer les copies après"
+        description: "Les copies plus anciennes quittent l'historique."
+        Segments {
+            modele: [{ "v": 1, "t": "1 heure" }, { "v": 24, "t": "1 jour" }, { "v": 168, "t": "7 jours" }, { "v": 0, "t": "Jamais" }]
+            valeur: racine.b("pressepapiers.expirationHeures")
+            onChoisi: v => Parametres.ecrire("pressepapiers.expirationHeures", v)
+        }
+    }
 }

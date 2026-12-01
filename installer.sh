@@ -41,6 +41,14 @@ fi
 if command -v cargo >/dev/null 2>&1; then
     echo "Compilation du fond vidéo (basti-fond)…"
     cargo build --release --manifest-path "$R/basti-shell/bridge/fond-rs/Cargo.toml" || true
+    echo "Compilation du presse-papiers (basti-presse)…"
+    cargo build --release --manifest-path "$R/basti-shell/bridge/presse-rs/Cargo.toml"
+    echo "Compilation de la fréquence d'écran (basti-hz)…"
+    # écran interne et modes écrits dans l'unité : à adapter sur une autre machine
+    if cargo build --release --manifest-path "$R/systemd/ecran-hz/Cargo.toml"; then
+        install -Dm755 "$R/systemd/ecran-hz/target/release/basti-hz" ~/.local/bin/basti-hz
+        copier_unite systemd/ecran-hz/ecran-auto-hz.service ~/.config/systemd/user/ecran-auto-hz.service
+    fi
 fi
 
 systemctl --user daemon-reload

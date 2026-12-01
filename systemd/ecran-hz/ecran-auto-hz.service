@@ -1,0 +1,12 @@
+[Unit]
+Description=Fréquence de l'écran selon la batterie et le profil d'énergie
+After=graphical-session.target
+
+[Service]
+# écran interne et ses deux modes, tels que « kscreen-doctor -o » les nomme
+ExecStart=%h/.local/bin/basti-hz eDP-1 3120x2080@120 3120x2080@60
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=graphical-session.target

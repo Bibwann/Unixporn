@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
+import Quickshell.Services.UPower
 import qs.services
 
 Page {
@@ -16,10 +17,20 @@ Page {
     readonly property string actuel: Parametres.valeur("fond.actuel") || (Quickshell.env("HOME") + "/Pictures/Wallpapers/outer-wilds.jpg")
     property var images: []
     property var videos: []
-    property bool pourSecteur: false    // les clics sur les vignettes règlent le fond sur secteur
+    property bool pourSecteur: false    // les clics sur les images règlent le fond sur secteur
+    property string categorie: "images"
     readonly property string choixSecteur: Parametres.valeur("fond.secteur")
+    readonly property bool videoChoisie: choixSecteur.startsWith("video:")
+    // une vidéo qui joue sur batterie masque le fond principal
+    readonly property bool videoPartout: videoChoisie && Parametres.valeur("fond.videoSurBatterie")
 
     Component.onCompleted: {
+        if (videoChoisie)
+            categorie = "we";
+        actualiser();
+    }
+
+    function actualiser() {
         lister.running = true;
         listerVideos.running = true;
     }
@@ -47,6 +58,9 @@ Page {
             Parametres.ecrire("fond.secteur", chemin);
             return;
         }
+        // une image choisie comme fond principal arrête la vidéo Wallpaper Engine
+        if (videoChoisie)
+            Parametres.ecrire("fond.secteur", "");
         Parametres.ecrire("fond.actuel", chemin);
         Parametres.ecrire("fond.parLeShell", true);
         // synchronise aussi l'écran de verrouillage Plasma (Fond.qml déclenche déjà la palette)
@@ -57,81 +71,54 @@ Page {
         ]);
     }
 
+    // la vidéo choisie remplace la précédente et joue tout de suite, même sur batterie
+    function appliquerVideo(id) {
+        Parametres.ecrire("fond.secteur", "video:" + id);
+        if (UPower.onBattery)
+            Parametres.ecrire("fond.videoSurBatterie", true);
+        Parametres.ecrire("fond.parLeShell", true);
+    }
+
+    Segments {
+        width: parent.width
+        modele: [
+            { "v": "images", "t": "Images (" + racine.images.length + ")" },
+            { "v": "we", "t": "Wallpaper Engine (" + racine.videos.length + ")" }
+        ]
+        valeur: racine.categorie
+        onChoisi: v => racine.categorie = v
+    }
+
     Ligne {
+        visible: racine.categorie === "images"
         titre: "Fond à régler"
-        description: "« Sur secteur » accepte aussi une vidéo."
+        description: "Une image « Principal » arrête la vidéo et vaut partout, sauf si le secteur a sa propre image."
         Segments {
-            modele: [{ "v": false, "t": "Sur batterie" }, { "v": true, "t": "Sur secteur" }]
+            modele: [{ "v": false, "t": "Principal" }, { "v": true, "t": "Sur secteur" }]
             valeur: racine.pourSecteur
             onChoisi: v => racine.pourSecteur = v
         }
     }
 
     Ligne {
-        visible: racine.pourSecteur && racine.choixSecteur !== ""
+        visible: racine.categorie === "images" && racine.pourSecteur && racine.choixSecteur !== ""
         titre: "Sur secteur"
         description: "Un fond différent est choisi."
         Bouton {
-            texte: "Reprendre celui de la batterie"
+            texte: "Reprendre le principal"
             onClique: Parametres.ecrire("fond.secteur", "")
         }
     }
 
     Ligne {
-        visible: racine.choixSecteur.startsWith("video:")
-        titre: "Vidéo aussi sur batterie"
-        description: "En profil Économie, l'image reste fixe."
-        Interrupteur {
-            valeur: Parametres.valeur("fond.videoSurBatterie")
-            onBascule: v => Parametres.ecrire("fond.videoSurBatterie", v)
-        }
-    }
-
-    Ligne {
-        titre: "Icônes du bureau"
-        description: "Affiche les dossiers, raccourcis et fichiers de ~/Desktop."
-        Interrupteur {
-            valeur: Parametres.valeur("fond.iconesBureau") !== false
-            onBascule: v => Parametres.ecrire("fond.iconesBureau", v)
-        }
-    }
-
-    Ligne {
-        titre: "Taille des icônes"
-        CurseurValeur { min: 32; max: 72; pas: 4; valeur: Parametres.valeur("fond.tailleIcones"); suffixe: " px"; onChange: v => Parametres.ecrire("fond.tailleIcones", v) }
-    }
-
-    Ligne {
-        titre: "Tri des icônes"
-        description: "Pour les icônes non déplacées. Clic droit sur le bureau → Ranger les replace toutes."
-        Segments {
-            modele: [
-                { "v": "type", "t": "Par type" },
-                { "v": "nom", "t": "A → Z" },
-                { "v": "date", "t": "Date" }
-            ]
-            valeur: Parametres.valeur("fond.triBureau") ?? "type"
-            onChoisi: v => Parametres.ecrire("fond.triBureau", v)
-        }
-    }
-
-    Ligne {
-        titre: "Wallpaper Engine"
-        description: "« S'abonner » télécharge un fond (les favoris ne téléchargent rien). Les vidéos installées apparaissent sous « Sur secteur »."
-        Bouton {
-            texte: "Ouvrir le Workshop"
-            onClique: Etat.lancerAppli(["steam", "steam://url/SteamWorkshopPage/431960"])
-        }
-    }
-
-    Ligne {
+        visible: racine.categorie === "images"
         titre: "Dossier des fonds"
         description: racine.dossier
         Row {
             spacing: 8
             Bouton {
                 texte: "Actualiser"
-                onClique: lister.running = true
+                onClique: racine.actualiser()
             }
             Bouton {
                 texte: "Ouvrir le dossier"
@@ -142,7 +129,7 @@ Page {
     }
 
     Text {
-        visible: racine.images.length === 0
+        visible: racine.categorie === "images" && racine.images.length === 0
         text: "Aucune image trouvée dans " + racine.dossier
         color: Theme.texteSecondaire
         font.family: Theme.policeTexte
@@ -151,6 +138,7 @@ Page {
     }
 
     Grid {
+        visible: racine.categorie === "images"
         width: parent.width
         columns: 3
         spacing: 12
@@ -161,7 +149,8 @@ Page {
             Item {
                 id: carte
                 required property string modelData
-                readonly property bool choisi: modelData === (racine.pourSecteur ? racine.choixSecteur : racine.actuel)
+                readonly property bool choisi: racine.pourSecteur ? modelData === racine.choixSecteur
+                    : modelData === racine.actuel && !racine.videoPartout
 
                 width: Math.floor((parent.width - 24) / 3)
                 height: Math.round(width * 0.62)
@@ -218,9 +207,38 @@ Page {
         }
     }
 
+    Ligne {
+        visible: racine.categorie === "we"
+        titre: "Workshop"
+        description: "« S'abonner » télécharge un fond (les favoris ne téléchargent rien). Seules les vidéos sont lues."
+        Row {
+            spacing: 8
+            Bouton {
+                texte: "Actualiser"
+                onClique: racine.actualiser()
+            }
+            Bouton {
+                texte: "Ouvrir le Workshop"
+                accent: true
+                onClique: Etat.lancerAppli(["steam", "steam://url/SteamWorkshopPage/431960"])
+            }
+        }
+    }
+
+    Ligne {
+        visible: racine.categorie === "we" && racine.videoChoisie
+        titre: "Vidéo aussi sur batterie"
+        description: "En profil Économie, l'image reste fixe."
+        Interrupteur {
+            valeur: Parametres.valeur("fond.videoSurBatterie")
+            onBascule: v => Parametres.ecrire("fond.videoSurBatterie", v)
+        }
+    }
+
     Text {
-        visible: racine.pourSecteur
-        text: racine.videos.length > 0 ? "Vidéos Wallpaper Engine" : "Aucune vidéo Wallpaper Engine installée."
+        visible: racine.categorie === "we" && (text !== "")
+        text: racine.videos.length === 0 ? "Aucune vidéo Wallpaper Engine installée."
+            : racine.videoChoisie && PowerProfiles.profile === PowerProfile.PowerSaver ? "Profil Économie : l'image fixe reste affichée." : ""
         color: Theme.texte
         font.family: Theme.policeTexte
         font.pixelSize: Theme.tailleTexte + 2
@@ -229,7 +247,7 @@ Page {
     }
 
     Grid {
-        visible: racine.pourSecteur
+        visible: racine.categorie === "we"
         width: parent.width
         columns: 3
         spacing: 12
@@ -286,9 +304,37 @@ Page {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: Parametres.ecrire("fond.secteur", "video:" + vignette.modelData.id)
+                    onClicked: racine.appliquerVideo(vignette.modelData.id)
                 }
             }
+        }
+    }
+
+    Ligne {
+        titre: "Icônes du bureau"
+        description: "Affiche les dossiers, raccourcis et fichiers de ~/Desktop."
+        Interrupteur {
+            valeur: Parametres.valeur("fond.iconesBureau") !== false
+            onBascule: v => Parametres.ecrire("fond.iconesBureau", v)
+        }
+    }
+
+    Ligne {
+        titre: "Taille des icônes"
+        CurseurValeur { min: 32; max: 72; pas: 4; valeur: Parametres.valeur("fond.tailleIcones"); suffixe: " px"; onChange: v => Parametres.ecrire("fond.tailleIcones", v) }
+    }
+
+    Ligne {
+        titre: "Tri des icônes"
+        description: "Pour les icônes non déplacées. Clic droit sur le bureau → Ranger les replace toutes."
+        Segments {
+            modele: [
+                { "v": "type", "t": "Par type" },
+                { "v": "nom", "t": "A → Z" },
+                { "v": "date", "t": "Date" }
+            ]
+            valeur: Parametres.valeur("fond.triBureau") ?? "type"
+            onChoisi: v => Parametres.ecrire("fond.triBureau", v)
         }
     }
 }
