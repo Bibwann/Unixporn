@@ -193,7 +193,7 @@ Carte {
 
             readonly property real fraction: racine.lecteur && racine.lecteur.lengthSupported
                 && Number.isFinite(racine.lecteur.length) && Number.isFinite(racine.lecteur.position) && racine.lecteur.length > 0
-                ? Math.max(0, Math.min(1, racine.lecteur.position / racine.lecteur.length)) : 0
+                ? Math.max(0, Math.min(1, Catalogue.positionDe(racine.lecteur) / racine.lecteur.length)) : 0
 
             Rectangle {
                 anchors.verticalCenter: parent.verticalCenter
@@ -224,7 +224,7 @@ Carte {
             Text {
                 width: parent.width / 2
                 textFormat: Text.PlainText
-                text: racine.lecteur ? racine.formater(racine.lecteur.position) : ""
+                text: racine.lecteur ? racine.formater(Catalogue.positionDe(racine.lecteur)) : ""
                 color: Theme.outline
                 font.family: Theme.policeTexte
                 renderType: Text.NativeRendering

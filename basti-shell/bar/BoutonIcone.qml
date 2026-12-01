@@ -8,6 +8,9 @@ Item {
     property color couleurIcone: Theme.texteSecondaire
     property int tailleIcone: 24
     property bool actif: false          // panneau ouvert par ce bouton
+    // de combien la zone cliquable dépasse le dessin, pour atteindre le bord de l'écran
+    property real debordGauche: 0
+    property real debordVertical: 0
     readonly property alias survol: zone.containsMouse
 
     signal clique
@@ -51,9 +54,12 @@ Item {
     MouseArea {
         id: zone
         anchors.fill: parent
+        anchors.leftMargin: -racine.debordGauche
+        anchors.topMargin: -racine.debordVertical
+        anchors.bottomMargin: -racine.debordVertical
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
-        onPressed: mouse => onde.declencher(mouse.x, mouse.y)
+        onPressed: mouse => onde.declencher(mouse.x - racine.debordGauche, mouse.y - racine.debordVertical)
         onClicked: racine.clique()
     }
 }

@@ -12,6 +12,9 @@ Item {
     id: racine
 
     property var menu
+    // de combien la zone cliquable dépasse la pilule, pour atteindre le bord de l'écran
+    property real debordDroite: 0
+    property real debordVertical: 0
     readonly property bool actif: Etat.panneau === "reglages"
     readonly property var sortie: Pipewire.defaultAudioSink
     readonly property var batterie: UPower.displayDevice
@@ -206,6 +209,9 @@ Item {
             id: zone
 
             anchors.fill: parent
+            anchors.rightMargin: -racine.debordDroite
+            anchors.topMargin: -racine.debordVertical
+            anchors.bottomMargin: -racine.debordVertical
             hoverEnabled: true
             acceptedButtons: Qt.LeftButton | Qt.RightButton
             cursorShape: Qt.PointingHandCursor

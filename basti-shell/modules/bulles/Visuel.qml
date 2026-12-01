@@ -33,7 +33,7 @@ Item {
             legende: racine.infos.legende
             part: racine.infos.part
             teinte: racine.infos.teinte
-            genre: racine.type === "heure" || racine.type === "calendrier" ? racine.type : ""
+            genre: ["heure", "calendrier", "lecture", "energie"].includes(racine.type) ? racine.type : ""
             image: racine.image
             survol: racine.survol
             reglable: racine.reglable

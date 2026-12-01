@@ -66,6 +66,12 @@ Page {
     }
 
     Ligne {
+        titre: "Lancement d'une appli"
+        description: "Son logo surgit au centre de l'écran et s'efface."
+        Interrupteur { valeur: Parametres.valeur("animations.lancement"); onBascule: v => Parametres.ecrire("animations.lancement", v) }
+    }
+
+    Ligne {
         titre: "Vitesse"
         description: "Multiplicateur des durées (0,5× = deux fois plus vite)."
         CurseurValeur { min: 0.5; max: 2; pas: 0.1; decimales: 1; suffixe: "×"; valeur: Parametres.valeur("animations.vitesse"); onChange: v => Parametres.ecrire("animations.vitesse", v) }

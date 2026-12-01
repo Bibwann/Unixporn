@@ -18,7 +18,7 @@ Item {
     BoutonCarte {
         anchors.right: parent.right
         anchors.top: parent.top
-        anchors.margins: -4
+        anchors.margins: 3      // en débordant, il était rogné par les panneaux défilants
         width: 22
         height: 22
         radius: 11

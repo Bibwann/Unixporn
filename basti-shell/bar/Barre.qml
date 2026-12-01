@@ -180,6 +180,9 @@ PanelWindow {
                 anchors.verticalCenter: parent.verticalCenter
                 implicitWidth: 34
                 implicitHeight: 34
+                // souris poussée dans le coin : le bouton répond jusqu'au dernier pixel
+                debordGauche: !racine.flottante && x === 0 ? gauche.x : 0
+                debordVertical: racine.flottante ? 0 : (parent.height - height) / 2
                 tailleIcone: 22
                 icone: "deployed_code"
                 couleurIcone: Theme.primary
@@ -252,6 +255,8 @@ PanelWindow {
                 id: indicateurs
                 x: racine.avant("barreDroite", racine.partiesDroite, "indicateurs")
                 anchors.verticalCenter: parent.verticalCenter
+                debordDroite: !racine.flottante && x + width === droite.width ? contenu.width - droite.x - droite.width : 0
+                debordVertical: racine.flottante ? 0 : (parent.height - height) / 2
                 menu: menu
             }
         }

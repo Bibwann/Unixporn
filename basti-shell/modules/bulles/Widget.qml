@@ -22,6 +22,7 @@ Item {
     property date maintenant
 
     readonly property bool goutte: style === "gouttes"
+    readonly property bool composee: type === "lecture" || type === "energie"    // contenu et boutons à elles
     readonly property bool epure: style === "epure"
     readonly property real niveau: Math.round(Math.max(0, Math.min(1, part)) * 100) / 100
     readonly property bool bascule: valeur === "" && type !== "heure" && type !== "calendrier"
@@ -29,8 +30,7 @@ Item {
     readonly property bool colonnes: !goutte && !epure && (type === "cpu" || type === "temperature")
     readonly property bool liquide: part >= 0 && !bascule && !colonnes && !epure
         && (goutte || type === "volume" || type === "luminosite" || type === "memoire" || type === "disque")
-    readonly property bool barre: part >= 0 && !colonnes && type !== "calendrier" && (epure ? !bascule || type === "lecture" || allume
-        : !liquide && (!bascule || type === "lecture"))
+    readonly property bool barre: type !== "lecture" && part >= 0 && !colonnes && type !== "calendrier" && type !== "energie" && (epure ? !bascule || allume : !liquide && !bascule)
 
     function secouer(force) {
         if (Theme.niveauAnim > 0) {
@@ -84,7 +84,7 @@ Item {
                 sourceSize: Qt.size(360, 360)
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
-                opacity: 0.4
+                opacity: 0.5
             }
 
             Loader {
@@ -145,13 +145,14 @@ Item {
         Text {
             id: picto
             readonly property bool coin: !racine.goutte && !racine.epure && !racine.bascule
-            visible: racine.type !== "heure" && racine.type !== "calendrier"
+            visible: racine.type !== "heure" && racine.type !== "calendrier" && !racine.composee
             x: coin ? racine.width * 0.11 : (racine.width - width) / 2
             y: coin ? racine.height * 0.09 : racine.bascule ? racine.height * 0.40 - height / 2 : racine.height * 0.13
             textFormat: Text.PlainText
             text: racine.icone
             color: racine.allume ? Theme.surPrimaryContainer : racine.teinte
             font.family: Theme.policeIcones
+            font.variableAxes: ({ "FILL": racine.allume ? 1 : 0 })
             font.pixelSize: Math.round(racine.width * (racine.bascule ? 0.34 : 0.19))
             rotation: racine.survol && racine.bascule ? -12 : 0
             scale: racine.survol ? 1.1 : 1
@@ -190,7 +191,7 @@ Item {
         }
 
         Roulant {
-            visible: racine.valeur !== ""
+            visible: racine.valeur !== "" && !racine.composee
             anchors.horizontalCenter: parent.horizontalCenter
             y: racine.height * (racine.colonnes ? 0.66 : 0.38)
             width: Math.min(implicitWidth, racine.width - 8)
@@ -236,9 +237,22 @@ Item {
             active: racine.type === "calendrier"
             sourceComponent: BulleCalendrier {}
         }
+        Loader {
+            anchors.fill: parent
+            active: racine.composee
+            sourceComponent: racine.type === "lecture" ? lecture : energie
+        }
+        Component {
+            id: lecture
+            Lecture {}
+        }
+        Component {
+            id: energie
+            Energie {}
+        }
 
         Text {
-            visible: racine.type !== "heure" && racine.type !== "calendrier"
+            visible: racine.type !== "heure" && racine.type !== "calendrier" && !racine.composee
             anchors.horizontalCenter: parent.horizontalCenter
             y: racine.height * (racine.reglable ? 0.62 : racine.bascule ? 0.68 : 0.80) - (racine.colonnes ? -racine.height * 0.04 : 0)
             width: racine.width * (racine.goutte ? 0.72 : 0.86)
@@ -257,7 +271,7 @@ Item {
             id: piste
             visible: racine.barre || racine.reglable
             anchors.horizontalCenter: parent.horizontalCenter
-            y: racine.height * (racine.reglable ? 0.78 : racine.bascule ? 0.86 : 0.70)
+            y: racine.height * (racine.reglable ? 0.78 : 0.70)
             width: racine.width * (racine.goutte ? 0.52 : 0.72)
             height: racine.reglable ? Math.max(8, racine.height * 0.08) : 5
             radius: height / 2

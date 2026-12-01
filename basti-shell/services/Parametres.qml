@@ -112,6 +112,7 @@ Singleton {
             "ombreFenetres": 40
         },
         "animations": {
+            "lancement": true,            // le logo d'une appli grossit au centre quand on la lance
             "bulles": true,               // micro-bulles semées par les bulles en mouvement
             "bullesSouples": true,        // les bulles se déforment et tremblent comme du savon
             "niveau": "expressif",        // aucune | sobre | expressif | maximum

@@ -14,6 +14,8 @@ Environment=MALLOC_ARENA_MAX=2
 ExecStartPre=/usr/bin/rm -f %t/basti-shell-secours
 # la palette est générée par `ui basti-shell` et par Personnaliser, pas à chaque démarrage
 ExecStart=/usr/bin/qs -p %h/.config/quickshell/basti-shell
+# la vidéo de fond gelée refuse l'arrêt que BindsTo lui demande : la dégeler puis l'arrêter
+ExecStopPost=-/bin/sh -c 'systemctl --user thaw basti-fond; systemctl --user stop --no-block basti-fond'
 Restart=on-failure
 RestartSec=3
 

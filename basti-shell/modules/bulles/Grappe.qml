@@ -384,6 +384,20 @@ Scope {
                 function onReglagesChanged() { fenetre.replacer(); }
             }
 
+            // Apparue directement dans la couche du bas, une fenêtre passe sous celle des icônes (montée là par la vidéo
+            // de fond) ; en y descendant depuis le dessus, elle se place devant. Chaque widget naît donc au-dessus.
+            property bool pose: false
+            onBackingWindowVisibleChanged: {
+                pose = false;
+                if (backingWindowVisible)
+                    descente.restart();
+            }
+            Timer {
+                id: descente
+                interval: 150
+                onTriggered: fenetre.pose = true
+            }
+
             screen: racine.ecran
             visible: !racine.pleinEcran
             anchors { top: true; left: true }
@@ -392,7 +406,7 @@ Scope {
             implicitHeight: d + 2 * racine.marge
             color: "transparent"
             exclusionMode: ExclusionMode.Ignore
-            WlrLayershell.layer: fenetre.dessus ? WlrLayer.Overlay : WlrLayer.Bottom
+            WlrLayershell.layer: fenetre.dessus || !fenetre.pose ? WlrLayer.Overlay : WlrLayer.Bottom
             WlrLayershell.namespace: "dock"
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
             // au repos seul le disque prend les clics ; survolée, ses coins aussi, où se posent les boutons
@@ -522,6 +536,10 @@ Scope {
                     if (racine.saisie === fenetre.cle)
                         racine.lacher(fenetre);
                 }
+                onCanceled: {
+                    if (racine.saisie === fenetre.cle)
+                        racine.lacher(fenetre);
+                }
             }
 
             HoverHandler {
@@ -632,6 +650,7 @@ Scope {
                             const p = mapToItem(fenetre.contentItem, souris.x, souris.y);
                             fenetre.tailleVive = Math.max(64, Math.min(180, taille + (p.x + p.y - depart) / 2));
                         }
+                        onCanceled: fenetre.tailleVive = 0
                         onReleased: {
                             if (fenetre.tailleVive === 0)
                                 return;

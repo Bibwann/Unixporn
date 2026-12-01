@@ -21,13 +21,14 @@ Singleton {
         { "type": "disque", "groupe": "Infos", "nom": "Disque", "icone": "hard_drive", "taille": 100, "mesure": true },
         { "type": "gourmande", "groupe": "Infos", "nom": "Appli gourmande", "icone": "apps", "taille": 112, "mesure": true },
         { "type": "batterie", "groupe": "Infos", "nom": "Batterie", "icone": "battery_full", "taille": 90 },
+        { "type": "energie", "groupe": "Infos", "nom": "Énergie", "icone": "bolt", "taille": 150 },
         { "type": "souris", "groupe": "Infos", "nom": "Souris et accessoires", "icone": "mouse", "taille": 90 },
         { "type": "heure", "groupe": "Infos", "nom": "Heure", "icone": "schedule", "taille": 160 },
         { "type": "calendrier", "groupe": "Infos", "nom": "Calendrier", "icone": "calendar_month", "taille": 200 },
         { "type": "volume", "groupe": "Son et écran", "nom": "Volume", "icone": "volume_up", "taille": 96 },
         { "type": "micro", "groupe": "Son et écran", "nom": "Micro", "icone": "mic", "taille": 80 },
         { "type": "luminosite", "groupe": "Son et écran", "nom": "Luminosité", "icone": "brightness_6", "taille": 96 },
-        { "type": "lecture", "groupe": "Son et écran", "nom": "Lecture", "icone": "play_arrow", "taille": 128 },
+        { "type": "lecture", "groupe": "Son et écran", "nom": "Lecture", "icone": "play_arrow", "taille": 150 },
         { "type": "wifi", "groupe": "Bascules", "nom": "Wi-Fi", "icone": "wifi", "taille": 80 },
         { "type": "bluetooth", "groupe": "Bascules", "nom": "Bluetooth", "icone": "bluetooth", "taille": 80 },
         { "type": "silence", "groupe": "Bascules", "nom": "Ne pas déranger", "icone": "notifications_off", "taille": 80 },
@@ -127,7 +128,52 @@ Singleton {
         interval: 5000
         repeat: true
         running: Flottants.bulles.indexOf("lecture") >= 0 && (racine.lecteur?.isPlaying ?? false) && !Kwin.verrouille
-        onTriggered: racine.lecteur.positionChanged()
+        onTriggered: {
+            racine.lecteur.positionChanged();
+            if (racine.decalage !== 0)
+                recalage.restart();
+        }
+    }
+
+    // Au changement de morceau, un lecteur web donne encore l'ancienne position : Quickshell la garde. On la relit
+    // un instant plus tard et on retient l'écart, jusqu'à ce que lecture ou pause la fasse redemander.
+    property real decalage: 0
+
+    function positionDe(p) {
+        return p === lecteur ? Math.max(0, p.position - decalage) : p?.position ?? 0;
+    }
+
+    Connections {
+        target: racine.lecteur
+        function onPostTrackChanged() { recalage.restart(); }
+        function onPlaybackStateChanged() { racine.decalage = 0; }
+    }
+    onLecteurChanged: decalage = 0
+
+    Timer {
+        id: recalage
+        interval: 1500
+        onTriggered: {
+            if (!racine.lecteur || relecture.running)
+                return;
+            relecture.command = ["busctl", "--user", "get-property", racine.lecteur.dbusName,
+                "/org/mpris/MediaPlayer2", "org.mpris.MediaPlayer2.Player", "Position"];
+            relecture.running = true;
+        }
+    }
+
+    Process {
+        id: relecture
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const m = text.match(/^x (\d+)/);
+                if (!m || !racine.lecteur)
+                    return;
+                const ecart = racine.lecteur.position - Number(m[1]) / 1000000;
+                racine.decalage = Math.abs(ecart) > 3 ? ecart : 0;
+                racine.lecteur.positionChanged();
+            }
+        }
     }
 
     // ——— confirmation des gestes qui coupent la session : deux clics en moins de quatre secondes ———
@@ -167,6 +213,8 @@ Singleton {
         case "batterie":
             return vue(batterie?.state === UPowerDeviceState.Charging ? "battery_charging_full" : e.icone,
                 Math.round((batterie?.percentage ?? 0) * 100) + " %", "batterie", batterie?.percentage ?? 0, Theme.primary);
+        case "energie":         // dessinée à part (Energie.qml) ; la part sert à son anneau
+            return vue("", "", "", batterie?.percentage ?? 0, Theme.primary);
         case "souris": {
             const p = Batterie.peripheriques[0];
             return p ? vue(Batterie.iconesPeripherique[p.type] ?? e.icone, Math.round(p.percentage * 100) + " %", p.model || "accessoire", p.percentage, Theme.primary)
@@ -185,7 +233,7 @@ Singleton {
             return vue(e.icone, luminosite >= 0 ? Math.round(luminosite * 100) + " %" : "…", "écran", luminosite, Theme.tertiary);
         case "lecture":
             return vue(lecteur?.isPlaying ? "pause" : "play_arrow", "", lecteur?.trackTitle || "rien en lecture",
-                lecteur && lecteur.length > 0 ? lecteur.position / lecteur.length : -1, lecteur ? Theme.primary : Theme.texteSecondaire);
+                lecteur && lecteur.length > 0 ? Math.min(1, positionDe(lecteur) / lecteur.length) : -1, lecteur ? Theme.primary : Theme.texteSecondaire);
         case "wifi":
             return bascule(Networking.wifiEnabled ? "wifi" : "wifi_off", "Wi-Fi", Networking.wifiEnabled);
         case "bluetooth":
@@ -252,6 +300,7 @@ Singleton {
         case "personnaliser":
             Etat.basculer(type);
             break;
+        case "energie":        // ses propres boutons
         case "luminosite":     // se règle seulement
             break;
         default:        // les bulles d'information ouvrent le tableau de bord

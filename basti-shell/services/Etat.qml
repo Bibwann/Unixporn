@@ -18,25 +18,20 @@ Singleton {
     readonly property string cafeineTexte: !cafeine ? "Empêche la veille"
         : cafeineMinutes > 0 ? "Jusqu'à " + Qt.formatTime(cafeineFin, "HH:mm") : "Sans limite"
 
+    // L'inhibition vit dans sa propre unité : un rechargement du shell ne la coupe pas. KDE la voit par
+    // PowerDevil (veille, écran) et par l'écran de veille (verrouillage automatique) ; le capot fermé endort quand même.
     function activerCafeine(minutes) {
+        if (minutes > 0)
+            cafeineFin = new Date(Date.now() + minutes * 60000);
         cafeineMinutes = minutes || 0;
         cafeine = true;
-        if (cafeineMinutes > 0) {
-            cafeineFin = new Date(Date.now() + cafeineMinutes * 60000);
-            timerCafeine.interval = cafeineMinutes * 60000;
-            timerCafeine.restart();
-        } else {
-            timerCafeine.stop();
-        }
-        if (!procCafeine.running)
-            procCafeine.running = true;
+        appliquerCafeine();
     }
 
     function couperCafeine() {
         cafeine = false;
         cafeineMinutes = 0;
-        timerCafeine.stop();
-        procCafeine.running = false;
+        appliquerCafeine();
     }
 
     function basculerCafeine() {
@@ -46,14 +41,63 @@ Singleton {
             activerCafeine(0);
     }
 
+    property bool _cafeineRelance: false
+
+    function appliquerCafeine() {
+        if (procCafeine.running) {
+            _cafeineRelance = true;
+            return;
+        }
+        const arret = "systemctl --user stop basti-cafeine.service 2>/dev/null";
+        if (!cafeine) {
+            procCafeine.command = ["sh", "-c", arret + "; true"];
+        } else {
+            const fin = cafeineMinutes > 0 ? cafeineFin.getTime() : 0;
+            procCafeine.command = ["sh", "-c", arret + "; exec systemd-run --user --quiet --collect --unit=basti-cafeine"
+                + " --description=\"$1\" -p BindsTo=basti-shell.service kde-inhibit --power --screenSaver sleep \"$2\"",
+                "sh", "basti-cafeine " + cafeineMinutes + " " + fin,
+                cafeineMinutes > 0 ? String(cafeineMinutes * 60) : "infinity"];
+        }
+        procCafeine.running = true;
+    }
+
+    // comparée à l'heure : un décompte ne court pas pendant la veille et laisserait la caféine déborder
     Timer {
-        id: timerCafeine
-        onTriggered: racine.couperCafeine()
+        interval: 20000
+        repeat: true
+        triggeredOnStart: true
+        running: racine.cafeine && racine.cafeineMinutes > 0
+        onTriggered: if (Date.now() >= racine.cafeineFin.getTime()) racine.couperCafeine()
     }
 
     Process {
         id: procCafeine
-        command: ["systemd-inhibit", "--what=idle:sleep", "--who=basti-shell", "--why=Mode Caféine", "sleep", "infinity"]
+        onExited: code => {
+            if (racine._cafeineRelance) {
+                racine._cafeineRelance = false;
+                racine.appliquerCafeine();
+            } else if (code !== 0) {
+                console.warn("caféine : l'inhibition n'a pas démarré, code", code);
+                racine.cafeine = false;
+            }
+        }
+    }
+
+    // au chargement : reprendre une caféine déjà en cours
+    Process {
+        running: true
+        command: ["systemctl", "--user", "show", "basti-cafeine.service", "-p", "ActiveState", "-p", "Description"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const m = text.match(/^Description=basti-cafeine (\d+) (\d+)$/m);
+                if (!m || !/^ActiveState=active$/m.test(text))
+                    return;
+                // la fin d'abord : le contrôle part dès que la caféine et sa durée sont posées
+                racine.cafeineFin = new Date(Number(m[2]));
+                racine.cafeineMinutes = Number(m[1]);
+                racine.cafeine = true;
+            }
+        }
     }
 
     // ——— mode avion : Wi-Fi et Bluetooth coupés ensemble, remis comme ils étaient ———
@@ -125,9 +169,16 @@ Singleton {
         Quickshell.execDetached(args);
     }
 
+    property string iconeLancee: ""     // appli en cours de lancement, le temps de son animation
+    signal lancement
+
     function lancerEntree(entree) {
         if (!entree)
             return;
+        if (Parametres.valeur("animations.lancement") && Theme.niveauAnim > 0 && entree.icon) {
+            iconeLancee = entree.icon;
+            lancement();
+        }
         const cmd = entree.command;
         if (!cmd || cmd.length === 0) {
             entree.execute();

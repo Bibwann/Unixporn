@@ -11,7 +11,7 @@ Item {
     property string legende: ""
     property real part: -1              // anneau ; négatif : pas d'anneau
     property color teinte: Theme.primary
-    property string genre: ""            // "heure" et "calendrier" ont leur propre dessin
+    property string genre: ""            // "heure", "calendrier", "lecture" et "energie" ont leur propre dessin
     property string image: ""            // pochette derrière le contenu
     property bool survol: false
     property bool reglable: false        // un bouton au bout de l'anneau : on le tire pour régler
@@ -68,6 +68,16 @@ Item {
         anchors.fill: parent
         active: racine.genre === "calendrier"
         sourceComponent: BulleCalendrier {}
+    }
+    Loader {
+        anchors.fill: parent
+        active: racine.genre === "lecture"
+        sourceComponent: Lecture {}
+    }
+    Loader {
+        anchors.fill: parent
+        active: racine.genre === "energie"
+        sourceComponent: Energie {}
     }
 
     Column {

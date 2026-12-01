@@ -4,6 +4,7 @@ import qs.bar
 import qs.modules.bulles
 import qs.modules.capture
 import qs.modules.fond
+import qs.modules.lancement
 import qs.modules.lanceur
 import qs.modules.notifications
 import qs.modules.osd
@@ -86,6 +87,11 @@ ShellRoot {
     LazyLoader {
         active: Flottants.bulles.length > 0
         Grappe {}
+    }
+
+    LazyLoader {
+        active: Etat.iconeLancee !== ""
+        Lancement {}
     }
 
     Bulles {}

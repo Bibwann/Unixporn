@@ -1,4 +1,20 @@
-# État de basti-shell — 2026-12-01 17:55
+# État de basti-shell — 2026-12-01 19:01
+
+## Soir du 2026-12-01
+- Ajouté : animation au lancement d'une appli (`modules/lancement/`, réglable dans Animations) ; widget Énergie (batterie, autonomie, profil) ; horloge du tableau centrée ; boutons des coins de la barre cliquables jusqu'au bord (barre collée seulement).
+- Lecteur : grande pause, flèches, onde d'avancement animée par sauts de 200 ms (lissée : 8,7 % de processeur ; par sauts : 1,5 % ; arrêtée quand on ne la voit pas).
+- Corrigé : barre du lecteur figée au changement de morceau (lecteur web : position relue par `busctl`) ; widget non épinglé passant sous les icônes ; widget restant « tenu » après un glisser interrompu ; bouton « en bulle » rogné au bord des cartes ; clic sur une appli du lanceur ouvrant un fichier ; durée de Caféine décalée par la veille (revérifiée avec un rechargement au milieu).
+- Vérifié en écran virtuel : lecteur (flèche suivante, pause, position avec un faux lecteur en retard), empilement au-dessus des icônes avec témoin, animation de lancement, zones des coins. Pas essayé à la main : Énergie (changer de profil), glisser des widgets, coins à la souris.
+- Coin haut gauche : choix de Bastien, clic seulement. Vue d'ensemble automatique de KWin coupée sur ce PC (`kwinrc`, `Effect-overview/BorderActivate=9` ; réglage local, absent du dépôt). Pour la remettre : même clé à 7.
+- Vidéo gelée : `basti-shell.service` la dégèle et l'arrête quand le shell s'arrête (essayé sur des unités jetables).
+- Relecture par 5 juges agy (sécurité, consommation, robustesse, ergonomie, système), sur le code d'avant ce lot et une partie des fichiers seulement. Reste à traiter, non vérifié une par une : voir « Constats des juges ».
+
+## Constats des juges (2026-12-01, à vérifier avant correction)
+- Sécurité : `fond-verrou.sh` suit un lien posé par `ffmpeg` confiné ; code à usage unique passé en argument à `wl-copy` ; course dans `presse-rs` pouvant enregistrer un secret ; `couleurs.sh` lance `python3` sans `-I` ; PID réutilisé dans `pont-rs` (fermer une icône) ; D-Bus `Basculer` ouvert à toute appli ; images de notifications non filtrées.
+- Robustesse : `reglages.json` lu vide pendant une écriture externe peut écraser les réglages ; types inattendus non rejetés ; événements du pont non validés ; écran absent dans `Grappe.qml` ; écriture de luminosité en boucle si la lecture échoue ; `copilot` → `copilot` boucle.
+- Consommation : `Catalogue.montrer` lit les mesures pour toutes les bulles ; bulles couvertes toujours dessinées ; modèle des témoins de confidentialité recréé à chaque flux audio ; relevés de 2 s pour les seules bulles disque ou gourmande.
+- Système : `ui` après 5 plantages laisse les deux shells activés ; touche Meta au retour à Plasma ; `basti-fond` gelée à l'arrêt du shell ; `basti-hz` sans `PartOf` ; `installer.sh` s'arrête si `presse-rs` ne compile pas.
+- Ergonomie : deux bulles de même taille proches ne se séparent plus au glisser ; dossiers et fichiers sans extension ouvrent le dossier parent ; liste Bluetooth coupée à 7 ; bouton « Oublier » Wi-Fi trop petit ; pas de clavier dans Réglages ; pas de choix du micro.
 
 ## Après-midi du 2026-12-01
 - Ajouté : tuiles Caféine (avec durées) et Mode avion ; batterie des accessoires ; languette « Aperçu » en bas à gauche ; témoin micro / caméra / partage d'écran (`services/Confidentialite.qml`) ; fichiers dans le lanceur ; bulles souples (`shaders/membrane.frag`, recompiler avec `tools/shaders.sh`) ; menu « Ce qui peut devenir une bulle » ; fond vidéo joué dans la vue d'ensemble (pont : événement `apercu`).
@@ -8,8 +24,9 @@
 - Styles de widgets au choix (Personnaliser > Bulles et widgets) : galets (défaut), bulles de savon, gouttes, épuré (`modules/bulles/Widget.qml`, `Visuel.qml`). En galets et épuré, un widget réglable se tire par sa bande du bas. Au repos, 4 galets : 0,49 % et 20 réveils/s. Corrigé avant installation : le style appliqué au démarrage remettait les widgets en haut à gauche.
 - Applis épinglées (`barre.epingles`) : épingler, désépingler, avancer, reculer par le menu de l'icône ; pas de glisser ni de liste dans Personnaliser. Lancement vérifié en écran virtuel (Konsole).
 - Touche Copilot : raccourci `Meta+Shift+Launch (3)` enregistré dans KWin, action réglable (Personnaliser > Système, lanceur par défaut). Appui réel à confirmer.
-- Écran noir rare dans l'aperçu : non reproduit. Cause supposée, le redémarrage de la vidéo de fond pendant l'effet ; l'aperçu ne relance plus une vidéo arrêtée et l'arrêt complet attend 10 min au lieu d'1.
+- Écran noir rare dans l'aperçu : non reproduit. Cause supposée, le redémarrage de la vidéo de fond pendant l'effet ; choix de Bastien : la vidéo n'est plus jamais arrêtée, seulement gelée (environ 320 Mo gardés).
 - Grappes de petites bulles essayées mais non installées.
+- Caféine : coupée par chaque rechargement du shell, corrigé. L'inhibition vit dans l'unité `basti-cafeine` (`kde-inhibit --power --screenSaver`) et le shell la reprend au chargement. Vérifié : tient à travers un rechargement, s'arrête à l'échéance, bloque le verrouillage automatique (session virtuelle avec témoin). Ne bloque pas la mise en veille par le capot.
 
 ## Bulles, verrouillage, corrections (2026-12-01)
 - Bulles et widgets : `modules/bulles/` (Grappe, BulleInfo, Sillage), `services/{Flottants,Catalogue,Mesures}.qml`, éditeur Personnaliser > Bulles et widgets. Placement dans `~/.local/state/basti-shell/bulles.json`. Rendu, suivi de la meneuse et éditeur vus en écran virtuel avec des mouvements simulés ; glisser réel, molette, clics des bulles et clic droit sur l'alimentation non essayés.

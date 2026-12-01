@@ -464,6 +464,7 @@ CadrePanneau {
                     onClicked: {
                         racine.categorie = modelData.id;
                         racine.rechercher();
+                        racine.fichierChoisi = -1;
                         liste.currentIndex = 0;
                         liste.defilerVers(0);
                         saisie.forceActiveFocus();
@@ -725,10 +726,14 @@ CadrePanneau {
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
                 onPositionChanged: mouse => {
-                    if (racine.sourisBougee(mapToItem(null, mouse.x, mouse.y)) && !racine.lancement)
+                    if (racine.sourisBougee(mapToItem(null, mouse.x, mouse.y)) && !racine.lancement) {
+                        racine.fichierChoisi = -1;
                         liste.currentIndex = ligne.index;
+                    }
                 }
                 onClicked: {
+                    // un fichier choisi au clavier passerait avant l'appli cliquée
+                    racine.fichierChoisi = -1;
                     liste.currentIndex = ligne.index;
                     racine.lancer();
                 }

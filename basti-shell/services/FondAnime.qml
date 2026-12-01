@@ -7,7 +7,7 @@ import Quickshell.Services.UPower
 import qs.services
 
 // Fond choisi selon l'alimentation et le profil. La vidéo tourne dans l'unité `basti-fond` (confinée, hors du
-// shell), jamais en profil Économie ; gelée quand on quitte le bureau, arrêtée après dix minutes d'absence.
+// shell), jamais en profil Économie ; gelée quand on quitte le bureau.
 Singleton {
     id: racine
 
@@ -23,7 +23,6 @@ Singleton {
     // La vidéo joue tant que le bureau se voit : « montrer le bureau », ou des fenêtres opaques qui laissent
     // plus d'un septième de l'écran découvert. Jamais derrière l'écran de verrouillage.
     readonly property bool surBureau: !Kwin.verrouille && (Kwin.bureauAffiche || Kwin.apercu || !Kwin.bureauCouvert)
-    property bool dormante: false       // absence prolongée : rendu arrêté pour rendre sa mémoire
 
     // L'écran de verrouillage suit : la vidéo quand elle est permise (en copie ré-encodée), sinon l'image.
     readonly property string choixVerrou: Parametres.charge && Parametres.valeur("fond.parLeShell") ? video + "\n" + imageBase : ""
@@ -74,7 +73,7 @@ Singleton {
 
     // l'ancien suivi et l'arrêt de l'unité finissent dans un ordre quelconque : le second des deux démarre
     function demarrer() {
-        if (video !== "" && !dormante && !arret.running && !lecture.running)
+        if (video !== "" && !arret.running && !lecture.running)
             lecture.running = true;
     }
 
@@ -83,15 +82,8 @@ Singleton {
         reprise.stop();
         relancer();
     }
-    onSurBureauChanged: {
-        // la vue d'ensemble ne relance pas un rendu arrêté : la bascule en cours donnait un écran noir ; elle montre l'image
-        if (surBureau && dormante && !Kwin.apercu) {
-            dormante = false;
-            relancer();
-        } else {
-            geler();
-        }
-    }
+    // gelée, la vidéo ne coûte que sa mémoire et reprend aussitôt : jamais arrêtée, la vue d'ensemble la montre en mouvement
+    onSurBureauChanged: geler()
     onEnLectureChanged: if (!surBureau) geler()
 
     Process {
@@ -109,15 +101,6 @@ Singleton {
         onTriggered: racine.relancer()
     }
 
-    // gelée, la vidéo ne coûte que sa mémoire et reprend aussitôt : on ne l'arrête qu'après une longue absence
-    Timer {
-        interval: 600000
-        running: !racine.surBureau && racine.video !== "" && !racine.dormante
-        onTriggered: {
-            racine.dormante = true;
-            racine.relancer();
-        }
-    }
     Component.onCompleted: relancer()
 
     Process {
@@ -149,7 +132,7 @@ Singleton {
             if (racine.coupe) {
                 racine.coupe = false;
                 racine.demarrer();
-            } else if (code !== 0 && racine.video !== "" && !racine.dormante && racine.echecs < 3) {
+            } else if (code !== 0 && racine.video !== "" && racine.echecs < 3) {
                 racine.echecs++;
                 reprise.restart();
             }
