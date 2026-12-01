@@ -51,6 +51,7 @@ CadrePanneau {
 
         Text {
             Layout.fillWidth: true
+            textFormat: Text.PlainText
             text: "Presse-papiers" + (PressePapiers.entrees.length > 0 ? "  (" + PressePapiers.entrees.length + ")" : "")
             color: Theme.texte
             font.family: Theme.policeTexte
@@ -159,6 +160,7 @@ CadrePanneau {
         Text {
             visible: racine.filtrees.length === 0
             anchors.centerIn: parent
+            textFormat: Text.PlainText
             text: PressePapiers.entrees.length === 0 ? "Historique vide (copie un texte ou une image)" : "Aucun résultat"
             color: Theme.texteSecondaire
             font.family: Theme.policeTexte

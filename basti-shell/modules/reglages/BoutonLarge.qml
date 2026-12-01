@@ -1,9 +1,12 @@
 import QtQuick
+import qs.modules.bulles
 import qs.services
 
 // bouton pleine largeur : pictogramme + libellé
 Item {
     id: racine
+
+    property string bulle: ""       // type de bulle que cet élément peut devenir
 
     property string icone: ""
     property string etiquette: ""
@@ -34,6 +37,7 @@ Item {
 
             Text {
                 anchors.verticalCenter: parent.verticalCenter
+                textFormat: Text.PlainText
                 text: racine.icone
                 color: zone.containsMouse ? Theme.surPrimaryContainer : Theme.texte
                 font.family: Theme.policeIcones
@@ -50,6 +54,7 @@ Item {
 
             Text {
                 anchors.verticalCenter: parent.verticalCenter
+                textFormat: Text.PlainText
                 text: racine.etiquette
                 color: zone.containsMouse ? Theme.surPrimaryContainer : Theme.texte
                 font.family: Theme.policeTexte
@@ -72,4 +77,6 @@ Item {
             onClicked: racine.clique()
         }
     }
+
+    PastilleBulle { type: racine.bulle }
 }

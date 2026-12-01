@@ -87,6 +87,15 @@ Page {
         }
     }
     Ligne {
+        titre: "Bouton aperçu"
+        description: "Languette en bas de l'écran : toutes les fenêtres et les bureaux d'un coup."
+        Segments {
+            modele: [{ "v": "aucun", "t": "Aucun" }, { "v": "bas-gauche", "t": "Bas gauche" }, { "v": "bas-droite", "t": "Bas droite" }]
+            valeur: racine.b("barre.boutonApercu")
+            onChoisi: v => Parametres.ecrire("barre.boutonApercu", v)
+        }
+    }
+    Ligne {
         titre: "Taille des icônes"
         description: "Icônes des tâches ; celles de la zone de notification sont un peu plus petites."
         CurseurValeur { min: 16; max: 30; valeur: racine.b("barre.tailleIcones"); suffixe: " px"; onChange: v => Parametres.ecrire("barre.tailleIcones", v) }
@@ -133,6 +142,11 @@ Page {
         renderType: Text.NativeRendering
     }
 
+    Ligne {
+        titre: "Micro, caméra, partage d'écran"
+        description: "Une pastille rouge pendant qu'une appli s'en sert ; au survol, laquelle."
+        Interrupteur { valeur: racine.b("barre.indConfidentialite"); onBascule: v => Parametres.ecrire("barre.indConfidentialite", v) }
+    }
     Ligne {
         titre: "Réseau (Wi-Fi / Ethernet)"
         Interrupteur { valeur: racine.b("barre.indReseau"); onBascule: v => Parametres.ecrire("barre.indReseau", v) }

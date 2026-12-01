@@ -28,8 +28,9 @@ Item {
     readonly property string iconeAppli: chemin(notif?.appIcon ?? "")
     readonly property string grandeIcone: image !== "" ? image : iconeAppli
 
-    // temps d'affichage : celui demandé par l'appli (en millisecondes) sinon le réglage
-    readonly property int duree: (notif?.expireTimeout ?? 0) > 0 ? notif.expireTimeout : Parametres.valeur("notifications.duree") * 1000
+    // temps d'affichage : celui demandé par l'appli (en millisecondes) sinon le réglage ; plafonné, la barre
+    // de temps restant redessine l'écran tant qu'elle court
+    readonly property int duree: Math.min(30000, (notif?.expireTimeout ?? 0) > 0 ? notif.expireTimeout : Parametres.valeur("notifications.duree") * 1000)
 
     width: ListView.view ? ListView.view.width : 380
     height: carte.y + carte.height
@@ -133,6 +134,38 @@ Item {
             onFinished: racine.fermer()
         }
 
+        // fermer pour de bon ; la bulle qui s'efface seule laisse la notification dans le centre
+        Rectangle {
+            z: 2
+            anchors.top: parent.top
+            anchors.right: parent.right
+            anchors.margins: 6
+            width: 24
+            height: 24
+            radius: 12
+            color: croix.containsMouse ? Theme.surfaceContainerHighest : "transparent"
+
+            Text {
+                anchors.centerIn: parent
+                textFormat: Text.PlainText
+                text: "close"
+                color: croix.containsMouse ? Theme.error : Theme.texteSecondaire
+                font.family: Theme.policeIcones
+                font.pixelSize: Theme.px(16)
+            }
+
+            MouseArea {
+                id: croix
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: {
+                    racine.notif?.dismiss();
+                    racine.fermer();
+                }
+            }
+        }
+
         ColumnLayout {
             id: contenu
 
@@ -141,6 +174,7 @@ Item {
                 right: parent.right
                 top: parent.top
                 margins: Theme.espaceGrand
+                rightMargin: Theme.espaceGrand + 20      // la croix
             }
             spacing: Theme.espaceMoyen
 
@@ -251,6 +285,7 @@ Item {
 
                             Text {
                                 anchors.verticalCenter: parent.verticalCenter
+                                textFormat: Text.PlainText
                                 text: parent.parent.copie ? "check" : "content_copy"
                                 color: maOtp.containsMouse ? Theme.surPrimary : Theme.surPrimaryContainer
                                 font.family: Theme.policeIcones
@@ -258,6 +293,7 @@ Item {
                             }
                             Text {
                                 anchors.verticalCenter: parent.verticalCenter
+                                textFormat: Text.PlainText
                                 text: parent.parent.copie ? "Copié !" : ("Copier " + parent.parent.codeOtp)
                                 color: maOtp.containsMouse ? Theme.surPrimary : Theme.surPrimaryContainer
                                 font.family: Theme.policeTexte

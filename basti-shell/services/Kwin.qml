@@ -9,9 +9,11 @@ Singleton {
 
     property string bureau: ""
     property bool bureauAffiche: false
+    property bool bureauCouvert: false
+    property bool apercu: false         // vue d'ensemble de KWin ouverte
+    property bool verrouille: false
     property var bureaux: []
     property var fenetres: []
-    property var disques: []
 
     readonly property var fenetreActive: fenetres.find(f => f.active) ?? null
     readonly property var fenetresDuBureau: fenetres.filter(f => f.bureaux.length === 0 || f.bureaux.includes(bureau))
@@ -19,7 +21,6 @@ Singleton {
     signal basculer(string panneau)
     signal osd(string icone, real valeur, string texte)
     signal disqueInsere(var disque)
-    signal disqueErreur(string nom, string message)
 
     function envoyer(commande) {
         if (pont.running)
@@ -75,13 +76,6 @@ Singleton {
         envoyer({ "cmd": "bureau", "id": id });
     }
 
-    function monterDisque(objet) {
-        envoyer({ "cmd": "monterDisque", "objet": objet });
-    }
-
-    function ejecterDisque(objet, drive, nom) {
-        envoyer({ "cmd": "ejecterDisque", "objet": objet, "drive": drive ?? "", "nom": nom ?? "" });
-    }
 
     function traiter(ligne) {
         let evenement;
@@ -93,7 +87,7 @@ Singleton {
         if (evenement.type === "etat") {
             if (bureau !== evenement.bureau)
                 bureau = evenement.bureau;
-            bureauAffiche = !!evenement.bureauAffiche;
+            bureauCouvert = !!evenement.bureauCouvert;
             const nb = evenement.bureaux || [];
             let bureauxModifies = nb.length !== bureaux.length;
             if (!bureauxModifies) {
@@ -111,12 +105,14 @@ Singleton {
             basculer(evenement.panneau);
         } else if (evenement.type === "osd") {
             osd(evenement.icone ?? "info", evenement.valeur ?? -1, evenement.texte ?? "");
-        } else if (evenement.type === "disques") {
-            disques = evenement.liste ?? [];
+        } else if (evenement.type === "bureauAffiche") {
+            bureauAffiche = !!evenement.actif;
+        } else if (evenement.type === "apercu") {
+            apercu = !!evenement.actif;
+        } else if (evenement.type === "verrou") {
+            verrouille = !!evenement.actif;
         } else if (evenement.type === "disqueInsere") {
             disqueInsere(evenement.disque);
-        } else if (evenement.type === "disqueErreur") {
-            disqueErreur(evenement.nom ?? "", evenement.message ?? "");
         }
     }
 

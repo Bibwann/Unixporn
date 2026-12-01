@@ -22,6 +22,7 @@ Singleton {
             "hauteur": 40,                // épaisseur de la barre
             "position": "haut",           // haut | bas : bord de l'écran où se pose la barre
             "boutonBureau": "bas-droite", // aucun | bas-gauche | bas-droite : bouton discret pour afficher le bureau
+            "boutonApercu": "bas-gauche", // languette « Aperçu » (vue d'ensemble de KWin) : aucun | bas-gauche | bas-droite
             "forme": "collee",            // collee | flottante
             "opacite": 1.0,
             "transparenteSurBureauVide": true,
@@ -32,6 +33,7 @@ Singleton {
             "epingles": [],               // liste d'identifiants .desktop épinglés dans la barre
             "tray": true,
             "indReseau": true,            // indicateur Wi-Fi / Ethernet dans la pilule de droite
+            "indConfidentialite": true,   // témoin micro / caméra / partage d'écran
             "indSon": true,               // indicateur volume / muet
             "indBatterie": true,          // indicateur batterie
             "indPctBatterie": true,       // pourcentage à côté de l'icône batterie
@@ -69,6 +71,22 @@ Singleton {
             "seuilBas": 20,
             "seuilCritique": 8
         },
+        "raccourcis": {
+            "copilot": "lanceur"          // aucun | lanceur | tableau | reglages | apercu | capture | pressepapiers
+        },
+        "lanceur": {
+            "fichiers": true              // chercher aussi les fichiers indexés
+        },
+        "bulles": {
+            "style": "galets",            // galets | bulles | gouttes | epure
+            "boutons": true,              // petit bouton « bulle » au survol des commandes
+            "exclues": []                 // types qu'on ne veut jamais proposer
+        },
+        "reglagesRapides": {              // éléments facultatifs du panneau Réglages
+            "cafeine": true,
+            "avion": true,
+            "peripheriques": true         // batterie de la souris, du casque…
+        },
         "bureaux": {
             "numeros": false,             // numéro du bureau affiché dans la pastille active
             "style": "pastilles"          // pastilles | chiffres | points
@@ -94,6 +112,8 @@ Singleton {
             "ombreFenetres": 40
         },
         "animations": {
+            "bulles": true,               // micro-bulles semées par les bulles en mouvement
+            "bullesSouples": true,        // les bulles se déforment et tremblent comme du savon
             "niveau": "expressif",        // aucune | sobre | expressif | maximum
             "vitesse": 1.0,               // multiplicateur des durées (0.5 = deux fois plus vite)
             "panneaux": "auto",           // auto (selon le niveau) | glisse | deplie | morphing | fondu | zoom
@@ -153,6 +173,22 @@ Singleton {
         return !valeur("disposition.masques").includes(zone + "." + id);
     }
 
+    // applis épinglées dans la barre, dans leur ordre
+    function epingler(id, oui) {
+        const reste = valeur("barre.epingles").filter(e => e !== id);
+        ecrire("barre.epingles", oui ? reste.concat(id) : reste);
+    }
+
+    function deplacerEpingle(id, pas) {
+        const l = valeur("barre.epingles").slice();
+        const i = l.indexOf(id), j = i + pas;
+        if (i < 0 || j < 0 || j >= l.length)
+            return;
+        l[i] = l[j];
+        l[j] = id;
+        ecrire("barre.epingles", l);
+    }
+
     // fusion récursive des objets ; les listes et les valeurs simples de `ajout` remplacent celles de `base`
     function fusion(base, ajout) {
         const estObjet = o => typeof o === "object" && o !== null && !Array.isArray(o);
@@ -190,9 +226,23 @@ Singleton {
         ecritureEnAttente = false;
         illisible = false;
         enAttente = {};
-        lues = {};
-        dernierTexteEcrit = "{}\n";
-        fichier.setText("{}\n");
+        // le fond « de base » de ce PC (fond-defaut.json, hors dépôt) survit à la réinitialisation
+        let base = {};
+        try {
+            base = JSON.parse(fondDefaut.text() || "{}");
+        } catch (e) {
+            console.warn("fond-defaut.json illisible :", e);
+        }
+        lues = base;
+        dernierTexteEcrit = JSON.stringify(base) + "\n";
+        fichier.setText(dernierTexteEcrit);
+    }
+
+    FileView {
+        id: fondDefaut
+        path: racine.chemin.replace(/reglages\.json$/, "fond-defaut.json")
+        blockLoading: true
+        printErrors: false      // absent tant que ce PC n'a pas de fond de base
     }
 
     Timer {

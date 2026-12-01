@@ -11,6 +11,9 @@ import tempfile
 
 
 def renommer(chemin, nom):
+    # un retour à la ligne ajouterait des clés au fichier, dont une commande
+    if any(ord(c) < 32 or ord(c) == 127 for c in nom):
+        raise SystemExit("nom refusé : caractère de contrôle")
     if os.path.islink(chemin):
         raise SystemExit("ce raccourci est un lien : sa cible n'est pas modifiée")
     with open(chemin, encoding="utf-8", newline="") as f:

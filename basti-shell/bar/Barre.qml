@@ -264,6 +264,21 @@ PanelWindow {
     }
 
     CoinBureau {
+        id: coinBureau
         screen: racine.screen
+        choix: String(Parametres.valeur("barre.boutonBureau") || "bas-droite")
+        icone: "desktop_windows"
+        texte: "Bureau"
+        onClique: Kwin.montrerBureau()
+    }
+
+    CoinBureau {
+        screen: racine.screen
+        // jamais sur le même coin que la languette du bureau : elle prend alors l'autre
+        readonly property string voulu: Parametres.valeur("barre.boutonApercu")
+        choix: voulu !== "aucun" && voulu === coinBureau.choix ? (voulu === "bas-gauche" ? "bas-droite" : "bas-gauche") : voulu
+        icone: "view_cozy"
+        texte: "Aperçu"
+        onClique: Etat.ouvrirApercu()
     }
 }

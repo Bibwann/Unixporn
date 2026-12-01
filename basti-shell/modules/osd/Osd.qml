@@ -150,6 +150,7 @@ Scope {
                     spacing: 12
 
                     Text {
+                        textFormat: Text.PlainText
                         text: racine.icone
                         color: racine.grise ? Theme.texteSecondaire : Theme.primary
                         font.family: Theme.policeIcones
@@ -181,6 +182,7 @@ Scope {
                         Layout.minimumWidth: 40
                         horizontalAlignment: racine.afficherBarre ? Text.AlignRight : Text.AlignLeft
                         elide: Text.ElideRight
+                        textFormat: Text.PlainText
                         text: racine.texte
                         color: Theme.texte
                         font.family: Theme.policeTexte

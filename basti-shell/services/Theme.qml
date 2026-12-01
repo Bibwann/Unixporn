@@ -3,6 +3,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Services.UPower
 
 Singleton {
     id: racine
@@ -103,6 +104,10 @@ Singleton {
     }
     readonly property string animNotifications: Parametres.valeur("animations.notifications")
     readonly property int courbeDouce: Easing.OutCubic
+    readonly property bool bullesSavon: Parametres.valeur("animations.bulles") === true && niveauAnim > 0
+        && PowerProfiles.profile !== PowerProfile.PowerSaver
+    readonly property bool bullesSouples: Parametres.valeur("animations.bullesSouples") === true && niveauAnim > 0
+        && PowerProfiles.profile !== PowerProfile.PowerSaver
     readonly property var courbeEmphase: ({
         "type": Easing.BezierSpline,
         "bezierCurve": [0.2, 0, 0, 1, 1, 1]

@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import qs.bar
+import qs.modules.bulles
 import qs.modules.capture
 import qs.modules.fond
 import qs.modules.lanceur
@@ -33,12 +34,6 @@ ShellRoot {
                 "notify-send", "-a", "Périphériques", "-i", "drive-removable-media-usb",
                 "Volume connecté : " + (d.nom || "Clé USB"),
                 d.monte ? ("Monté sur " + d.monte) : "Ouvre-le depuis Dolphin pour le monter."
-            ]);
-        }
-        function onDisqueErreur(nom, msg) {
-            Quickshell.execDetached([
-                "notify-send", "-a", "Périphériques", "-u", "critical", "-i", "dialog-warning",
-                nom || "Volume USB", msg || "Impossible d'éjecter ce périphérique."
             ]);
         }
     }
@@ -86,6 +81,11 @@ ShellRoot {
     LazyLoader {
         active: Etat.personnaliser
         Personnaliser {}
+    }
+
+    LazyLoader {
+        active: Flottants.bulles.length > 0
+        Grappe {}
     }
 
     Bulles {}

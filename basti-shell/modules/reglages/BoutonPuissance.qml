@@ -1,4 +1,5 @@
 import QtQuick
+import qs.modules.bulles
 import qs.services
 
 Item {
@@ -10,6 +11,7 @@ Item {
     property bool enAttente: false
     readonly property bool survole: zone.containsMouse
 
+    property string bulle: ""       // type de bulle posé par un clic droit
     signal action
 
     implicitHeight: 52
@@ -40,6 +42,7 @@ Item {
         Text {
             anchors.centerIn: parent
             visible: !racine.enAttente
+            textFormat: Text.PlainText
             text: racine.icone
             color: Theme.texte
             font.family: Theme.policeIcones
@@ -80,4 +83,6 @@ Item {
         enAttente = false;
         delai.stop();
     }
+
+    PastilleBulle { type: racine.bulle }
 }

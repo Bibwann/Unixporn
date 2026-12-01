@@ -1,10 +1,13 @@
 import QtQuick
 import QtQuick.Shapes
+import qs.modules.bulles
 import qs.services
 
 // Jauge circulaire vectorielle GPU (Shape.CurveRenderer au lieu de Canvas 2D logiciel).
 Item {
     id: racine
+
+    property string bulle: ""       // type de bulle que cet élément peut devenir
 
     property real valeur: 0
     property string texte: ""
@@ -66,6 +69,7 @@ Item {
 
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
+            textFormat: Text.PlainText
             text: racine.icone
             color: racine.couleur
             font.family: Theme.policeIcones
@@ -74,6 +78,7 @@ Item {
 
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
+            textFormat: Text.PlainText
             text: racine.texte
             color: Theme.texte
             font.family: Theme.policeTexte
@@ -88,10 +93,13 @@ Item {
         anchors.top: arc.bottom
         anchors.topMargin: Theme.espaceMoyen
         anchors.horizontalCenter: parent.horizontalCenter
+        textFormat: Text.PlainText
         text: racine.etiquette
         color: Theme.texteSecondaire
         font.family: Theme.policeTexte
         renderType: Text.NativeRendering
         font.pixelSize: Theme.px(12)
     }
+
+    PastilleBulle { type: racine.bulle }
 }

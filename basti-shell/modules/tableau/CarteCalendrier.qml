@@ -83,6 +83,7 @@ Carte {
 
                 width: racine.tailleCase
                 horizontalAlignment: Text.AlignHCenter
+                textFormat: Text.PlainText
                 text: racine.langue.dayName((index + 1) % 7, Locale.NarrowFormat)
                 color: Theme.outline
                 font.family: Theme.policeTexte
@@ -169,6 +170,7 @@ Carte {
 
                         Text {
                             anchors.centerIn: parent
+                            textFormat: Text.PlainText
                             text: jour.modelData.getDate()
                             color: jour.courant ? Theme.surPrimary : jour.dansLeMois ? Theme.texte : Theme.outlineVariant
                             font.family: Theme.policeTexte

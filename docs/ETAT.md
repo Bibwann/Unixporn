@@ -1,4 +1,30 @@
-# État de basti-shell — 2026-12-01 08:35
+# État de basti-shell — 2026-12-01 17:55
+
+## Après-midi du 2026-12-01
+- Ajouté : tuiles Caféine (avec durées) et Mode avion ; batterie des accessoires ; languette « Aperçu » en bas à gauche ; témoin micro / caméra / partage d'écran (`services/Confidentialite.qml`) ; fichiers dans le lanceur ; bulles souples (`shaders/membrane.frag`, recompiler avec `tools/shaders.sh`) ; menu « Ce qui peut devenir une bulle » ; fond vidéo joué dans la vue d'ensemble (pont : événement `apercu`).
+- Corrigé : curseurs des réglages (le remplissage s'arrêtait avant la souris), recherche du lanceur en retard d'un caractère, icône de l'appli active figée en engrenage, boutons de coin des bulles hors zone cliquable, bulles par-dessus le plein écran, position des bulles non relue (régression du matin).
+- Vérifié en écran virtuel ou session : micro et caméra, curseurs, aperçu (fond gelé / en lecture / gelé). Non essayé à la main : mode avion (simulé seulement), partage d'écran, alerte d'accessoire, ouverture d'un fichier trouvé, glisser des bulles souples, aperçu ouvert par un coin d'écran (non détecté).
+- Au repos sans bulle (écran virtuel) : 0,07 % et 2,6 réveils/s ; 4 bulles souples : 0,40 % et 17,6.
+- Styles de widgets au choix (Personnaliser > Bulles et widgets) : galets (défaut), bulles de savon, gouttes, épuré (`modules/bulles/Widget.qml`, `Visuel.qml`). En galets et épuré, un widget réglable se tire par sa bande du bas. Au repos, 4 galets : 0,49 % et 20 réveils/s. Corrigé avant installation : le style appliqué au démarrage remettait les widgets en haut à gauche.
+- Applis épinglées (`barre.epingles`) : épingler, désépingler, avancer, reculer par le menu de l'icône ; pas de glisser ni de liste dans Personnaliser. Lancement vérifié en écran virtuel (Konsole).
+- Touche Copilot : raccourci `Meta+Shift+Launch (3)` enregistré dans KWin, action réglable (Personnaliser > Système, lanceur par défaut). Appui réel à confirmer.
+- Écran noir rare dans l'aperçu : non reproduit. Cause supposée, le redémarrage de la vidéo de fond pendant l'effet ; l'aperçu ne relance plus une vidéo arrêtée et l'arrêt complet attend 10 min au lieu d'1.
+- Grappes de petites bulles essayées mais non installées.
+
+## Bulles, verrouillage, corrections (2026-12-01)
+- Bulles et widgets : `modules/bulles/` (Grappe, BulleInfo, Sillage), `services/{Flottants,Catalogue,Mesures}.qml`, éditeur Personnaliser > Bulles et widgets. Placement dans `~/.local/state/basti-shell/bulles.json`. Rendu, suivi de la meneuse et éditeur vus en écran virtuel avec des mouvements simulés ; glisser réel, molette, clics des bulles et clic droit sur l'alimentation non essayés.
+- Écran de verrouillage : `bridge/fond-verrou.sh` ré-encode la vidéo sous `bwrap`, greffon `verrou/fr.basti.videofond`. Vu avec `kscreenlocker_greet --testing` ; verrouillage réel non essayé.
+- Bulles : amas par proximité (la plus grosse emmène), pas de chevauchement au lâcher, aimant aux bords, poignée de taille, bouton « bulle » sur les commandes des réglages et les jauges, fermeture groupée dans l'éditeur. Amas, écartement, ajout et fermeture vus en essai simulé.
+- Heure (cadran), calendrier et lecture en bulles ; les cartes rectangulaires sortables sont retirées, chaque carte du tableau donne sa bulle.
+- Coût au repos (écran virtuel, 4 bulles) : 0,27 % d'un cœur et 29 réveils/s ; sans bulle 0,07 % et 9. Ne pas animer un anneau à chaque relevé (2,7 % et 420 réveils/s).
+- Volume et luminosité : tirer l'anneau, molette, ou tirer vertical si bloquée. Cadenas = bulle bloquée sur place (vu en essai simulé ; gestes réels non essayés).
+- Barre transparente sur « montrer le bureau » : non vérifiée (l'état retombe aussitôt dans l'écran virtuel, avec ou sans le changement).
+- Fond vidéo : « montrer le bureau » vient du pont (les scripts KWin ne l'exposent pas) ; la vidéo joue tant que moins de 85 % de l'écran est caché.
+- Icônes des tâches : ne pas sauter la génération de la palette au rechargement (essayé : icônes vides ou en engrenage).
+- Barre repliée, un changement de titre n'est plus animé : fenêtre retitrée deux fois par seconde en écran virtuel, shell passé de 4,38 % et 905 réveils/s à 0,38 % et 37.
+- Centre de notifications : une notification remplacée par son appli se met à jour (défaut reproduit puis corrigé en écran virtuel).
+- Reste : un remplacement ne fait pas réapparaître la bulle si elle est déjà partie (une bulle visible prend le nouveau texte). En session réelle après correctif : shell 0,07 % et 12 réveils/s sur une minute.
+- Non fait : Potify v1.0.00.10.
 
 ## Rust : presse-papiers, fréquence d'écran, durcissement (2026-12-01 ; commit précédent `ec5e475`)
 - `bridge/presse-rs` (`basti-presse`) remplace `presse-papiers.py` : même fichier d'historique et mêmes identifiants. Nouveau : expiration (`pressepapiers.expirationHeures`, 24, Personnaliser > Système ; durée à confirmer par Bastien), copies de plus de 64 Ko sans blocage de 2 s. 15 essais dans un compositeur virtuel ; une copie réelle enregistrée dans la session (10:13). Ré-offre réelle, panneau et réglage non essayés.
@@ -68,12 +94,10 @@
 - Aussi : seuil de survol du lanceur, palette régénérée même si Personnaliser se ferme, « il y a N min » rafraîchi (non essayés).
 
 ## Reste à faire
-- Brave (lancé avant l'isolation) tourne dans le cgroup de `basti-shell` : un arrêt du service ou `ui <autre style>` le fermerait.
-- Pont Rust : montages faits ailleurs non suivis, abonnement `NameOwnerChanged` trop large.
 - « L'accent suit l'appli active » ne fonctionne pas (`ColorQuantizer` ne lit pas `image://icon`).
-- Centre de notifications figé quand une appli remplace une notification ; panneaux toujours sur l'écran principal.
+- Panneaux toujours sur l'écran principal.
 - Au-delà de 14 px ou de 1,3× d'espacement, des textes sont coupés : les curseurs sont bornés à ces valeurs.
-- Caféine sans bouton ; `pont.py` (repli) diverge du pont Rust.
+- `pont.py` (repli) diverge du pont Rust.
 - Vérifié : persistance du presse-papiers après fermeture de la source, OSD luminosité par D-Bus, bureau affiché avec Meta+D.
 - Non testé à l'usage : modes de capture, clic sur une entrée du presse-papiers, gestes sur les icônes du bureau, USB, touches Meta et Meta+V.
 

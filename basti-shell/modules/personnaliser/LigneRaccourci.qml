@@ -51,6 +51,7 @@ Item {
         anchors.leftMargin: 250
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
+        textFormat: Text.PlainText
         text: racine.action
         elide: Text.ElideRight
         color: Theme.texte

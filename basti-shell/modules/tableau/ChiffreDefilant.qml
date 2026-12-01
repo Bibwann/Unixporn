@@ -59,6 +59,7 @@ Item {
         y: -racine.defile * racine.height
         width: parent.width
         horizontalAlignment: Text.AlignHCenter
+        textFormat: Text.PlainText
         text: racine.precedente
         opacity: 1 - racine.defile
         color: racine.couleur
@@ -72,6 +73,7 @@ Item {
         y: (1 - racine.defile) * racine.height
         width: parent.width
         horizontalAlignment: Text.AlignHCenter
+        textFormat: Text.PlainText
         text: racine.valeur
         opacity: racine.defile
         color: racine.couleur

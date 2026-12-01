@@ -18,6 +18,9 @@ Singleton {
     function contactSur(ecran) {
         if (!etatRecu)
             return true;
+        // « montrer le bureau » écarte les fenêtres sans les réduire
+        if (Kwin.bureauAffiche)
+            return false;
         // kwin_script.js envoie y (haut) et bas (distance au bas), relatifs à l'écran
         const seuil = Theme.hauteurBarre + (barreFlottante ? Theme.espaceMoyen * 2 : 0) + 4;
         return Kwin.fenetres.some(f => !f.reduite
@@ -63,6 +66,16 @@ Singleton {
         if (res)
             _cacheEntrees[cle] = res;
         return res;
+    }
+
+    function appliEpinglee(id) {
+        if (DesktopEntries.applications.values.length === 0)
+            return null;
+        return DesktopEntries.byId(id) ?? DesktopEntries.heuristicLookup(id);
+    }
+
+    function memeAppli(f, e) {
+        return nettoyer(entree(f)?.id) === nettoyer(e.id);
     }
 
     function nomAppli(f) {

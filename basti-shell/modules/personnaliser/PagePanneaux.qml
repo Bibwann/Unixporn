@@ -30,6 +30,26 @@ Page {
         Interrupteur { valeur: racine.b("tableau.detailsOuverts"); onBascule: v => Parametres.ecrire("tableau.detailsOuverts", v) }
     }
     Ligne {
+        titre: "Fichiers dans le lanceur"
+        description: "À partir de trois lettres, d'après l'index de KDE."
+        Interrupteur { valeur: racine.b("lanceur.fichiers"); onBascule: v => Parametres.ecrire("lanceur.fichiers", v) }
+    }
+    Ligne {
+        titre: "Tuile Caféine"
+        description: "Empêche la mise en veille, sans limite ou pour une durée."
+        Interrupteur { valeur: racine.b("reglagesRapides.cafeine"); onBascule: v => Parametres.ecrire("reglagesRapides.cafeine", v) }
+    }
+    Ligne {
+        titre: "Tuile Mode avion"
+        description: "Coupe le Wi-Fi et le Bluetooth ensemble."
+        Interrupteur { valeur: racine.b("reglagesRapides.avion"); onBascule: v => Parametres.ecrire("reglagesRapides.avion", v) }
+    }
+    Ligne {
+        titre: "Batterie des accessoires"
+        description: "Souris, clavier ou casque sans fil, dans les réglages rapides."
+        Interrupteur { valeur: racine.b("reglagesRapides.peripheriques"); onBascule: v => Parametres.ecrire("reglagesRapides.peripheriques", v) }
+    }
+    Ligne {
         titre: "Position des notifications"
         description: "Bulles affichées en haut de l'écran."
         Segments {

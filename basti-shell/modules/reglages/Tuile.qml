@@ -1,8 +1,11 @@
 import QtQuick
+import qs.modules.bulles
 import qs.services
 
 Item {
     id: racine
+
+    property string bulle: ""       // type de bulle que cet élément peut devenir
 
     property string icone: ""
     property string etiquette: ""
@@ -62,6 +65,7 @@ Item {
                     id: pictogramme
 
                     anchors.verticalCenter: parent.verticalCenter
+                    textFormat: Text.PlainText
                     text: racine.icone
                     color: racine.active ? Theme.surPrimaryContainer : Theme.texte
                     font.family: Theme.policeIcones
@@ -92,6 +96,7 @@ Item {
 
                     Text {
                         width: parent.width
+                        textFormat: Text.PlainText
                         text: racine.etiquette
                         color: racine.active ? Theme.surPrimaryContainer : Theme.texte
                         font.family: Theme.policeTexte
@@ -108,6 +113,7 @@ Item {
                     Text {
                         visible: racine.sousTitre !== ""
                         width: parent.width
+                        textFormat: Text.PlainText
                         text: racine.sousTitre
                         color: racine.active ? Qt.alpha(Theme.surPrimaryContainer, 0.78) : Theme.texteSecondaire
                         font.family: Theme.policeTexte
@@ -157,6 +163,7 @@ Item {
 
             Text {
                 anchors.centerIn: parent
+                textFormat: Text.PlainText
                 text: racine.iconeMenu
                 color: racine.active ? Theme.surPrimaryContainer : Theme.texteSecondaire
                 font.family: Theme.policeIcones
@@ -185,4 +192,6 @@ Item {
             }
         }
     }
+
+    PastilleBulle { type: racine.bulle }
 }

@@ -309,7 +309,7 @@ declare -A EFFETS_FEDORA=(   # défauts de Plasma
     [magiclamp]=off [squash]=on [scale]=on [sheet]=off [dialogparent]=on [maximize]=on
     [fullscreen]=on [slide]=on [windowaperture]=off [fadingpopups]=on [slidingpopups]=on
     [startupfeedback]=on
-    [blur]=on [better_blur_dx]=off [kwin4_effect_shapecorners]=off
+    [blur]=on [better_blur_dx]=off
     [glide]=off [wobblywindows]=off [cube]=off [diminactive]=off
     [kinetic_scale]=off [kinetic_squash]=off [kinetic_maximize]=off [kinetic_fadingpopups]=off
     [kwin4_effect_shapecorners]=on   # coins arrondis (rayon 12, ombre légère)

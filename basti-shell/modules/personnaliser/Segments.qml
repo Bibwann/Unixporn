@@ -54,6 +54,7 @@ Flow {
                 id: libelle
 
                 anchors.centerIn: parent
+                textFormat: Text.PlainText
                 text: pastille.modelData.t
                 color: pastille.actif ? Theme.surPrimaryContainer : Theme.texteSecondaire
                 font.family: Theme.policeTexte

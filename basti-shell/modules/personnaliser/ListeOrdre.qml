@@ -54,6 +54,7 @@ Column {
 
         Text {
             anchors.verticalCenter: parent.verticalCenter
+            textFormat: Text.PlainText
             text: racine.titre
             color: Theme.texte
             font.family: Theme.policeTexte
@@ -126,6 +127,7 @@ Column {
                 Text {
                     x: 44
                     anchors.verticalCenter: parent.verticalCenter
+                    textFormat: Text.PlainText
                     text: racine.noms[ligne.modelData]
                     color: Theme.texte
                     opacity: ligne.visibleDansShell ? 1 : 0.4
@@ -162,6 +164,7 @@ Column {
 
                             Text {
                                 anchors.centerIn: parent
+                                textFormat: Text.PlainText
                                 text: touche.modelData.icone
                                 color: Theme.texte
                                 font.family: Theme.policeIcones

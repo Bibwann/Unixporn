@@ -86,6 +86,7 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         width: 48
         horizontalAlignment: Text.AlignRight
+        textFormat: Text.PlainText
         text: racine.valeur.toFixed(racine.decimales) + racine.suffixe
         color: Theme.texte
         font.family: Theme.policeTexte

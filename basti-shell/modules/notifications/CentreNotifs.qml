@@ -46,13 +46,33 @@ ColumnLayout {
                     break;
                 }
             }
-            modele.insert(pos, {
-                "nid": n.id,
-                "app": n.appName,
-                "resume": n.summary,
-                "corps": n.body,
-                "icone": chemin(n.image !== "" ? n.image : n.appIcon)
-            });
+            modele.insert(pos, Object.assign({ "nid": n.id, "app": n.appName }, contenu(n)));
+        }
+    }
+
+    function contenu(n) {
+        return { "resume": n.summary, "corps": n.body, "icone": chemin(n.image !== "" ? n.image : n.appIcon) };
+    }
+
+    function recopier(n) {
+        for (let i = 0; i < modele.count; i++) {
+            if (modele.get(i).nid === n.id) {
+                modele.set(i, contenu(n));
+                return;
+            }
+        }
+    }
+
+    // une appli qui remplace sa notification garde le même objet : seules ses propriétés changent
+    Instantiator {
+        model: Notifs.liste
+        delegate: Connections {
+            required property var modelData
+            target: modelData
+            function onSummaryChanged() { racine.recopier(modelData); }
+            function onBodyChanged() { racine.recopier(modelData); }
+            function onAppIconChanged() { racine.recopier(modelData); }
+            function onImageChanged() { racine.recopier(modelData); }
         }
     }
 
@@ -109,6 +129,7 @@ ColumnLayout {
 
                 Text {
                     anchors.centerIn: parent
+                    textFormat: Text.PlainText
                     text: Notifs.nePasDeranger ? "notifications_off" : "notifications"
                     color: maClocheDnd.containsMouse ? Theme.primary : (Notifs.nePasDeranger ? Theme.texteSecondaire : Theme.texte)
                     font.family: Theme.policeIcones
@@ -126,6 +147,7 @@ ColumnLayout {
 
             Text {
                 anchors.verticalCenter: parent.verticalCenter
+                textFormat: Text.PlainText
                 text: "Notifications" + (racine.total > 0 ? "  " + racine.total : "")
                 color: Theme.texte
                 font.family: Theme.policeTexte
@@ -294,6 +316,7 @@ ColumnLayout {
 
                             Text {
                                 anchors.centerIn: parent
+                                textFormat: Text.PlainText
                                 text: Notifs.estMuette(ligne.app) ? "notifications_off" : "notifications_active"
                                 color: maMuetApp.containsMouse ? Theme.primary : Theme.texteSecondaire
                                 font.family: Theme.policeIcones
@@ -381,6 +404,7 @@ ColumnLayout {
                                 Text {
                                     Layout.fillWidth: true
                                     visible: text !== ""
+                                    textFormat: Text.PlainText
                                     text: Notifs.tempsRelatif(ligne.nid)
                                     color: Theme.outline
                                     font.family: Theme.policeTexte

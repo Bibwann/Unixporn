@@ -51,5 +51,9 @@ if command -v cargo >/dev/null 2>&1; then
     fi
 fi
 
+# fond vidéo de l'écran de verrouillage (rempli par basti-shell/bridge/fond-verrou.sh)
+mkdir -p ~/.local/share/plasma/wallpapers
+ln -sfn "$R/verrou/fr.basti.videofond" ~/.local/share/plasma/wallpapers/fr.basti.videofond
+
 systemctl --user daemon-reload
 echo "Installé. Appliquer le style : ui basti-shell"

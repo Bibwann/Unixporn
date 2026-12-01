@@ -5,6 +5,7 @@ import Quickshell.Services.Pipewire
 import Quickshell.Services.UPower
 import qs.modules.notifications
 import qs.services
+import qs.bar as Elements      // `Bulle` seul désigne aussi la bulle de notification
 
 // Pilule d'état système dans la barre (réseau, son, batterie) : ouvre le panneau Réglages.
 Item {
@@ -87,6 +88,34 @@ Item {
             anchors.centerIn: parent
             spacing: 7
 
+            // micro, caméra, partage d'écran : visibles seulement pendant qu'une appli s'en sert
+            Repeater {
+                model: [
+                    { "icone": "mic", "montre": Confidentialite.micro.length > 0 },
+                    { "icone": "videocam", "montre": Confidentialite.cameraConfirmee },
+                    { "icone": "screen_share", "montre": Confidentialite.ecran.length > 0 }
+                ]
+
+                Rectangle {
+                    required property var modelData
+                    visible: modelData.montre
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 22
+                    height: 22
+                    radius: 11
+                    color: Theme.error
+
+                    Text {
+                        anchors.centerIn: parent
+                        textFormat: Text.PlainText
+                        text: parent.modelData.icone
+                        color: Theme.surface
+                        font.family: Theme.policeIcones
+                        font.pixelSize: Theme.px(14)
+                    }
+                }
+            }
+
             Text {
                 visible: Notifs.nePasDeranger
                 anchors.verticalCenter: parent.verticalCenter
@@ -108,6 +137,7 @@ Item {
             Text {
                 visible: Parametres.valeur("barre.indReseau")
                 anchors.verticalCenter: parent.verticalCenter
+                textFormat: Text.PlainText
                 text: racine.iconeReseau
                 color: racine.actif ? Theme.surPrimaryContainer : Theme.texte
                 font.family: Theme.policeIcones
@@ -117,6 +147,7 @@ Item {
             Text {
                 visible: Parametres.valeur("barre.indSon")
                 anchors.verticalCenter: parent.verticalCenter
+                textFormat: Text.PlainText
                 text: racine.iconeSon
                 color: racine.actif ? Theme.surPrimaryContainer : (racine.sortie?.audio?.muted ? Theme.texteSecondaire : Theme.texte)
                 font.family: Theme.policeIcones
@@ -130,6 +161,7 @@ Item {
 
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
+                    textFormat: Text.PlainText
                     text: racine.iconeBatterie
                     color: racine.batterieBasse ? Theme.error : (racine.actif ? Theme.surPrimaryContainer : Theme.texte)
                     font.family: Theme.policeIcones
@@ -139,6 +171,7 @@ Item {
                 Text {
                     visible: Parametres.valeur("barre.indPctBatterie")
                     anchors.verticalCenter: parent.verticalCenter
+                    textFormat: Text.PlainText
                     text: racine.pctBatterie + "%"
                     color: racine.batterieBasse ? Theme.error : (racine.actif ? Theme.surPrimaryContainer : Theme.texte)
                     font.family: Theme.policeTexte
@@ -156,6 +189,17 @@ Item {
                 font.family: Theme.policeIcones
                 font.pixelSize: Theme.px(17)
             }
+        }
+
+        Elements.Bulle {
+            cible: racine
+            readonly property string qui: [
+                Confidentialite.micro.length > 0 ? "Micro : " + Confidentialite.micro.join(", ") : "",
+                Confidentialite.cameraConfirmee ? "Caméra en cours d'utilisation" : "",
+                Confidentialite.ecran.length > 0 ? "Écran partagé : " + Confidentialite.ecran.join(", ") : ""
+            ].filter(l => l !== "").join(" · ")
+            visible: zone.containsMouse && qui !== ""
+            texte: qui
         }
 
         MouseArea {

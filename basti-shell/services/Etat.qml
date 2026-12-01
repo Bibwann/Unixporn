@@ -2,7 +2,9 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
+import Quickshell.Bluetooth
 import Quickshell.Io
+import Quickshell.Networking
 
 Singleton {
     id: racine
@@ -11,11 +13,16 @@ Singleton {
     property bool personnaliser: false
     property bool cafeine: false
     property int cafeineMinutes: 0   // 0 = illimité, sinon durée choisie
+    property date cafeineFin
+    // l'heure de fin plutôt qu'un décompte : rien à redessiner chaque seconde
+    readonly property string cafeineTexte: !cafeine ? "Empêche la veille"
+        : cafeineMinutes > 0 ? "Jusqu'à " + Qt.formatTime(cafeineFin, "HH:mm") : "Sans limite"
 
     function activerCafeine(minutes) {
         cafeineMinutes = minutes || 0;
         cafeine = true;
         if (cafeineMinutes > 0) {
+            cafeineFin = new Date(Date.now() + cafeineMinutes * 60000);
             timerCafeine.interval = cafeineMinutes * 60000;
             timerCafeine.restart();
         } else {
@@ -49,6 +56,29 @@ Singleton {
         command: ["systemd-inhibit", "--what=idle:sleep", "--who=basti-shell", "--why=Mode Caféine", "sleep", "infinity"]
     }
 
+    // ——— mode avion : Wi-Fi et Bluetooth coupés ensemble, remis comme ils étaient ———
+    readonly property bool modeAvion: !Networking.wifiEnabled && !(Bluetooth.defaultAdapter?.enabled ?? false)
+    property var avantAvion: ({ "wifi": true, "bluetooth": true })
+
+    function basculerAvion() {
+        const adaptateur = Bluetooth.defaultAdapter;
+        const sortie = modeAvion;
+        if (!sortie)
+            avantAvion = { "wifi": Networking.wifiEnabled, "bluetooth": adaptateur?.enabled ?? false };
+        Networking.wifiEnabled = sortie && avantAvion.wifi;
+        if (adaptateur)
+            adaptateur.enabled = sortie && avantAvion.bluetooth;
+    }
+
+    // la vue d'ensemble de KWin, pas une copie
+    readonly property var commandeApercu: ["dbus-send", "--session", "--dest=org.kde.kglobalaccel", "--type=method_call",
+        "/component/kwin", "org.kde.kglobalaccel.Component.invokeShortcut", "string:Overview"]
+
+    function ouvrirApercu() {
+        fermer();
+        Quickshell.execDetached(commandeApercu);
+    }
+
     function ouvrirPersonnaliser() {
         panneau = "";
         personnaliser = true;
@@ -56,7 +86,20 @@ Singleton {
 
     property string ongletDemande: ""     // nom d'onglet de Personnaliser à montrer (IPC)
 
+    function ouvrirOnglet(nom) {
+        ongletDemande = nom;
+        personnaliser = true;
+    }
+
     function basculer(nom) {
+        if (nom === "copilot") {
+            const choix = Parametres.valeur("raccourcis.copilot");
+            if (choix === "apercu")
+                ouvrirApercu();
+            else if (choix !== "aucun")
+                basculer(choix);
+            return;
+        }
         if (nom === "personnaliser") {
             personnaliser = !personnaliser;
             panneau = "";
@@ -217,8 +260,9 @@ Singleton {
                 timerKwin.restart();
                 return;
             }
-            const r = Parametres.valeur("bordures.rayonFenetres");
-            const o = Parametres.valeur("bordures.ombreFenetres");
+            // entiers seulement : ces valeurs entrent dans une commande shell
+            const r = Math.round(Number(Parametres.valeur("bordures.rayonFenetres")) || 0);
+            const o = Math.round(Number(Parametres.valeur("bordures.ombreFenetres")) || 0);
             const c = Parametres.valeur("bordures.contourFenetres") ? 1 : 0;
             const k = "kwriteconfig6 --file kwinrc --group Round-Corners --key ";
             procKwin.command = ["bash", "-c", `${k}Size ${r}; ${k}InactiveCornerRadius ${r}; ${k}ShadowSize ${o}; ${k}OutlineThickness ${c}; `
@@ -251,8 +295,7 @@ Singleton {
         }
 
         function onglet(nom: string): void {
-            racine.ongletDemande = nom;
-            racine.personnaliser = true;
+            racine.ouvrirOnglet(nom);
         }
     }
 }

@@ -1,25 +1,23 @@
 import QtQuick
-import Quickshell.Io
+import qs.modules.bulles
 import qs.services
 
-// Détails sous les jauges : charge par cœur, mémoire, disque, durée d'allumage. Lu seulement tant que `actif`.
+// Détails sous les jauges : cœurs, mémoire, disque, applis les plus gourmandes. Valeurs lues par services/Mesures.qml.
 Column {
     id: racine
 
-    property bool actif: false
-    property var coeurs: []             // charge de 0 à 1 par cœur logique
-    property var precedent: []
-    property var lignes: ({})
+    spacing: 14
 
-    spacing: 8
-
-    function noter(cle, valeur) {
-        lignes = Object.assign({}, lignes, { [cle]: valeur });
+    property bool inscrit: false
+    function inscrire(oui) {
+        if (oui === inscrit)
+            return;
+        inscrit = oui;
+        Mesures.curieux += oui ? 1 : -1;
     }
-
-    function gio(kio) {
-        return (kio / 1048576).toFixed(1).replace(".", ",");
-    }
+    onVisibleChanged: inscrire(visible)
+    Component.onCompleted: inscrire(visible)
+    Component.onDestruction: inscrire(false)
 
     function duree(s) {
         const j = Math.floor(s / 86400);
@@ -28,140 +26,116 @@ Column {
         return (j > 0 ? j + " j " : "") + h + " h " + String(m).padStart(2, "0");
     }
 
-    onActifChanged: {
-        precedent = [];
-        if (actif)
-            disque.running = true;
-    }
-
-    FileView {
-        id: stat
-        path: racine.actif ? "/proc/stat" : ""
-        onLoaded: {
-            const mesures = text().split("\n").filter(l => /^cpu\d/.test(l)).map(l => {
-                const t = l.split(/\s+/).slice(1).map(Number);
-                return { "total": t.reduce((a, b) => a + b, 0), "repos": t[3] + t[4] };
-            });
-            if (racine.precedent.length === mesures.length)
-                racine.coeurs = mesures.map((m, i) => {
-                    const total = m.total - racine.precedent[i].total;
-                    return total > 0 ? Math.max(0, 1 - (m.repos - racine.precedent[i].repos) / total) : 0;
-                });
-            racine.precedent = mesures;
-        }
-    }
-
-    FileView {
-        id: memoire
-        path: racine.actif ? "/proc/meminfo" : ""
-        onLoaded: {
-            const v = {};
-            for (const l of text().split("\n")) {
-                const [cle, reste] = l.split(":");
-                v[cle] = parseInt(reste);
-            }
-            racine.noter("memoire", racine.gio(v.MemTotal - v.MemAvailable) + " / " + racine.gio(v.MemTotal) + " Gio");
-            racine.noter("echange", racine.gio(v.SwapTotal - v.SwapFree) + " / " + racine.gio(v.SwapTotal) + " Gio");
-        }
-    }
-
-    FileView {
-        id: allumage
-        path: racine.actif ? "/proc/uptime" : ""
-        onLoaded: racine.noter("allumage", racine.duree(parseFloat(text())))
-    }
-
-    FileView {
-        id: charge
-        path: racine.actif ? "/proc/loadavg" : ""
-        onLoaded: racine.noter("charge", text().split(" ").slice(0, 3).join("  ").replace(/\./g, ","))
-    }
-
-    Process {
-        id: disque
-        command: ["df", "--output=used,size", "-k", "/home"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const [pris, total] = text.trim().split("\n").pop().trim().split(/\s+/).map(Number);
-                if (total > 0)
-                    racine.noter("disque", racine.gio(pris) + " / " + racine.gio(total) + " Gio");
-            }
-        }
-    }
-
-    Timer {
-        interval: 1000
-        repeat: true
-        running: racine.actif
-        onTriggered: {
-            stat.reload();
-            memoire.reload();
-            allumage.reload();
-            charge.reload();
-        }
-    }
-
     // une barre par cœur
     Row {
         width: parent.width
-        height: 36
+        height: 34
         spacing: 3
 
         Repeater {
-            model: racine.coeurs.length
+            model: Mesures.coeurs.length
 
             Rectangle {
                 required property int index
+                readonly property real charge: Mesures.coeurs[index] ?? 0
 
-                width: (parent.width - (racine.coeurs.length - 1) * 3) / racine.coeurs.length
+                width: (parent.width - (Mesures.coeurs.length - 1) * 3) / Mesures.coeurs.length
                 height: parent.height
-                radius: 2
+                radius: width / 2
                 color: Theme.surfaceContainerHighest
 
                 Rectangle {
                     anchors.bottom: parent.bottom
                     width: parent.width
-                    height: Math.max(2, parent.height * (racine.coeurs[parent.index] ?? 0))
-                    radius: 2
-                    color: Theme.primary
+                    height: Math.max(width, parent.height * parent.charge)
+                    radius: width / 2
+                    color: parent.charge > 0.85 ? Theme.error : Theme.primary
                 }
             }
         }
     }
 
+    Mesure {
+        width: parent.width
+        nom: "Mémoire" + (Mesures.memoire.echange > 524288 ? "  (+ " + Mesures.gio(Mesures.memoire.echange) + " Gio en swap)" : "")
+        valeur: Mesures.gio(Mesures.memoire.pris) + " / " + Mesures.gio(Mesures.memoire.total) + " Gio"
+        part: Mesures.memoire.total > 0 ? Mesures.memoire.pris / Mesures.memoire.total : 0
+        couleur: Theme.secondary
+    }
+
+    Mesure {
+        width: parent.width
+        nom: "Disque"
+        valeur: Mesures.gio(Mesures.stockage.total - Mesures.stockage.pris) + " Gio libres"
+        part: Mesures.stockage.total > 0 ? Mesures.stockage.pris / Mesures.stockage.total : 0
+        couleur: Theme.tertiary
+    }
+
+    Item {
+        width: parent.width
+        height: 22
+
+        Text {
+            anchors.verticalCenter: parent.verticalCenter
+            text: "Disque et appli gourmande en bulles"
+            color: Theme.outline
+            font.family: Theme.policeTexte
+            font.pixelSize: Theme.px(10)
+            renderType: Text.NativeRendering
+        }
+        Row {
+            anchors.right: parent.right
+            spacing: 6
+            Repeater {
+                model: [{ "t": "disque", "i": "hard_drive" }, { "t": "gourmande", "i": "apps" }]
+                BoutonCarte {
+                    required property var modelData
+                    width: 22
+                    height: 22
+                    radius: 11
+                    taille: 13
+                    montre: true
+                    enfonce: Flottants.bulles.indexOf(modelData.t) >= 0
+                    icone: modelData.i
+                    onClique: Flottants.basculerBulle(modelData.t)
+                }
+            }
+        }
+    }
+
+    Text {
+        visible: Mesures.gourmandes.length > 0
+        textFormat: Text.PlainText
+        text: "Les plus gourmandes"
+        color: Theme.texteSecondaire
+        font.family: Theme.policeTexte
+        font.pixelSize: Theme.px(11)
+        font.weight: Font.Medium
+        renderType: Text.NativeRendering
+    }
+
     Repeater {
-        model: [
-            { "cle": "memoire", "nom": "Mémoire" },
-            { "cle": "echange", "nom": "Swap" },
-            { "cle": "disque", "nom": "Disque (/home)" },
-            { "cle": "charge", "nom": "Charge (1, 5, 15 min)" },
-            { "cle": "allumage", "nom": "Allumé depuis" }
-        ]
+        model: Mesures.gourmandes
 
-        Item {
-            id: ligne
-
+        Mesure {
             required property var modelData
 
             width: racine.width
-            height: nom.implicitHeight
-
-            Text {
-                id: nom
-                text: ligne.modelData.nom
-                color: Theme.texteSecondaire
-                font.family: Theme.policeTexte
-                font.pixelSize: Theme.px(12)
-                renderType: Text.NativeRendering
-            }
-            Text {
-                anchors.right: parent.right
-                text: racine.lignes[ligne.modelData.cle] ?? "…"
-                color: Theme.texte
-                font.family: Theme.policeTexte
-                font.pixelSize: Theme.px(12)
-                renderType: Text.NativeRendering
-            }
+            nom: modelData.nom
+            valeur: Mesures.gio(modelData.kio) + " Gio"
+            part: Mesures.gourmandes.length > 0 ? modelData.kio / Mesures.gourmandes[0].kio : 0
         }
+    }
+
+    Text {
+        width: parent.width
+        horizontalAlignment: Text.AlignHCenter
+        visible: Mesures.allumage > 0
+        textFormat: Text.PlainText
+        text: "Allumé depuis " + racine.duree(Mesures.allumage)
+        color: Theme.outline
+        font.family: Theme.policeTexte
+        font.pixelSize: Theme.px(11)
+        renderType: Text.NativeRendering
     }
 }

@@ -36,6 +36,7 @@ CadrePanneau {
 
             CarteHorloge {
                 id: horloge
+                bulle: "heure"
                 Layout.fillWidth: true
                 Layout.row: Parametres.rang("tableau", "horloge")
                 visible: Parametres.montre("tableau", "horloge")
@@ -43,6 +44,7 @@ CadrePanneau {
 
             CarteLecteur {
                 id: lecteur
+                bulle: "lecture"
                 Layout.fillWidth: true
                 Layout.row: Parametres.rang("tableau", "lecteur")
                 visible: Parametres.montre("tableau", "lecteur") && aLecteur
@@ -50,6 +52,7 @@ CadrePanneau {
 
             CarteCalendrier {
                 id: calendrier
+                bulle: "calendrier"
                 Layout.fillWidth: true
                 Layout.row: Parametres.rang("tableau", "calendrier")
                 visible: Parametres.montre("tableau", "calendrier")

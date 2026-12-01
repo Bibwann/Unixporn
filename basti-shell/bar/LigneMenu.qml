@@ -50,6 +50,7 @@ Item {
             id: pictogramme
             x: Theme.espaceMoyen
             anchors.verticalCenter: parent.verticalCenter
+            textFormat: Text.PlainText
             text: racine.confirme ? "warning" : (racine.entree.icone ?? "")
             color: racine.couleurTexte
             font.family: Theme.policeIcones
@@ -66,6 +67,7 @@ Item {
             anchors.leftMargin: Theme.espaceMoyen
             anchors.right: fin.left
             anchors.verticalCenter: parent.verticalCenter
+            textFormat: Text.PlainText
             text: racine.confirme ? "Confirmer : " + (racine.entree.texte ?? "").toLowerCase() : (racine.entree.texte ?? "")
             elide: Text.ElideRight
             color: racine.couleurTexte
@@ -79,6 +81,7 @@ Item {
             anchors.right: parent.right
             anchors.rightMargin: Theme.espaceMoyen
             anchors.verticalCenter: parent.verticalCenter
+            textFormat: Text.PlainText
             text: racine.entree.sous ? "chevron_right" : (racine.entree.coche ? "check" : "")
             color: Theme.texteSecondaire
             font.family: Theme.policeIcones
@@ -148,6 +151,7 @@ Item {
                         id: iconeSous
                         x: Theme.espaceMoyen + 14
                         anchors.verticalCenter: parent.verticalCenter
+                        textFormat: Text.PlainText
                         text: sousLigne.modelData.icone ?? ""
                         color: Theme.texte
                         font.family: Theme.policeIcones
@@ -157,6 +161,7 @@ Item {
                         anchors.left: iconeSous.right
                         anchors.leftMargin: Theme.espaceMoyen
                         anchors.verticalCenter: parent.verticalCenter
+                        textFormat: Text.PlainText
                         text: sousLigne.modelData.texte
                         color: Theme.texte
                         font.family: Theme.policeTexte
@@ -167,6 +172,7 @@ Item {
                         anchors.right: parent.right
                         anchors.rightMargin: Theme.espaceMoyen
                         anchors.verticalCenter: parent.verticalCenter
+                        textFormat: Text.PlainText
                         text: sousLigne.modelData.coche ? "check" : ""
                         color: Theme.texteSecondaire
                         font.family: Theme.policeIcones

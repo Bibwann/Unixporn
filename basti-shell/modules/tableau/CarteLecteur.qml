@@ -223,6 +223,7 @@ Carte {
 
             Text {
                 width: parent.width / 2
+                textFormat: Text.PlainText
                 text: racine.lecteur ? racine.formater(racine.lecteur.position) : ""
                 color: Theme.outline
                 font.family: Theme.policeTexte
@@ -233,6 +234,7 @@ Carte {
             Text {
                 width: parent.width / 2
                 horizontalAlignment: Text.AlignRight
+                textFormat: Text.PlainText
                 text: racine.lecteur ? racine.formater(racine.lecteur.length) : ""
                 color: Theme.outline
                 font.family: Theme.policeTexte

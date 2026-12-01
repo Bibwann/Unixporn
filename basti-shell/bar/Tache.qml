@@ -17,6 +17,8 @@ Item {
     required property bool pleinEcran
     required property bool tous
     required property int pid
+    required property bool ferme        // appli épinglée sans fenêtre sur ce bureau
+    required property string epingle    // son identifiant épinglé, "" sinon
 
     property var menu
 
@@ -29,7 +31,44 @@ Item {
     readonly property var fenetreBrute: ({ "appli": appli, "classe": classe })
     readonly property bool menuOuvert: menu !== undefined && menu !== null && menu.ouvert && menu.cible === racine
 
+    // une fenêtre sur un autre bureau est rappelée ; sinon l'appli est lancée
+    function ouvrirEpinglee() {
+        const e = Adaptatif.appliEpinglee(epingle);
+        if (!e)
+            return;
+        const ailleurs = Kwin.fenetres.find(w => Adaptatif.memeAppli(w, e));
+        if (ailleurs) {
+            Kwin.activer(ailleurs.id);
+            return;
+        }
+        Etat.lancerEntree(e);
+        attente.restart();
+    }
+
+    function entreesEpingle(e) {
+        const id = racine.epingle || e?.id;
+        if (!id)
+            return [];
+        if (!racine.epingle)
+            return [{ "icone": "keep", "texte": "Épingler à la barre", "action": () => Parametres.epingler(id, true) }];
+        return [
+            { "icone": "keep_off", "texte": "Désépingler", "action": () => Parametres.epingler(id, false) },
+            { "icone": "chevron_left", "texte": "Avancer", "action": () => Parametres.deplacerEpingle(id, -1) },
+            { "icone": "chevron_right", "texte": "Reculer", "action": () => Parametres.deplacerEpingle(id, 1) }
+        ];
+    }
+
+    function montrerMenu(l) {
+        racine.menu.cible = racine;
+        racine.menu.ouvrir(racine, l, 0, racine.height + 4);
+    }
+
     function ouvrirMenu() {
+        if (ferme) {
+            montrerMenu([{ "icone": "open_in_new", "texte": "Ouvrir", "action": () => ouvrirEpinglee() }, { "sep": true }]
+                .concat(entreesEpingle(null)));
+            return;
+        }
         const f = Kwin.fenetres.find(w => w.id === racine.ident);
         if (!f)
             return;
@@ -37,6 +76,7 @@ Item {
         const l = [];
         if (e) {
             l.push({ "icone": "add_box", "texte": "Nouvelle fenêtre", "action": () => Etat.lancerEntree(e) });
+            l.push(...entreesEpingle(e));
             l.push({ "sep": true });
         }
         l.push({
@@ -65,8 +105,7 @@ Item {
         l.push({ "sep": true });
         l.push({ "icone": "close", "texte": "Fermer", "action": () => Kwin.fermer(f.id) });
         l.push({ "icone": "dangerous", "texte": "Forcer la fermeture", "danger": true, "confirmer": true, "action": () => Kwin.tuer(f.pid) });
-        racine.menu.cible = racine;
-        racine.menu.ouvrir(racine, l, 0, racine.height + 4);
+        montrerMenu(l);
     }
 
     function cheminIcone() {
@@ -100,7 +139,15 @@ Item {
         cache: false    // voir Adaptatif.icone
         sourceSize: Qt.size(racine.tailleIcone * 2, racine.tailleIcone * 2)
         source: racine.cheminIcone()
-        opacity: racine.reduite ? 0.4 : 1
+        opacity: racine.reduite ? 0.4 : racine.ferme ? 0.72 : 1
+        // en cours de lancement : l'icône sautille, dix secondes au plus
+        transform: Translate { id: saut }
+        SequentialAnimation {
+            id: attente
+            loops: 14
+            NumberAnimation { target: saut; property: "y"; to: -6; duration: 240; easing.type: Easing.OutQuad }
+            NumberAnimation { target: saut; property: "y"; to: 0; duration: 420; easing.type: Easing.OutBounce }
+        }
         scale: zone.pressed ? 0.88 : (zone.containsMouse && Theme.niveauAnim >= 3 ? 1.22 : 1)
         transformOrigin: Item.Bottom
 
@@ -122,7 +169,10 @@ Item {
         onClicked: mouse => {
             if (mouse.button === Qt.RightButton)
                 racine.ouvrirMenu();
-            else if (mouse.button === Qt.MiddleButton)
+            else if (racine.ferme) {
+                if (mouse.button === Qt.LeftButton)
+                    racine.ouvrirEpinglee();
+            } else if (mouse.button === Qt.MiddleButton)
                 Kwin.fermer(racine.ident);
             else if (racine.active)
                 Kwin.reduire(racine.ident);

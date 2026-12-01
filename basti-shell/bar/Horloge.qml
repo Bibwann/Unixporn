@@ -49,6 +49,7 @@ Item {
         Text {
             anchors.verticalCenter: parent.verticalCenter
             visible: racine.modeDate !== "aucune"
+            textFormat: Text.PlainText
             text: racine.modeDate === "aucune" ? "" : Qt.locale("fr_FR").toString(horloge.date, racine.modeDate === "longue" ? "dddd d MMMM" : "ddd d MMM") + "   "
             color: racine.actif ? Theme.surPrimaryContainer : Theme.texte
             font.family: Theme.policeTexte

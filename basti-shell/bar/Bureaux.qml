@@ -201,6 +201,7 @@ Item {
                 Text {
                     anchors.centerIn: parent
                     visible: racine.style === "chiffres"
+                    textFormat: Text.PlainText
                     text: pastille.index + 1
                     opacity: Math.min(1, Math.max(0, pastille.vivantPresence))
                     color: (zone.containsMouse || pastille.menuOuvert) ? Theme.texte : Theme.texteSecondaire
@@ -278,6 +279,7 @@ Item {
 
         Text {
             anchors.centerIn: parent
+            textFormat: Text.PlainText
             text: racine.indexActif + 1
             color: Theme.surPrimary
             font.family: Theme.policeTexte

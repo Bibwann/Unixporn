@@ -25,6 +25,7 @@ Rectangle {
         id: libelle
 
         anchors.centerIn: parent
+        textFormat: Text.PlainText
         text: racine.texte
         color: racine.accent ? Theme.surPrimary : Theme.texte
         font.family: Theme.policeTexte

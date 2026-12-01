@@ -76,6 +76,7 @@ CadrePanneau {
 
                         Text {
                             anchors.centerIn: parent
+                            textFormat: Text.PlainText
                             text: modelData + " s"
                             color: actif ? Theme.surPrimaryContainer : Theme.texteSecondaire
                             font.family: Theme.policeTexte
@@ -125,6 +126,7 @@ CadrePanneau {
                         spacing: 10
 
                         Text {
+                            textFormat: Text.PlainText
                             text: modelData.icone
                             color: maMode.containsMouse ? Theme.surPrimaryContainer : Theme.primary
                             font.family: Theme.policeIcones
@@ -136,6 +138,7 @@ CadrePanneau {
                             spacing: 1
 
                             Text {
+                                textFormat: Text.PlainText
                                 text: modelData.nom
                                 color: maMode.containsMouse ? Theme.surPrimaryContainer : Theme.texte
                                 font.family: Theme.policeTexte
@@ -145,6 +148,7 @@ CadrePanneau {
                             }
 
                             Text {
+                                textFormat: Text.PlainText
                                 text: modelData.desc
                                 color: maMode.containsMouse ? Qt.alpha(Theme.surPrimaryContainer, 0.8) : Theme.texteSecondaire
                                 font.family: Theme.policeTexte

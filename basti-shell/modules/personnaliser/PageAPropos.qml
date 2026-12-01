@@ -22,6 +22,7 @@ Page {
         titre: "basti-shell"
         description: "Shell Quickshell par-dessus KWin."
         Text {
+            textFormat: Text.PlainText
             text: racine.version
             color: Theme.primary
             font.family: "monospace"

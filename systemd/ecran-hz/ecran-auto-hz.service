@@ -1,6 +1,6 @@
 [Unit]
 Description=Fréquence de l'écran selon la batterie et le profil d'énergie
-After=graphical-session.target
+After=graphical-session.target plasma-kwin_wayland.service
 
 [Service]
 # écran interne et ses deux modes, tels que « kscreen-doctor -o » les nomme

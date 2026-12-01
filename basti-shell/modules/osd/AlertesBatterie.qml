@@ -50,6 +50,33 @@ Scope {
         }
     }
 
+    // une alerte par appareil, réarmée quand il repasse au-dessus du seuil
+    Instantiator {
+        model: Batterie.peripheriques
+
+        delegate: QtObject {
+            id: appareil
+            required property var modelData
+            property bool signale: false
+            readonly property int pct: Math.round(modelData.percentage * 100)
+
+            function surveiller() {
+                const bas = Parametres.valeur("energie.seuilBas");
+                if (pct > bas + 3)
+                    signale = false;
+                if (signale || pct <= 0 || pct > bas || !Parametres.valeur("energie.alertes")
+                        || modelData.state === UPowerDeviceState.Charging)
+                    return;
+                signale = true;
+                Quickshell.execDetached(["notify-send", "-a", "Batterie", "-i", "battery-low",
+                    (modelData.model || "Périphérique") + " : " + pct + " %", "Pense à le recharger."]);
+            }
+
+            onPctChanged: surveiller()
+            Component.onCompleted: surveiller()
+        }
+    }
+
     Component.onCompleted: verifier()
 
     Connections {

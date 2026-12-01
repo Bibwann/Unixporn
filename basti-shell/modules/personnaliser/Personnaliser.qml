@@ -10,26 +10,40 @@ FloatingWindow {
     readonly property bool generation: Etat.generationPalette
     property bool confirmation: false
 
+    // rangés par zone de l'écran ; `groupe` ouvre une rubrique, `cle` est le nom demandé par Etat.ongletDemande
     readonly property var onglets: [
-        { "icone": "palette", "nom": "Couleurs", "page": "PageCouleurs.qml" },
-        { "icone": "wallpaper", "nom": "Fond", "page": "PageFond.qml" },
-        { "icone": "toolbar", "nom": "Barre", "page": "PageBarre.qml" },
-        { "icone": "desktop_windows", "nom": "Bureaux", "page": "PageBureaux.qml" },
-        { "icone": "web_asset", "nom": "Panneaux", "page": "PagePanneaux.qml" },
-        { "icone": "rounded_corner", "nom": "Bordures", "page": "PageBordures.qml" },
-        { "icone": "animation", "nom": "Animations", "page": "PageAnimations.qml" },
-        { "icone": "text_fields", "nom": "Police", "page": "PagePolice.qml" },
-        { "icone": "dashboard_customize", "nom": "Avancé", "page": "PageAvance.qml" },
-        { "icone": "tune", "nom": "Système", "page": "PageSysteme.qml" },
-        { "icone": "info", "nom": "À propos", "page": "PageAPropos.qml" }
+        { "groupe": "Apparence", "icone": "wallpaper", "cle": "Fond", "nom": "Fond d'écran", "page": "PageFond.qml" },
+        { "icone": "palette", "cle": "Couleurs", "nom": "Couleurs et police", "page": "PageCouleurs.qml" },
+        { "icone": "rounded_corner", "cle": "Bordures", "nom": "Fenêtres et bordures", "page": "PageBordures.qml" },
+        { "groupe": "Bureau", "icone": "toolbar", "cle": "Barre", "nom": "Barre", "page": "PageBarre.qml" },
+        { "icone": "bubble_chart", "cle": "Bulles", "nom": "Bulles et widgets", "page": "PageBulles.qml" },
+        { "icone": "web_asset", "cle": "Panneaux", "nom": "Panneaux", "page": "PagePanneaux.qml" },
+        { "icone": "desktop_windows", "cle": "Bureaux", "nom": "Bureaux virtuels", "page": "PageBureaux.qml" },
+        { "groupe": "Mouvement", "icone": "animation", "cle": "Animations", "nom": "Animations", "page": "PageAnimations.qml" },
+        { "groupe": "Ordinateur", "icone": "tune", "cle": "Système", "nom": "Système", "page": "PageSysteme.qml" },
+        { "icone": "dashboard_customize", "cle": "Avancé", "nom": "Disposition avancée", "page": "PageAvance.qml" },
+        { "icone": "info", "cle": "À propos", "nom": "À propos", "page": "PageAPropos.qml" }
     ]
+
+    // haut de chaque ligne de la barre latérale, titres de rubrique compris
+    readonly property var hauteurs: {
+        let y = 6;
+        return onglets.map(o => {
+            if (o.groupe)
+                y += 26;
+            const ici = y;
+            y += pas;
+            return ici;
+        });
+    }
+    readonly property int pas: 40
 
     title: "basti-shell — Personnaliser"
     visible: Etat.personnaliser
     color: Theme.surface
     implicitWidth: 900
-    implicitHeight: 620
-    minimumSize: Qt.size(720, 480)
+    implicitHeight: 640
+    minimumSize: Qt.size(720, 580)
 
     onClosed: Etat.personnaliser = false
 
@@ -49,7 +63,7 @@ FloatingWindow {
     }
 
     function montrerDemande() {
-        const i = onglets.findIndex(o => o.nom === Etat.ongletDemande);
+        const i = onglets.findIndex(o => o.cle === Etat.ongletDemande);
         if (i >= 0)
             allerA(i);
     }
@@ -99,7 +113,7 @@ FloatingWindow {
         Rectangle {
             id: barreLaterale
 
-            width: 210
+            width: 230
             height: parent.height
             color: Theme.surfaceContainerLow
 
@@ -107,9 +121,9 @@ FloatingWindow {
                 id: indicateur
 
                 x: 12
-                y: 12 + racine.onglet * 46
+                y: racine.hauteurs[racine.onglet]
                 width: parent.width - 24
-                height: 40
+                height: racine.pas - 4
                 radius: Theme.rayonMoyen
                 color: Theme.primaryContainer
 
@@ -129,9 +143,22 @@ FloatingWindow {
                     readonly property bool actif: racine.onglet === index
 
                     x: 12
-                    y: 12 + index * 46
+                    y: racine.hauteurs[index]
                     width: barreLaterale.width - 24
-                    height: 40
+                    height: racine.pas - 4
+
+                    Text {
+                        visible: !!ligne.modelData.groupe
+                        x: 14
+                        y: -20
+                        textFormat: Text.PlainText
+                        text: (ligne.modelData.groupe ?? "").toUpperCase()
+                        color: Theme.outline
+                        font.family: Theme.policeTexte
+                        font.pixelSize: Theme.px(10)
+                        font.letterSpacing: 1.2
+                        renderType: Text.NativeRendering
+                    }
 
                     Rectangle {
                         anchors.fill: parent
@@ -154,6 +181,7 @@ FloatingWindow {
                         }
 
                         Text {
+                            textFormat: Text.PlainText
                             text: ligne.modelData.icone
                             color: ligne.actif ? Theme.surPrimaryContainer : Theme.texteSecondaire
                             font.family: Theme.policeIcones
@@ -166,6 +194,7 @@ FloatingWindow {
                         }
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
+                            textFormat: Text.PlainText
                             text: ligne.modelData.nom
                             color: ligne.actif ? Theme.surPrimaryContainer : Theme.texte
                             font.family: Theme.policeTexte

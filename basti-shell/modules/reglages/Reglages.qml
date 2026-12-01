@@ -9,8 +9,10 @@ import Quickshell.Networking
 import Quickshell.Services.Pipewire
 import Quickshell.Services.UPower
 import qs.services
+import qs.modules.bulles
 import qs.modules.notifications
 import qs.modules.panneau
+import qs.modules.personnaliser
 
 PanelWindow {
     id: racine
@@ -23,14 +25,12 @@ PanelWindow {
     property string erreurWifi: ""
     property bool afficherMdp: false
     property string confirmerOubliWifi: ""
-    property string confirmerOubliBt: ""
 
     Timer {
         id: resetConfirmerOubli
         interval: 3000
         onTriggered: {
             racine.confirmerOubliWifi = "";
-            racine.confirmerOubliBt = "";
         }
     }
 
@@ -484,6 +484,7 @@ PanelWindow {
                         Layout.fillWidth: true
                         opacity: racine.etape(racine.rang("son"))
                         transform: Translate { y: (1 - racine.etape(racine.rang("son"))) * 14 }
+                        bulle: "volume"
                         icone: racine.sortie?.audio?.muted ? "volume_off" : ((racine.sortie?.audio?.volume ?? 0) < 0.4 ? "volume_down" : "volume_up")
                         valeur: racine.sortie?.audio?.volume ?? 0
                         grise: racine.sortie?.audio?.muted ?? false
@@ -547,6 +548,7 @@ PanelWindow {
                                         spacing: 8
 
                                         Text {
+                                            textFormat: Text.PlainText
                                             text: estActif ? "check_circle" : "speaker"
                                             color: estActif ? Theme.surPrimaryContainer : Theme.texteSecondaire
                                             font.family: Theme.policeIcones
@@ -591,6 +593,7 @@ PanelWindow {
                                 Layout.fillWidth: true
                                 implicitHeight: 36
                                 visible: racine.micro !== null && racine.micro.audio !== null
+                                bulle: "micro"
                                 icone: racine.micro?.audio?.muted ? "mic_off" : "mic"
                                 valeur: racine.micro?.audio?.volume ?? 0
                                 grise: racine.micro?.audio?.muted ?? false
@@ -690,6 +693,7 @@ PanelWindow {
 
                     // --- LUMINOSITÉ ---
                     Curseur {
+                        bulle: "luminosite"
                         Layout.row: racine.rang("luminosite") * 3
                         Layout.fillWidth: true
                         visible: racine.montre("luminosite") && (racine.aLuminosite)
@@ -722,6 +726,7 @@ PanelWindow {
                             Layout.fillWidth: true
                             Layout.preferredWidth: 1
                             icone: Networking.wifiEnabled ? "wifi" : "wifi_off"
+                            bulle: "wifi"
                             etiquette: "Wi-Fi"
                             sousTitre: racine.ssidConnecte
                             active: Networking.wifiEnabled
@@ -736,6 +741,7 @@ PanelWindow {
                             Layout.fillWidth: true
                             Layout.preferredWidth: 1
                             icone: racine.adaptateur?.enabled ? "bluetooth" : "bluetooth_disabled"
+                            bulle: "bluetooth"
                             etiquette: "Bluetooth"
                             sousTitre: racine.sousTitreBt
                             active: racine.adaptateur?.enabled ?? false
@@ -751,6 +757,7 @@ PanelWindow {
                             Layout.fillWidth: true
                             Layout.preferredWidth: 1
                             icone: Notifs.nePasDeranger ? "notifications_off" : "notifications"
+                            bulle: "silence"
                             etiquette: "Ne pas déranger"
                             sousTitre: Notifs.nePasDeranger ? "Activé" : "Désactivé"
                             active: Notifs.nePasDeranger
@@ -770,6 +777,55 @@ PanelWindow {
                             onClique: racine.definirNuit(!racine.modeNuit)
                             onMenu: racine.ouvrirKcm("kcm_nightlight")
                             onClicDroit: racine.ouvrirKcm("kcm_nightlight")
+                        }
+
+                        Tuile {
+                            Layout.fillWidth: true
+                            Layout.preferredWidth: 1
+                            visible: Parametres.valeur("reglagesRapides.cafeine")
+                            icone: "coffee"
+                            bulle: "cafeine"
+                            etiquette: "Caféine"
+                            sousTitre: Etat.cafeineTexte
+                            active: Etat.cafeine
+                            aMenu: true
+                            ouvert: racine.sousMenu === "cafeine"
+                            onClique: Etat.basculerCafeine()
+                            onMenu: racine.basculerSousMenu("cafeine")
+                        }
+
+                        Tuile {
+                            Layout.fillWidth: true
+                            Layout.preferredWidth: 1
+                            visible: Parametres.valeur("reglagesRapides.avion")
+                            icone: "flight"
+                            bulle: "avion"
+                            etiquette: "Mode avion"
+                            sousTitre: Etat.modeAvion ? "Activé" : "Désactivé"
+                            active: Etat.modeAvion
+                            onClique: Etat.basculerAvion()
+                        }
+                    }
+
+                    // --- SOUS-MENU CAFÉINE ---
+                    Rectangle {
+                        Layout.row: racine.rang("tuiles") * 3 + 1
+                        Layout.fillWidth: true
+                        visible: racine.montre("tuiles") && racine.sousMenu === "cafeine"
+                        implicitHeight: dureesCafeine.implicitHeight + 20
+                        radius: Theme.rayonMoyen
+                        color: Theme.surfaceContainer
+                        border.width: 1
+                        border.color: Theme.outlineVariant
+
+                        Segments {
+                            id: dureesCafeine
+                            x: 10
+                            y: 10
+                            largeurMax: parent.width - 20
+                            modele: [{ "v": 0, "t": "Sans limite" }, { "v": 30, "t": "30 min" }, { "v": 60, "t": "1 h" }, { "v": 120, "t": "2 h" }]
+                            valeur: Etat.cafeine ? Etat.cafeineMinutes : -1
+                            onChoisi: v => Etat.activerCafeine(v)
                         }
                     }
 
@@ -791,6 +847,7 @@ PanelWindow {
                             spacing: 6
 
                             Text {
+                                textFormat: Text.PlainText
                                 text: Networking.wifiEnabled ? "Réseaux Wi-Fi" : "Wi-Fi désactivé"
                                 color: Theme.texteSecondaire
                                 font.family: Theme.policeTexte
@@ -810,6 +867,7 @@ PanelWindow {
                                     id: txtErrWifi
                                     anchors.fill: parent
                                     anchors.margins: 6
+                                    textFormat: Text.PlainText
                                     text: racine.erreurWifi
                                     color: Theme.surErrorContainer
                                     font.family: Theme.policeTexte
@@ -894,6 +952,7 @@ PanelWindow {
 
                                                 Text {
                                                     anchors.centerIn: parent
+                                                    textFormat: Text.PlainText
                                                     text: racine.afficherMdp ? "visibility_off" : "visibility"
                                                     color: Theme.texteSecondaire
                                                     font.family: Theme.policeIcones
@@ -1017,6 +1076,7 @@ PanelWindow {
                                                 spacing: 8
 
                                                 Text {
+                                                    textFormat: Text.PlainText
                                                     text: racine.iconeSignal(modelData.signalStrength)
                                                     color: modelData.connected ? Theme.surPrimaryContainer : Theme.texteSecondaire
                                                     font.family: Theme.policeIcones
@@ -1045,6 +1105,7 @@ PanelWindow {
 
                                                 Text {
                                                     visible: modelData.connected || modelData.stateChanging
+                                                    textFormat: Text.PlainText
                                                     text: modelData.stateChanging ? "…" : "Connecté"
                                                     color: modelData.connected ? Theme.surPrimaryContainer : Theme.texteSecondaire
                                                     font.family: Theme.policeTexte
@@ -1060,6 +1121,7 @@ PanelWindow {
 
                                                     Text {
                                                         anchors.centerIn: parent
+                                                        textFormat: Text.PlainText
                                                         text: parent.enConf ? "Oublier ?" : "delete_outline"
                                                         color: parent.enConf || maOublier.containsMouse ? Theme.error : (modelData.connected ? Theme.surPrimaryContainer : Theme.texteSecondaire)
                                                         font.family: parent.enConf ? Theme.policeTexte : Theme.policeIcones
@@ -1152,6 +1214,7 @@ PanelWindow {
                             spacing: 6
 
                             Text {
+                                textFormat: Text.PlainText
                                 text: racine.adaptateur?.enabled ? "Appareils Bluetooth" : "Bluetooth désactivé"
                                 color: Theme.texteSecondaire
                                 font.family: Theme.policeTexte
@@ -1179,6 +1242,7 @@ PanelWindow {
                                         spacing: 8
 
                                         Text {
+                                            textFormat: Text.PlainText
                                             text: modelData.connected ? "bluetooth_connected" : "bluetooth"
                                             color: modelData.connected ? Theme.surPrimaryContainer : Theme.texteSecondaire
                                             font.family: Theme.policeIcones
@@ -1199,6 +1263,7 @@ PanelWindow {
 
                                         Text {
                                             visible: modelData.batteryAvailable
+                                            textFormat: Text.PlainText
                                             text: Math.round(modelData.battery * 100) + " %"
                                             color: modelData.connected ? Theme.surPrimaryContainer : Theme.texteSecondaire
                                             font.family: Theme.policeTexte
@@ -1305,6 +1370,7 @@ PanelWindow {
                             spacing: 8
 
                             Text {
+                                textFormat: Text.PlainText
                                 text: racine.batterie?.state === UPowerDeviceState.Charging ? "battery_charging_full" : "battery_full"
                                 color: racine.sousMenu === "batterie" ? Theme.surPrimaryContainer : Theme.primary
                                 font.family: Theme.policeIcones
@@ -1313,6 +1379,7 @@ PanelWindow {
 
                             Text {
                                 Layout.fillWidth: true
+                                textFormat: Text.PlainText
                                 text: racine.texteBatterie()
                                 color: racine.sousMenu === "batterie" ? Theme.surPrimaryContainer : Theme.texte
                                 font.family: Theme.policeTexte
@@ -1323,6 +1390,7 @@ PanelWindow {
                             }
 
                             Text {
+                                textFormat: Text.PlainText
                                 text: racine.nomProfil(PowerProfiles.profile)
                                 color: racine.sousMenu === "batterie" ? Qt.alpha(Theme.surPrimaryContainer, 0.85) : Theme.texteSecondaire
                                 font.family: Theme.policeTexte
@@ -1354,6 +1422,65 @@ PanelWindow {
                                     racine.ouvrirKcm("kcm_powerdevilprofilesconfig");
                                 else
                                     racine.basculerSousMenu("batterie");
+                            }
+                        }
+                    }
+
+                    // --- BATTERIE DES PÉRIPHÉRIQUES ---
+                    Column {
+                        Layout.row: racine.rang("batterie") * 3 + 2
+                        Layout.fillWidth: true
+                        visible: racine.montre("batterie") && Parametres.valeur("reglagesRapides.peripheriques") && Batterie.peripheriques.length > 0
+                        opacity: racine.etape(racine.rang("batterie"))
+                        spacing: 4
+
+                        Repeater {
+                            model: Batterie.peripheriques
+
+                            Item {
+                                id: appareil
+                                required property var modelData
+                                width: parent.width
+                                height: 32
+
+                                Rectangle {
+                                    anchors.fill: parent
+                                    radius: Theme.rayonMoyen
+                                    color: Theme.surfaceContainerHigh
+                                }
+                                RowLayout {
+                                    anchors.fill: parent
+                                    anchors.leftMargin: 12
+                                    anchors.rightMargin: 12
+                                    spacing: 8
+
+                                    Text {
+                                        textFormat: Text.PlainText
+                                        text: Batterie.iconesPeripherique[appareil.modelData.type] ?? "devices_other"
+                                        color: Theme.primary
+                                        font.family: Theme.policeIcones
+                                        font.pixelSize: Theme.px(17)
+                                    }
+                                    Text {
+                                        Layout.fillWidth: true
+                                        textFormat: Text.PlainText
+                                        text: appareil.modelData.model || "Périphérique"
+                                        elide: Text.ElideRight
+                                        color: Theme.texte
+                                        font.family: Theme.policeTexte
+                                        font.pixelSize: Theme.px(12)
+                                        renderType: Text.NativeRendering
+                                    }
+                                    Text {
+                                        textFormat: Text.PlainText
+                                        text: Math.round(appareil.modelData.percentage * 100) + " %"
+                                        color: Theme.texteSecondaire
+                                        font.family: Theme.policeTexte
+                                        font.pixelSize: Theme.px(12)
+                                        renderType: Text.NativeRendering
+                                    }
+                                }
+                                PastilleBulle { type: "souris"; visible: appareil.modelData === Batterie.peripheriques[0] }
                             }
                         }
                     }
@@ -1415,6 +1542,7 @@ PanelWindow {
 
                                             Text {
                                                 anchors.verticalCenter: parent.verticalCenter
+                                                textFormat: Text.PlainText
                                                 text: modelData.icone
                                                 color: choisi ? Theme.surPrimaryContainer : Theme.texteSecondaire
                                                 font.family: Theme.policeIcones
@@ -1422,6 +1550,7 @@ PanelWindow {
                                             }
                                             Text {
                                                 anchors.verticalCenter: parent.verticalCenter
+                                                textFormat: Text.PlainText
                                                 text: modelData.nom
                                                 color: choisi ? Theme.surPrimaryContainer : Theme.texte
                                                 font.family: Theme.policeTexte
@@ -1444,6 +1573,7 @@ PanelWindow {
 
                             Text {
                                 visible: Batterie.puissance > 0.1
+                                textFormat: Text.PlainText
                                 text: (Batterie.enCharge ? "Charge : " : "Consommation : ") + racine.watts(Batterie.puissance)
                                     + (racine.batterie?.energyCapacity > 0 ? " · " + racine.batterie.energy.toFixed(0) + "/" + racine.batterie.energyCapacity.toFixed(0) + " Wh" : "")
                                 color: Theme.texteSecondaire
@@ -1499,6 +1629,7 @@ PanelWindow {
                             Layout.fillWidth: true
                             Layout.preferredWidth: 1
                             icone: "palette"
+                            bulle: "personnaliser"
                             etiquette: "Personnaliser"
                             onClique: Etat.ouvrirPersonnaliser()
                         }
@@ -1507,6 +1638,7 @@ PanelWindow {
                             Layout.fillWidth: true
                             Layout.preferredWidth: 1
                             icone: "settings"
+                            bulle: "parametres"
                             etiquette: "Paramètres"
                             onClique: {
                                 Etat.fermer();
@@ -1528,6 +1660,7 @@ PanelWindow {
                             Layout.fillWidth: true
                             Layout.preferredWidth: 1
                             icone: "content_paste"
+                            bulle: "pressepapiers"
                             etiquette: "Presse-papiers"
                             onClique: Etat.basculer("pressepapiers")
                         }
@@ -1536,6 +1669,7 @@ PanelWindow {
                             Layout.fillWidth: true
                             Layout.preferredWidth: 1
                             icone: "screenshot_region"
+                            bulle: "capture"
                             etiquette: "Capture"
                             onClique: Etat.basculer("capture")
                         }
@@ -1561,7 +1695,8 @@ PanelWindow {
                                 if (btnPoweroff.survole) return btnPoweroff.etiquette;
                                 return "";
                             }
-                            visible: text !== ""
+                            // place gardée même vide : apparaître pousserait les boutons hors de la souris
+                            Layout.preferredHeight: Theme.px(16)
                             color: Theme.texteSecondaire
                             font.family: Theme.policeTexte
                             font.pixelSize: Theme.px(11)
@@ -1577,6 +1712,7 @@ PanelWindow {
 
                             BoutonPuissance {
                                 id: btnLock
+                                bulle: "verrouiller"
                                 Layout.fillWidth: true
                                 Layout.preferredWidth: 1
                                 icone: "lock"
@@ -1586,6 +1722,7 @@ PanelWindow {
 
                             BoutonPuissance {
                                 id: btnLogout
+                                bulle: "deconnexion"
                                 Layout.fillWidth: true
                                 Layout.preferredWidth: 1
                                 icone: "logout"
@@ -1596,6 +1733,7 @@ PanelWindow {
 
                             BoutonPuissance {
                                 id: btnSuspend
+                                bulle: "veille"
                                 Layout.fillWidth: true
                                 Layout.preferredWidth: 1
                                 icone: "bedtime"
@@ -1606,6 +1744,7 @@ PanelWindow {
 
                             BoutonPuissance {
                                 id: btnReboot
+                                bulle: "redemarrer"
                                 Layout.fillWidth: true
                                 Layout.preferredWidth: 1
                                 icone: "restart_alt"
@@ -1616,6 +1755,7 @@ PanelWindow {
 
                             BoutonPuissance {
                                 id: btnPoweroff
+                                bulle: "eteindre"
                                 Layout.fillWidth: true
                                 Layout.preferredWidth: 1
                                 icone: "power_settings_new"

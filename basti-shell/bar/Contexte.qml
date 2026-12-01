@@ -51,11 +51,25 @@ Item {
     }
     Component.onCompleted: instantane()
 
+    // la liste des applis et le thème d'icônes arrivent après la première fenêtre : l'instantané suit
+    readonly property string iconeCourante: Adaptatif.iconeAppli(fenetre)
+    readonly property string nomCourant: Adaptatif.nomAppli(fenetre)
+    onIconeCouranteChanged: if (cle === cleAffichee && !changement.running) afficheIcone = iconeCourante
+    onNomCourantChanged: if (cle === cleAffichee && !changement.running) afficheNom = nomCourant
+
     // le titre change dans la même appli : simple fondu du texte
     readonly property string titreCourant: fenetre ? fenetre.titre : ""
     onTitreCourantChanged: {
-        if (cle === cleAffichee && !changement.running)
+        if (cle !== cleAffichee || changement.running)
+            return;
+        // replié, rien à montrer : un terminal change de titre en continu, l'animer ferait dessiner la barre pour rien
+        if (deplie) {
             fonduTitre.restart();
+        } else {
+            fonduTitre.stop();
+            texteTitre.opacity = 1;
+            afficheTitre = titreCourant;
+        }
     }
 
     SequentialAnimation {
@@ -96,6 +110,7 @@ Item {
                 width: 20
                 height: 20
                 asynchronous: true
+                cache: false    // voir Adaptatif.icone
                 sourceSize: Qt.size(40, 40)
                 source: racine.afficheIcone
             }
@@ -119,6 +134,7 @@ Item {
 
                 Text {
                     id: texteNom
+                    textFormat: Text.PlainText
                     text: racine.afficheNom
                     visible: text !== ""
                     color: Theme.texte
@@ -129,6 +145,7 @@ Item {
                 }
                 Text {
                     id: texteTitre
+                    textFormat: Text.PlainText
                     text: racine.afficheTitre
                     width: Math.min(implicitWidth, Math.max(0, racine.dispo - racine.largeurIcone - (texteNom.visible ? texteNom.implicitWidth + Theme.espaceMoyen : 0)))
                     elide: Text.ElideRight

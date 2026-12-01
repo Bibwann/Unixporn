@@ -10,7 +10,10 @@ import qs.services
 PanelWindow {
     id: racine
 
-    readonly property string choix: String(Parametres.valeur("barre.boutonBureau") || "bas-droite")
+    property string choix: "bas-droite"      // aucun | bas-gauche | bas-droite
+    property string icone: ""
+    property string texte: ""
+    signal clique
     readonly property bool droite: choix === "bas-droite"
     readonly property bool survole: zone.containsMouse || zone.pressed
 
@@ -101,7 +104,7 @@ PanelWindow {
 
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: "desktop_windows"
+                    text: racine.icone
                     color: zone.pressed ? Theme.surPrimaryContainer : Theme.primary
                     font.family: Theme.policeIcones
                     font.pixelSize: Theme.px(13)
@@ -109,7 +112,7 @@ PanelWindow {
 
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: "Bureau"
+                    text: racine.texte
                     color: zone.pressed ? Theme.surPrimaryContainer : Theme.texte
                     font.family: Theme.policeTexte
                     font.pixelSize: Theme.px(11)
@@ -186,7 +189,7 @@ PanelWindow {
             height: Math.max(12, Math.ceil(racine.hauteur))
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
-            onClicked: Kwin.montrerBureau()
+            onClicked: racine.clique()
         }
     }
 }

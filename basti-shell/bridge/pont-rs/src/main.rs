@@ -1,5 +1,6 @@
 //! Pont Rust léger entre KWin / DBus système et basti-shell (~4 Mo RSS, 0 % CPU au repos).
 //! - DBus session : org.basti.shell (/Shell) + org.kde.osdService (/org/kde/osdService)
+//! - DBus session : état de verrouillage de l'écran
 //! - DBus système : UDisks2 (clés USB / disques amovibles) + login1 PrepareForSleep
 //! - Protocole JSON ligne par ligne sur stdout/stdin.
 //!
@@ -527,17 +528,11 @@ fn lister_disques_amovibles(sys: &Connection) -> Vec<Value> {
         };
         resultat.push(json!({
             "objet": chemin.to_string(),
-            "drive": drive_path,
             "nom": nom,
             "taille": taille,
             "monte": monte
         }));
     }
-    resultat.sort_by(|a, b| {
-        a.get("nom")
-            .and_then(Value::as_str)
-            .cmp(&b.get("nom").and_then(Value::as_str))
-    });
     resultat
 }
 
@@ -551,7 +546,6 @@ fn lancer_surveillance_udisks(sortie: Arc<Mutex<io::Stdout>>) {
             .iter()
             .filter_map(|d| d.get("objet").and_then(Value::as_str).map(String::from))
             .collect();
-        emettre_ligne(&sortie, &json!({ "type": "disques", "liste": init }).to_string());
 
         let Ok(proxy) = Proxy::new(
             &sys,
@@ -581,80 +575,90 @@ fn lancer_surveillance_udisks(sortie: Arc<Mutex<io::Stdout>>) {
                 .iter()
                 .filter_map(|d| d.get("objet").and_then(Value::as_str).map(String::from))
                 .collect();
-            emettre_ligne(&sortie, &json!({ "type": "disques", "liste": liste }).to_string());
         }
     });
 }
 
-fn action_disque(sortie: Arc<Mutex<io::Stdout>>, cmd: String, objet: String, drive: String, nom: String) {
+/// « Montrer le bureau » : les scripts de KWin ne le disent pas, seul son objet D-Bus le publie.
+fn suivre_bureau_affiche(conn: Connection, sortie: Arc<Mutex<io::Stdout>>) {
     thread::spawn(move || {
-        let Ok(sys) = Connection::system() else {
+        let Ok(proxy) = Proxy::new(&conn, "org.kde.KWin", "/KWin", "org.kde.KWin") else {
             return;
         };
-        let opts: HashMap<&str, ZValue> = HashMap::new();
-        if cmd == "monterDisque" {
-            if let Err(e) = sys.call_method(
-                Some("org.freedesktop.UDisks2"),
-                objet.as_str(),
-                Some("org.freedesktop.UDisks2.Filesystem"),
-                "Mount",
-                &(&opts,),
-            ) {
-                emettre_ligne(
-                    &sortie,
-                    &json!({ "type": "disqueErreur", "nom": nom, "message": format!("Montage impossible : {e}") }).to_string(),
-                );
-            }
-        } else if cmd == "ejecterDisque" {
-            let signaler = |message: String| {
-                emettre_ligne(
-                    &sortie,
-                    &json!({ "type": "disqueErreur", "nom": nom, "message": message }).to_string(),
-                );
-            };
-            // toutes les partitions du même disque : le couper avec l'une d'elles montée perdrait des données
-            let mut volumes = vec![objet.clone()];
-            for d in lister_disques_amovibles(&sys) {
-                let voisin = d.get("objet").and_then(Value::as_str);
-                if !drive.is_empty() && d.get("drive").and_then(Value::as_str) == Some(drive.as_str()) {
-                    if let Some(v) = voisin.filter(|v| *v != objet.as_str()) {
-                        volumes.push(v.to_string());
-                    }
-                }
-            }
-            for volume in &volumes {
-                if let Err(e) = sys.call_method(
-                    Some("org.freedesktop.UDisks2"),
-                    volume.as_str(),
-                    Some("org.freedesktop.UDisks2.Filesystem"),
-                    "Unmount",
-                    &(&opts,),
-                ) {
-                    let s = e.to_string();
-                    if !s.contains("NotMounted") {
-                        signaler(if s.contains("DeviceBusy") {
-                            "Volume occupé (ferme les fichiers ouverts dessus)".to_string()
-                        } else {
-                            format!("Démontage impossible : {s}")
-                        });
-                        return;
-                    }
-                }
-            }
-            if !drive.is_empty() {
-                if let Err(e) = sys.call_method(
-                    Some("org.freedesktop.UDisks2"),
-                    drive.as_str(),
-                    Some("org.freedesktop.UDisks2.Drive"),
-                    "PowerOff",
-                    &(&opts,),
-                ) {
-                    signaler(format!("Disque démonté mais pas mis hors tension : {e}"));
-                }
+        let Ok(flux) = proxy.receive_signal("showingDesktopChanged") else {
+            return;
+        };
+        let dire = |actif: bool| emettre_ligne(&sortie, &json!({ "type": "bureauAffiche", "actif": actif }).to_string());
+        if let Ok(actif) = proxy.get_property::<bool>("showingDesktop") {
+            dire(actif);
+        }
+        for signal in flux {
+            if let Ok(actif) = signal.body().deserialize::<bool>() {
+                dire(actif);
             }
         }
-        let liste = lister_disques_amovibles(&sys);
-        emettre_ligne(&sortie, &json!({ "type": "disques", "liste": liste }).to_string());
+    });
+}
+
+/// L'effet « vue d'ensemble » est-il à l'écran ? KWin n'annonce pas ce changement : il faut le lui demander.
+fn apercu_ouvert(conn: &Connection) -> bool {
+    conn.call_method(Some("org.kde.KWin"), "/Effects", Some("org.freedesktop.DBus.Properties"), "Get",
+                     &("org.kde.kwin.Effects", "activeEffects"))
+        .ok()
+        .and_then(|reponse| reponse.body().deserialize::<OwnedValue>().ok())
+        .and_then(|valeur| Vec::<String>::try_from(valeur).ok())
+        .is_some_and(|effets| effets.iter().any(|e| e == "overview"))
+}
+
+/// Vue d'ensemble : le fond y est visible. Son raccourci réveille la surveillance, qui ne relit l'état que
+/// tant qu'elle reste ouverte. Une ouverture par un coin d'écran n'est pas vue.
+fn suivre_apercu(conn: Connection, sortie: Arc<Mutex<io::Stdout>>) {
+    thread::spawn(move || {
+        let Ok(proxy) = Proxy::new(&conn, "org.kde.kglobalaccel", "/component/kwin", "org.kde.kglobalaccel.Component") else {
+            return;
+        };
+        let Ok(flux) = proxy.receive_signal("globalShortcutPressed") else {
+            return;
+        };
+        let dire = |actif: bool| emettre_ligne(&sortie, &json!({ "type": "apercu", "actif": actif }).to_string());
+        for signal in flux {
+            let Ok((_, raccourci, _)) = signal.body().deserialize::<(String, String, i64)>() else {
+                continue;
+            };
+            if raccourci != "Overview" && raccourci != "Grid View" {
+                continue;
+            }
+            thread::sleep(Duration::from_millis(150));
+            if !apercu_ouvert(&conn) {
+                continue;
+            }
+            dire(true);
+            while apercu_ouvert(&conn) {
+                thread::sleep(Duration::from_millis(400));
+            }
+            dire(false);
+        }
+    });
+}
+
+/// Signale le verrouillage de l'écran : le shell arrête alors ce que personne ne voit.
+fn suivre_verrou(conn: Connection, sortie: Arc<Mutex<io::Stdout>>) {
+    thread::spawn(move || {
+        let Ok(proxy) = Proxy::new(&conn, "org.freedesktop.ScreenSaver", "/org/freedesktop/ScreenSaver", "org.freedesktop.ScreenSaver") else {
+            return;
+        };
+        let Ok(flux) = proxy.receive_signal("ActiveChanged") else {
+            return;
+        };
+        let dire = |actif: bool| emettre_ligne(&sortie, &json!({ "type": "verrou", "actif": actif }).to_string());
+        if let Ok(actif) = proxy.call::<_, _, bool>("GetActive", &()) {
+            dire(actif);
+        }
+        for signal in flux {
+            if let Ok(actif) = signal.body().deserialize::<bool>() {
+                dire(actif);
+            }
+        }
     });
 }
 
@@ -662,7 +666,6 @@ fn traiter_commande(
     conn: &Connection,
     etat: &Arc<Mutex<EtatPartage>>,
     actions: &ActionsActives,
-    sortie: &Arc<Mutex<io::Stdout>>,
     ligne: &str,
 ) {
     let Ok(c) = serde_json::from_str::<Value>(ligne) else {
@@ -682,19 +685,14 @@ fn traiter_commande(
             thread::spawn(move || {
                 if let Some(pid) = pid_de_l_icone(&etat_clone, &ident) {
                     tuer_pid(pid as i32, sig);
-                    if let Ok(mut e) = etat_clone.lock() {
-                        e.cache_icones.remove(&ident);
+                    // gardé après « quitter » : une appli figée ne dirait plus son identité au « forcer » suivant
+                    if sig == 9 {
+                        if let Ok(mut e) = etat_clone.lock() {
+                            e.cache_icones.remove(&ident);
+                        }
                     }
                 }
             });
-        }
-        "monterDisque" | "ejecterDisque" => {
-            let objet = c.get("objet").and_then(Value::as_str).unwrap_or("").to_string();
-            let drive = c.get("drive").and_then(Value::as_str).unwrap_or("").to_string();
-            let nom = c.get("nom").and_then(Value::as_str).unwrap_or("Volume USB").to_string();
-            if !objet.is_empty() {
-                action_disque(Arc::clone(sortie), cmd.to_string(), objet, drive, nom);
-            }
         }
         "creerBureau" => {
             let pos = c.get("position").and_then(Value::as_u64).unwrap_or(999) as u32;
@@ -979,12 +977,15 @@ fn main() {
 
     // Surveillance passive des clés USB / disques amovibles (UDisks2)
     lancer_surveillance_udisks(Arc::clone(&sortie));
+    suivre_verrou(conn.clone(), Arc::clone(&sortie));
+    suivre_bureau_affiche(conn.clone(), Arc::clone(&sortie));
+    suivre_apercu(conn.clone(), Arc::clone(&sortie));
 
     let stdin = io::stdin();
     for ligne in stdin.lock().lines() {
         match ligne {
             Ok(l) if !l.trim().is_empty() => {
-                traiter_commande(&conn, &etat, &actions, &sortie, &l)
+                traiter_commande(&conn, &etat, &actions, &l)
             }
             Ok(_) => {}
             Err(_) => break,

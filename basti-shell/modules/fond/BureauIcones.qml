@@ -63,7 +63,14 @@ Item {
     }
 
     function recevoir(urls, cible, emplacement) {
-        const chemins = urls.filter(u => u.startsWith("file://")).map(u => decodeURIComponent(u.slice(7)));
+        // un nom qui n'est pas de l'UTF-8 ne se décode pas : il est écarté sans bloquer le reste du dépôt
+        const chemins = urls.filter(u => u.startsWith("file:///")).map(u => {
+            try {
+                return decodeURIComponent(u.slice(7));
+            } catch (e) {
+                return "";
+            }
+        }).filter(c => c !== "");
         if (chemins.length === 0) {
             signalerErreur("Seuls des fichiers locaux peuvent être déposés ici");
             return;
@@ -269,7 +276,7 @@ Item {
 
     function validerSaisie(brut) {
         const nom = (brut ?? "").trim();
-        if (nom !== "" && nom !== "." && nom !== ".." && nom.indexOf("/") < 0) {
+        if (nom !== "" && nom !== "." && nom !== ".." && !/[\/\x00-\x1f\x7f]/.test(nom)) {
             if (modeSaisie === "nouveauDossier") {
                 executerActionFichier(
                     ["sh", "-c", "[ ! -e \"$1\" ] && mkdir -- \"$1\"", "_", racine.dossier + "/" + nom],
@@ -288,7 +295,7 @@ Item {
                     );
                 } else {
                     executerActionFichier(
-                        ["sh", "-c", "[ ! -e \"$2\" ] && mv -T -- \"$1\" \"$2\"", "_", cibleRenommer, racine.dossier + "/" + nom],
+                        ["sh", "-c", "[ ! -e \"$2\" ] && [ ! -L \"$2\" ] && mv -nT -- \"$1\" \"$2\"", "_", cibleRenommer, racine.dossier + "/" + nom],
                         "Un élément portant ce nom existe déjà"
                     );
                 }
@@ -408,6 +415,7 @@ Item {
                         Text {
                             visible: imgIcone.visible && imgIcone.status !== Image.Ready
                             anchors.centerIn: parent
+                            textFormat: Text.PlainText
                             text: tuile.modelData.estDesktop ? "apps" : "description"
                             color: Theme.texteSecondaire
                             font.family: Theme.policeIcones
@@ -472,6 +480,7 @@ Item {
         Text {
             id: txtErrBureau
             anchors.centerIn: parent
+            textFormat: Text.PlainText
             text: racine.erreurFichier
             color: Theme.surErrorContainer
             font.family: Theme.policeTexte
@@ -522,6 +531,7 @@ Item {
                     spacing: 10
 
                     Text {
+                        textFormat: Text.PlainText
                         text: racine.modeSaisie === "nouveauDossier" ? "Nouveau dossier sur le bureau" : "Renommer"
                         color: Theme.texte
                         font.family: Theme.policeTexte

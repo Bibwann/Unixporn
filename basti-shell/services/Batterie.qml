@@ -12,6 +12,14 @@ Singleton {
 
     property bool actif: false
 
+    // souris, clavier, casque… : tout ce qui n'est pas l'ordinateur et annonce sa charge
+    readonly property var iconesPeripherique: ({
+        [UPowerDeviceType.Mouse]: "mouse", [UPowerDeviceType.Keyboard]: "keyboard", [UPowerDeviceType.Headset]: "headset_mic",
+        [UPowerDeviceType.Headphones]: "headphones", [UPowerDeviceType.GamingInput]: "sports_esports",
+        [UPowerDeviceType.Touchpad]: "touchpad_mouse", [UPowerDeviceType.Pen]: "stylus"
+    })
+    readonly property var peripheriques: UPower.devices.values.filter(d => d.ready && d.isPresent && iconesPeripherique[d.type] !== undefined)
+
     readonly property var upower: UPower.displayDevice
     readonly property var interne: UPower.devices.values.find(d => d.isLaptopBattery) ?? null
     readonly property string dossier: interne?.nativePath ? "/sys/class/power_supply/" + interne.nativePath : ""

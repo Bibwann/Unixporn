@@ -63,12 +63,6 @@ Page {
             Parametres.ecrire("fond.secteur", "");
         Parametres.ecrire("fond.actuel", chemin);
         Parametres.ecrire("fond.parLeShell", true);
-        // synchronise aussi l'écran de verrouillage Plasma (Fond.qml déclenche déjà la palette)
-        Quickshell.execDetached([
-            "kwriteconfig6", "--file", "kscreenlockerrc",
-            "--group", "Greeter", "--group", "Wallpaper", "--group", "org.kde.image", "--group", "General",
-            "--key", "Image", Etat.urlFichier(chemin)
-        ]);
     }
 
     // la vidéo choisie remplace la précédente et joue tout de suite, même sur batterie
@@ -130,6 +124,7 @@ Page {
 
     Text {
         visible: racine.categorie === "images" && racine.images.length === 0
+        textFormat: Text.PlainText
         text: "Aucune image trouvée dans " + racine.dossier
         color: Theme.texteSecondaire
         font.family: Theme.policeTexte
@@ -185,6 +180,7 @@ Page {
                             anchors.leftMargin: 8
                             anchors.rightMargin: 8
                             verticalAlignment: Text.AlignVCenter
+                            textFormat: Text.PlainText
                             text: carte.modelData.split("/").pop()
                             color: carte.choisi ? Theme.primary : Theme.texte
                             font.family: Theme.policeTexte
@@ -237,6 +233,7 @@ Page {
 
     Text {
         visible: racine.categorie === "we" && (text !== "")
+        textFormat: Text.PlainText
         text: racine.videos.length === 0 ? "Aucune vidéo Wallpaper Engine installée."
             : racine.videoChoisie && PowerProfiles.profile === PowerProfile.PowerSaver ? "Profil Économie : l'image fixe reste affichée." : ""
         color: Theme.texte

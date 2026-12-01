@@ -25,6 +25,7 @@ Page {
                 anchors.verticalCenter: parent.verticalCenter
                 width: 24
                 horizontalAlignment: Text.AlignHCenter
+                textFormat: Text.PlainText
                 text: racine.nombre
                 color: Theme.texte
                 font.family: Theme.policeTexte
@@ -84,6 +85,7 @@ Page {
                         id: numero
                         x: Theme.espaceMoyen
                         anchors.verticalCenter: parent.verticalCenter
+                        textFormat: Text.PlainText
                         text: champ.index + 1
                         color: Theme.texteSecondaire
                         font.family: Theme.policeTexte

@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell
 import qs.services
 
 // Icônes des fenêtres du bureau courant. Modèle stable (réconcilié par identifiant) pour que
@@ -26,12 +27,36 @@ ListView {
             "ident": f.id, "titre": f.titre ?? "", "classe": f.classe ?? "", "appli": f.appli ?? "",
             "reduite": f.reduite, "active": f.active, "dessus": f.dessus ?? false,
             "agrandissable": f.agrandissable ?? true, "pleinEcran": f.pleinEcran ?? false,
-            "tous": f.bureaux.length === 0, "pid": f.pid ?? 0
+            "tous": f.bureaux.length === 0, "pid": f.pid ?? 0,
+            "ferme": f.ferme ?? false, "epingle": f.epingle ?? ""
         };
     }
 
+    readonly property var epingles: Parametres.valeur("barre.epingles")
+    onEpinglesChanged: synchroniser()
+
+    // les épinglées d'abord, dans leur ordre, avec leurs fenêtres ou une icône qui lance ; puis le reste
+    function aAfficher() {
+        const reste = Kwin.fenetresDuBureau.slice();
+        const l = [];
+        for (const id of epingles) {
+            const e = Adaptatif.appliEpinglee(id);
+            if (!e)
+                continue;
+            const siennes = reste.filter(f => Adaptatif.memeAppli(f, e));
+            for (const f of siennes) {
+                reste.splice(reste.indexOf(f), 1);
+                l.push(Object.assign({}, f, { "epingle": id }));
+            }
+            if (siennes.length === 0)
+                l.push({ "id": "epingle:" + id, "ferme": true, "epingle": id, "appli": e.id, "classe": e.id, "titre": e.name,
+                         "reduite": false, "active": false, "bureaux": [Kwin.bureau] });
+        }
+        return l.concat(reste);
+    }
+
     function synchroniser() {
-        const liste = Kwin.fenetresDuBureau;
+        const liste = aAfficher();
         const ids = liste.map(f => f.id);
         for (let i = modele.count - 1; i >= 0; i--) {
             if (!ids.includes(modele.get(i).ident))
@@ -55,7 +80,7 @@ ListView {
                 // n'écrit dans le ListModel que si un champ affiché a changé (évite de réévaluer les délégués en glissant une fenêtre)
                 if (cur.titre !== ch.titre || cur.reduite !== ch.reduite || cur.active !== ch.active
                         || cur.dessus !== ch.dessus || cur.pleinEcran !== ch.pleinEcran
-                        || cur.tous !== ch.tous || cur.appli !== ch.appli || cur.classe !== ch.classe)
+                        || cur.tous !== ch.tous || cur.appli !== ch.appli || cur.classe !== ch.classe || cur.epingle !== ch.epingle)
                     modele.set(i, ch);
             }
         });
@@ -67,6 +92,10 @@ ListView {
         target: Kwin
         function onFenetresChanged() { racine.synchroniser(); }
         function onBureauChanged() { racine.synchroniser(); }
+    }
+    Connections {
+        target: DesktopEntries
+        function onApplicationsChanged() { racine.synchroniser(); }
     }
 
     delegate: Tache {

@@ -33,6 +33,7 @@ Item {
 
     Text {
         anchors.centerIn: parent
+        textFormat: Text.PlainText
         text: racine.icone
         color: racine.couleurIcone
         font.family: Theme.policeIcones

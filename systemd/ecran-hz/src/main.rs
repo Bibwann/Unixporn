@@ -4,8 +4,9 @@
 //! usage : basti-hz <sortie> <mode haut> <mode bas>      (modes tels que les nomme kscreen-doctor)
 
 use std::process::{Command, ExitCode};
-use std::sync::mpsc::{channel, Sender};
+use std::sync::mpsc::{channel, RecvTimeoutError, Sender};
 use std::thread;
+use std::time::Duration;
 use zbus::blocking::fdo::PropertiesProxy;
 use zbus::blocking::Connection;
 use zbus::names::InterfaceName;
@@ -45,6 +46,9 @@ impl Source {
     }
 }
 
+const PREMIER_ESSAI: Duration = Duration::from_secs(2);
+const DERNIER_ESSAI: Duration = Duration::from_secs(300);
+
 fn profils(bus: &Connection) -> zbus::Result<Source> {
     let actuel = Source::ouvrir(bus, "org.freedesktop.UPower.PowerProfiles", "/org/freedesktop/UPower/PowerProfiles")?;
     if actuel.lire::<String>("ActiveProfile").is_some() {
@@ -66,6 +70,7 @@ fn servir(sortie: &str, haut: &str, bas: &str) -> zbus::Result<()> {
     profils.suivre(reveil.clone())?;
 
     let mut applique = None;
+    let mut delai = PREMIER_ESSAI;
     loop {
         let sur_batterie = alimentation.lire("OnBattery").unwrap_or(false);
         let profil: String = profils.lire("ActiveProfile").unwrap_or_else(|| "balanced".into());
@@ -80,8 +85,18 @@ fn servir(sortie: &str, haut: &str, bas: &str) -> zbus::Result<()> {
                 Err(e) => eprintln!("kscreen-doctor introuvable : {e}"),
             }
         }
-        if attente.recv().is_err() {
-            return Ok(());
+        // mode pas encore appliqué (écran pas prêt à l'ouverture de session) : nouvel essai, de plus en plus espacé
+        if applique == Some(mode) {
+            delai = PREMIER_ESSAI;
+            if attente.recv().is_err() {
+                return Ok(());
+            }
+        } else {
+            match attente.recv_timeout(delai) {
+                Err(RecvTimeoutError::Disconnected) => return Ok(()),
+                Err(RecvTimeoutError::Timeout) => delai = (delai * 2).min(DERNIER_ESSAI),
+                Ok(()) => {}
+            }
         }
         // plusieurs propriétés changent à la fois : un seul passage les couvre
         while attente.try_recv().is_ok() {}

@@ -28,6 +28,7 @@ Item {
         Text {
             id: libelle
             anchors.centerIn: parent
+            textFormat: Text.PlainText
             text: racine.texte
             color: Theme.texte
             font.family: Theme.policeTexte

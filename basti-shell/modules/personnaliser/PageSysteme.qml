@@ -53,6 +53,30 @@ Page {
 
     Text {
         topPadding: 8
+        text: "Clavier"
+        color: Theme.primary
+        font.family: Theme.policeTexte
+        font.pixelSize: Theme.tailleTexte
+        font.weight: Font.Medium
+        renderType: Text.NativeRendering
+    }
+
+    Ligne {
+        titre: "Touche Copilot"
+        description: "Ce qu'elle ouvre."
+        pleine: true
+        Segments {
+            largeurMax: parent.width
+            modele: [{ "v": "lanceur", "t": "Lanceur" }, { "v": "tableau", "t": "Tableau" }, { "v": "reglages", "t": "Réglages" },
+                { "v": "apercu", "t": "Aperçu" }, { "v": "capture", "t": "Capture" }, { "v": "pressepapiers", "t": "Presse-papiers" },
+                { "v": "aucun", "t": "Rien" }]
+            valeur: racine.b("raccourcis.copilot")
+            onChoisi: v => Parametres.ecrire("raccourcis.copilot", v)
+        }
+    }
+
+    Text {
+        topPadding: 8
         text: "Presse-papiers"
         color: Theme.primary
         font.family: Theme.policeTexte

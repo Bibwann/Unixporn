@@ -23,6 +23,7 @@ Flickable {
         spacing: 18
 
         Text {
+            textFormat: Text.PlainText
             text: racine.titre
             color: Theme.texte
             font.family: Theme.policeTexte

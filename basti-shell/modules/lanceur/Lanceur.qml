@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
+import Quickshell.Io
 import qs.modules.panneau
 import qs.services
 
@@ -10,7 +11,8 @@ CadrePanneau {
     nom: "lanceur"
     largeurPanneau: 480
     hauteurPanneau: champ.height + barreFiltres.height + (carteSpeciale.visible ? carteSpeciale.height + Theme.espaceMoyen : 0)
-        + liste.height + pied.height + 5 * Theme.espaceMoyen + 2 * Theme.espaceGrand
+        + liste.height + (zoneFichiers.visible ? zoneFichiers.height + Theme.espaceMoyen : 0) + pied.height
+        + 5 * Theme.espaceMoyen + 2 * Theme.espaceGrand
 
     property var resultats: []
     property var parId: ({})
@@ -48,6 +50,14 @@ CadrePanneau {
                 return Number(val.toFixed(8)).toString();
         } catch (e) {}
         return "";
+    }
+
+    // sur le texte nettoyé : pendant onTextChanged il n'est pas encore à jour, la recherche avait un caractère de retard
+    onTexteBrutChanged: {
+        rechercher();
+        chercherFichiers();
+        liste.currentIndex = 0;
+        liste.defilerVers(0);
     }
 
     function normaliser(texte) {
@@ -134,6 +144,69 @@ CadrePanneau {
         });
     }
 
+    // ——— fichiers : l'index de KDE, interrogé après une courte pause de frappe ———
+    property var fichiers: []
+    property int fichierChoisi: -1       // -1 : la sélection est dans les applis
+    property string fichiersPour: ""
+
+    function chercherFichiers() {
+        fichierChoisi = -1;
+        const voulu = Parametres.valeur("lanceur.fichiers") && texteBrut.length >= 3 && !modeCommande && resultatCalcul === "";
+        if (!voulu) {
+            pauseFrappe.stop();
+            fichiers = [];
+        } else {
+            pauseFrappe.restart();
+        }
+    }
+
+    function ouvrirFichier(chemin, dossier) {
+        // un raccourci ou un script ne se lance pas depuis une recherche : on montre son dossier
+        const nom = chemin.slice(chemin.lastIndexOf("/") + 1);
+        const programme = !nom.includes(".") || /\.(desktop|sh|py|pl|rb|appimage|jar|run|exe|bin)$/i.test(nom);
+        Etat.fermer();
+        Etat.lancerAppli(["xdg-open", dossier || programme ? chemin.slice(0, chemin.lastIndexOf("/")) || "/" : chemin]);
+    }
+
+    Timer {
+        id: pauseFrappe
+        interval: 220
+        onTriggered: {
+            if (chercheur.running) {
+                chercheur.running = false;
+                restart();
+                return;
+            }
+            racine.fichiersPour = racine.texteBrut;
+            chercheur.command = ["baloosearch6", "-l", "5", "--", racine.texteBrut];
+            chercheur.running = true;
+        }
+    }
+
+    Process {
+        id: chercheur
+        stdout: StdioCollector {
+            onStreamFinished: {
+                if (racine.fichiersPour === racine.texteBrut)
+                    racine.fichiers = text.split("\n").filter(l => l.startsWith("/"));
+            }
+        }
+    }
+
+    function descendre() {
+        if (fichiers.length > 0 && (resultats.length === 0 || liste.currentIndex >= resultats.length - 1))
+            fichierChoisi = Math.min(fichiers.length - 1, fichierChoisi + 1);
+        else
+            liste.incrementCurrentIndex();
+    }
+
+    function monter() {
+        if (fichierChoisi >= 0)
+            fichierChoisi--;
+        else
+            liste.decrementCurrentIndex();
+    }
+
     function lancerSpecial() {
         if (modeCommande && commandeTexte !== "") {
             Etat.fermer();
@@ -163,6 +236,10 @@ CadrePanneau {
             return;
         if (modeCommande || (resultatCalcul !== "" && (texteBrut.startsWith("=") || resultats.length === 0))) {
             lancerSpecial();
+            return;
+        }
+        if (fichiers.length > 0 && (fichierChoisi >= 0 || resultats.length === 0)) {
+            ouvrirFichier(fichiers[Math.max(0, fichierChoisi)], false);
             return;
         }
         if (liste.currentIndex < 0 || liste.currentIndex >= resultats.length) {
@@ -205,6 +282,8 @@ CadrePanneau {
         finCascade.restart();
         categorie = "";
         saisie.text = "";
+        fichiers = [];
+        fichierChoisi = -1;
         modele.clear();
         reconstruireIndex();
         rechercher();
@@ -263,6 +342,7 @@ CadrePanneau {
             anchors.left: parent.left
             anchors.leftMargin: Theme.espaceGrand
             anchors.verticalCenter: parent.verticalCenter
+            textFormat: Text.PlainText
             text: racine.modeCommande ? "terminal" : (racine.resultatCalcul !== "" ? "calculate" : "search")
             color: saisie.activeFocus ? Theme.primary : Theme.texteSecondaire
             font.family: Theme.policeIcones
@@ -302,15 +382,10 @@ CadrePanneau {
             font.pixelSize: Theme.px(15)
             clip: true
 
-            onTextChanged: {
-                racine.rechercher();
-                liste.currentIndex = 0;
-                liste.defilerVers(0);
-            }
             onAccepted: racine.lancer()
 
-            Keys.onDownPressed: liste.incrementCurrentIndex()
-            Keys.onUpPressed: liste.decrementCurrentIndex()
+            Keys.onDownPressed: racine.descendre()
+            Keys.onUpPressed: racine.monter()
             Keys.onTabPressed: racine.cycleCategorie()
         }
 
@@ -372,6 +447,7 @@ CadrePanneau {
                 Text {
                     id: txtCat
                     anchors.centerIn: parent
+                    textFormat: Text.PlainText
                     text: modelData.nom
                     color: actif ? Theme.surPrimaryContainer : Theme.texteSecondaire
                     font.family: Theme.policeTexte
@@ -415,6 +491,7 @@ CadrePanneau {
             spacing: 10
 
             Text {
+                textFormat: Text.PlainText
                 text: racine.modeCommande ? "terminal" : "calculate"
                 color: Theme.surPrimaryContainer
                 font.family: Theme.policeIcones
@@ -423,6 +500,7 @@ CadrePanneau {
 
             Text {
                 Layout.fillWidth: true
+                textFormat: Text.PlainText
                 text: racine.modeCommande ? ("Exécuter : " + racine.commandeTexte) : ("= " + racine.resultatCalcul)
                 color: Theme.surPrimaryContainer
                 font.family: Theme.policeTexte
@@ -433,6 +511,7 @@ CadrePanneau {
             }
 
             Text {
+                textFormat: Text.PlainText
                 text: racine.modeCommande ? "Entrée" : (racine.copieVisible ? "Copié !" : "Entrée : copier")
                 color: racine.copieVisible ? Theme.surPrimaryContainer : Qt.alpha(Theme.surPrimaryContainer, 0.78)
                 font.family: Theme.policeTexte
@@ -455,7 +534,8 @@ CadrePanneau {
         x: Theme.espaceGrand
         y: (carteSpeciale.visible ? carteSpeciale.y + carteSpeciale.height : barreFiltres.y + barreFiltres.height) + Theme.espaceMoyen
         width: parent.width - 2 * Theme.espaceGrand
-        height: 7 * 54
+        // avec des fichiers trouvés, la liste ne garde que la place de ses résultats
+        height: (racine.fichiers.length > 0 ? Math.min(7, racine.resultats.length) : 7) * 54
         clip: true
         model: modele
         interactive: false
@@ -603,6 +683,7 @@ CadrePanneau {
 
                     Text {
                         width: parent.width
+                        textFormat: Text.PlainText
                         text: ligne.appli?.name ?? ""
                         elide: Text.ElideRight
                         color: ligne.index === liste.currentIndex ? Theme.surPrimaryContainer : Theme.texte
@@ -619,6 +700,7 @@ CadrePanneau {
                     Text {
                         width: parent.width
                         visible: text !== ""
+                        textFormat: Text.PlainText
                         text: ligne.appli?.comment ?? ""
                         elide: Text.ElideRight
                         color: ligne.index === liste.currentIndex ? Qt.alpha(Theme.surPrimaryContainer, 0.78) : Theme.texteSecondaire
@@ -655,16 +737,94 @@ CadrePanneau {
     }
 
     // --- PIED : COMPTEUR + RACCOURCIS RAPIDES ---
+
+    // --- FICHIERS TROUVÉS ---
+    Column {
+        id: zoneFichiers
+        x: Theme.espaceGrand
+        y: liste.y + liste.height + Theme.espaceMoyen
+        width: parent.width - 2 * Theme.espaceGrand
+        visible: racine.fichiers.length > 0
+
+        Repeater {
+            model: racine.fichiers
+
+            Rectangle {
+                id: trouve
+
+                required property string modelData
+                required property int index
+                readonly property bool choisi: racine.fichierChoisi === index || survolFichier.containsMouse
+
+                width: parent.width
+                height: 34
+                radius: Theme.rayonPetit
+                color: choisi ? Theme.primaryContainer : "transparent"
+
+                Text {
+                    id: picto
+                    anchors.left: parent.left
+                    anchors.leftMargin: 10
+                    anchors.verticalCenter: parent.verticalCenter
+                    textFormat: Text.PlainText
+                    text: "draft"
+                    color: trouve.choisi ? Theme.surPrimaryContainer : Theme.primary
+                    font.family: Theme.policeIcones
+                    font.pixelSize: Theme.px(17)
+                }
+                Text {
+                    id: nomFichier
+                    anchors.left: picto.right
+                    anchors.leftMargin: 10
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Math.min(implicitWidth, parent.width * 0.55)
+                    textFormat: Text.PlainText
+                    text: trouve.modelData.slice(trouve.modelData.lastIndexOf("/") + 1)
+                    elide: Text.ElideMiddle
+                    color: trouve.choisi ? Theme.surPrimaryContainer : Theme.texte
+                    font.family: Theme.policeTexte
+                    font.pixelSize: Theme.px(13)
+                    renderType: Text.NativeRendering
+                }
+                Text {
+                    anchors.left: nomFichier.right
+                    anchors.leftMargin: 10
+                    anchors.right: parent.right
+                    anchors.rightMargin: 10
+                    anchors.verticalCenter: parent.verticalCenter
+                    horizontalAlignment: Text.AlignRight
+                    textFormat: Text.PlainText
+                    text: trouve.modelData.slice(0, trouve.modelData.lastIndexOf("/")).replace(Quickshell.env("HOME"), "~")
+                    elide: Text.ElideLeft
+                    color: trouve.choisi ? Theme.surPrimaryContainer : Theme.texteSecondaire
+                    font.family: Theme.policeTexte
+                    font.pixelSize: Theme.px(11)
+                    renderType: Text.NativeRendering
+                }
+                // clic droit : le dossier qui le contient
+                MouseArea {
+                    id: survolFichier
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    acceptedButtons: Qt.LeftButton | Qt.RightButton
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: mouse => racine.ouvrirFichier(trouve.modelData, mouse.button === Qt.RightButton)
+                }
+            }
+        }
+    }
+
     RowLayout {
         id: pied
         x: Theme.espaceGrand
-        y: liste.y + liste.height + Theme.espaceMoyen
+        y: liste.y + liste.height + Theme.espaceMoyen + (zoneFichiers.visible ? zoneFichiers.height + Theme.espaceMoyen : 0)
         width: parent.width - 2 * Theme.espaceGrand
         height: 34
         spacing: 6
 
         Text {
             Layout.fillWidth: true
+            textFormat: Text.PlainText
             text: racine.resultats.length + (racine.resultats.length > 1 ? " applis" : " appli")
             color: Theme.texteSecondaire
             font.family: Theme.policeTexte
@@ -699,6 +859,7 @@ CadrePanneau {
 
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
+                        textFormat: Text.PlainText
                         text: modelData.icone
                         color: maRapide.containsMouse ? Theme.primary : Theme.texteSecondaire
                         font.family: Theme.policeIcones
@@ -707,6 +868,7 @@ CadrePanneau {
 
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
+                        textFormat: Text.PlainText
                         text: modelData.nom
                         color: Theme.texte
                         font.family: Theme.policeTexte

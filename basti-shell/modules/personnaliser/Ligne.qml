@@ -27,6 +27,7 @@ Item {
 
         Text {
             width: parent.width
+            textFormat: Text.PlainText
             text: racine.titre
             color: Theme.texte
             font.family: Theme.policeTexte
@@ -38,6 +39,7 @@ Item {
         Text {
             visible: racine.description !== ""
             width: parent.width
+            textFormat: Text.PlainText
             text: racine.description
             color: Theme.texteSecondaire
             font.family: Theme.policeTexte

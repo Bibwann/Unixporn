@@ -41,6 +41,30 @@ function envoyer() {
         minuteur.start();
 }
 
+// Part de l'écran principal cachée par des fenêtres opaques, estimée sur une grille de points.
+function bureauCouvert() {
+    var ecran = workspace.screens[0];
+    if (!ecran)
+        return false;
+    var g = ecran.geometry;
+    var courant = workspace.currentDesktop;
+    var cadres = workspace.windowList().filter(function (w) {
+        return w.normalWindow && !w.minimized && w.opacity >= 0.99
+            && !(w.resourceClass == "quickshell" && w.caption == "")
+            && (w.desktops.length === 0 || w.desktops.some(function (d) { return courant && d.id === courant.id; }));
+    }).map(function (w) { return w.frameGeometry; });
+    var colonnes = 16, lignes = 10, caches = 0;
+    for (var i = 0; i < colonnes; i++) {
+        for (var j = 0; j < lignes; j++) {
+            var x = g.x + (i + 0.5) * g.width / colonnes;
+            var y = g.y + (j + 0.5) * g.height / lignes;
+            if (cadres.some(function (c) { return x >= c.x && x < c.x + c.width && y >= c.y && y < c.y + c.height; }))
+                caches++;
+        }
+    }
+    return caches >= 0.85 * colonnes * lignes;
+}
+
 var dernierEnvoye = "";
 
 function envoyerMaintenant() {
@@ -51,7 +75,7 @@ function envoyerMaintenant() {
     var etat = {
         type: "etat",
         bureau: bureauActuel,
-        bureauAffiche: !!workspace.showingDesktop,
+        bureauCouvert: bureauCouvert(),
         bureaux: workspace.desktops.map(function (d) { return { id: d.id, nom: d.name }; }),
         fenetres: fenetres
     };
@@ -87,8 +111,6 @@ workspace.currentDesktopChanged.connect(envoyer);
 workspace.desktopsChanged.connect(envoyer);
 if (workspace.screensChanged)
     workspace.screensChanged.connect(envoyer);
-if (workspace.showingDesktopChanged)
-    workspace.showingDesktopChanged.connect(envoyer);
 envoyerMaintenant();
 
 // Raccourcis globaux de basti-shell (modifiables dans Paramètres système → Raccourcis → KWin)
@@ -102,6 +124,8 @@ registerShortcut("basti-shell : personnaliser", "basti-shell : personnaliser", "
 registerShortcut("basti-shell : presse-papiers", "basti-shell : historique du presse-papiers", "Meta+V", panneau("pressepapiers"));
 registerShortcut("basti-shell : capture", "basti-shell : capture d'écran rapide", "Meta+Shift+S", panneau("capture"));
 
+// la touche Copilot envoie Meta+Maj+KEY_PROG3, que Qt nomme « Launch (3) »
+registerShortcut("basti-shell : copilot", "basti-shell : touche Copilot", "Meta+Shift+Launch (3)", panneau("copilot"));
 registerShortcut("basti-shell : fermer", "basti-shell : fermer la fenêtre", "Meta+Q", function () {
     var w = workspace.activeWindow;
     if (w && w.normalWindow && !(w.resourceClass == "quickshell" && w.caption == ""))

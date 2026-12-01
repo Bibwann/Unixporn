@@ -1,4 +1,5 @@
 import QtQuick
+import qs.modules.bulles
 import qs.services
 
 Rectangle {
@@ -9,6 +10,7 @@ Rectangle {
     // 0 -> 1 : arrivée en cascade à l'ouverture du tableau
     property real entree: 1
     readonly property bool survol: pointeur.hovered
+    property string bulle: ""           // type de bulle que la carte peut devenir
 
     implicitHeight: interieur.childrenRect.height + 2 * marge
     radius: Theme.rayonMoyen
@@ -64,6 +66,8 @@ Rectangle {
             NumberAnimation { duration: Theme.dureeNormale; easing.type: Theme.courbeDouce }
         }
     }
+
+    PastilleBulle { type: racine.bulle }
 
     Item {
         id: interieur

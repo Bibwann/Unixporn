@@ -1,0 +1,9 @@
+{
+    "KPackageStructure": "Plasma/Wallpaper",
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "KPlugin": {
+        "Id": "fr.basti.videofond",
+        "Name": "basti-shell : vidéo du verrouillage",
+        "Icon": "preferences-desktop-wallpaper"
+    }
+}

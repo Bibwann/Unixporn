@@ -1,8 +1,11 @@
 import QtQuick
+import qs.modules.bulles
 import qs.services
 
 Item {
     id: racine
+
+    property string bulle: ""       // type de bulle que cet élément peut devenir
 
     property string icone: ""
     property real valeur: 0
@@ -42,11 +45,14 @@ Item {
                 color: Theme.surfaceContainerHigh
                 clip: true
 
+                // où s'arrête le remplissage : à zéro, le rond de l'icône ; pendant un glisser, sous la souris
+                readonly property real bord: height + (width - height) * Math.min(1, Math.max(0, racine.affichee))
+
                 Rectangle {
                     id: remplissage
 
                     height: parent.height
-                    width: Math.max(parent.height, parent.width * Math.min(1, Math.max(0, racine.affichee)))
+                    width: piste.bord
                     radius: height / 2
                     color: racine.grise ? Theme.outlineVariant : Theme.primary
 
@@ -121,7 +127,7 @@ Item {
 
                 Rectangle {
                     anchors.verticalCenter: parent.verticalCenter
-                    x: Math.max(piste.height, piste.width * Math.min(1, Math.max(0, racine.affichee))) - 12
+                    x: piste.bord - 12
                     width: zone.pressed ? 6 : 4
                     height: zone.pressed ? 28 : 18
                     radius: width / 2
@@ -143,6 +149,7 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     anchors.right: parent.right
                     anchors.rightMargin: 12
+                    textFormat: Text.PlainText
                     text: Math.round(Math.min(1, Math.max(0, racine.affichee)) * 100) + " %"
                     color: (remplissage.width > piste.width - 42 && !racine.grise) ? Theme.surPrimary : Theme.texteSecondaire
                     font.family: Theme.policeTexte
@@ -165,6 +172,7 @@ Item {
 
                 Text {
                     anchors.centerIn: parent
+                    textFormat: Text.PlainText
                     text: racine.icone
                     color: racine.grise ? Theme.texteSecondaire : Theme.surPrimary
                     font.family: Theme.policeIcones
@@ -212,6 +220,7 @@ Item {
 
             Text {
                 anchors.centerIn: parent
+                textFormat: Text.PlainText
                 text: racine.iconeMenu
                 color: racine.ouvert ? Theme.surPrimaryContainer : Theme.texteSecondaire
                 font.family: Theme.policeIcones
@@ -242,4 +251,6 @@ Item {
             }
         }
     }
+
+    PastilleBulle { type: racine.bulle }
 }

@@ -38,6 +38,7 @@ Scope {
                     id: etiquette
                     anchors.centerIn: parent
                     width: Math.min(implicitWidth, 320)
+                    textFormat: Text.PlainText
                     text: racine.texte
                     color: Theme.texte
                     font.family: Theme.policeTexte
