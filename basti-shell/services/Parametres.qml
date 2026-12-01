@@ -26,9 +26,8 @@ Singleton {
             "opacite": 1.0,
             "transparenteSurBureauVide": true,
             "flou": true,
-            "contenuSelonAppli": true,
             "titre": true,
-            "etiquettes": "survol",       // survol | toujours | jamais : nom, titre et lecteur à côté de l'icône de l'appli active
+            "etiquettes": "survol",       // survol | toujours | jamais : nom et titre à côté de l'icône de l'appli active
             "taches": true,
             "epingles": [],               // liste d'identifiants .desktop épinglés dans la barre
             "tray": true,
@@ -54,7 +53,9 @@ Singleton {
             "tailleIcones": 44,           // icônes du bureau (px)
             "triBureau": "type",          // type (Dossiers → Applis → Fichiers) | nom | date
             "dossier": "",                // vide = ~/Pictures/Wallpapers
-            "actuel": ""                  // chemin de l'image active
+            "actuel": "",                 // image fixe : sur batterie, et partout si `secteur` est vide
+            "secteur": "",                // sur secteur : "" (même image), chemin d'image ou "video:<id Workshop>"
+            "videoSurBatterie": true      // la vidéo joue aussi sur batterie (jamais en profil Économie)
         },
         "fenetres": {
             "styleBoutons": "pastilles"   // pastilles | contours | mac (Aurorae BastiShell)
@@ -73,7 +74,8 @@ Singleton {
             "style": "pastilles"          // pastilles | chiffres | points
         },
         "tableau": {
-            "largeur": 420                // largeur du tableau de bord (px)
+            "largeur": 420,               // largeur du tableau de bord (px)
+            "detailsOuverts": false       // détails système dépliés à l'ouverture
         },
         "notifications": {
             "duree": 6,                   // secondes d'affichage quand l'appli n'impose pas la sienne
@@ -97,6 +99,13 @@ Singleton {
             "panneaux": "auto",           // auto (selon le niveau) | glisse | deplie | morphing | fondu | zoom
             "notifications": "glisse",    // glisse | fondu | zoom | chute
             "courbe": "auto"              // auto | douce | ressort | rebond | nette
+        },
+        "disposition": {                  // ordre des éléments (Personnaliser > Avancé)
+            "reglages": ["son", "luminosite", "tuiles", "notifications", "batterie", "liens", "alimentation"],
+            "tableau": ["horloge", "lecteur", "calendrier", "ressources"],
+            "barreGauche": ["lanceur", "bureaux", "taches", "titre"],
+            "barreDroite": ["tray", "indicateurs"],
+            "masques": []                 // "zone.element" retirés de l'affichage
         },
         "police": {
             "texte": "Rubik",
@@ -123,6 +132,22 @@ Singleton {
     function valeur(cle) {
         const v = lire(lues, cle);
         return v === undefined ? lire(defauts, cle) : v;
+    }
+
+    // Ordre choisi, débarrassé des noms inconnus ; les éléments absents (ajoutés depuis) vont à la fin.
+    function ordre(zone) {
+        const base = defauts.disposition[zone];
+        const choisi = valeur("disposition." + zone);
+        const garde = Array.isArray(choisi) ? choisi.filter((id, i) => base.includes(id) && choisi.indexOf(id) === i) : [];
+        return garde.concat(base.filter(id => !garde.includes(id)));
+    }
+
+    function rang(zone, id) {
+        return ordre(zone).indexOf(id);
+    }
+
+    function montre(zone, id) {
+        return !valeur("disposition.masques").includes(zone + "." + id);
     }
 
     // fusion récursive des objets ; les listes et les valeurs simples de `ajout` remplacent celles de `base`

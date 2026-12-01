@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Layouts
 import qs.modules.panneau
 import qs.services
 
@@ -11,11 +12,12 @@ CadrePanneau {
     hauteurPanneau: colonne.height + 2 * Theme.espaceGrand
 
     onOuverture: {
-        horloge.jouer(0, delaiContenu);
+        horloge.jouer(Parametres.rang("tableau", "horloge"), delaiContenu);
         horloge.rejouerChiffres(delaiContenu);
-        lecteur.jouer(1, delaiContenu);
-        calendrier.jouer(2, delaiContenu);
-        ressources.jouer(3, delaiContenu);
+        lecteur.regler();
+        lecteur.jouer(Parametres.rang("tableau", "lecteur"), delaiContenu);
+        calendrier.jouer(Parametres.rang("tableau", "calendrier"), delaiContenu);
+        ressources.jouer(Parametres.rang("tableau", "ressources"), delaiContenu);
         ressources.remplirJauges(delaiContenu + 120);
     }
 
@@ -26,30 +28,39 @@ CadrePanneau {
         boundsBehavior: Flickable.StopAtBounds
         clip: true
 
-        Column {
+        GridLayout {
             id: colonne
             width: parent.width
-            spacing: Theme.espaceMoyen
+            columns: 1
+            rowSpacing: Theme.espaceMoyen
 
             CarteHorloge {
                 id: horloge
-                width: parent.width
+                Layout.fillWidth: true
+                Layout.row: Parametres.rang("tableau", "horloge")
+                visible: Parametres.montre("tableau", "horloge")
             }
 
             CarteLecteur {
                 id: lecteur
-                width: parent.width
+                Layout.fillWidth: true
+                Layout.row: Parametres.rang("tableau", "lecteur")
+                visible: Parametres.montre("tableau", "lecteur") && aLecteur
             }
 
             CarteCalendrier {
                 id: calendrier
-                width: parent.width
+                Layout.fillWidth: true
+                Layout.row: Parametres.rang("tableau", "calendrier")
+                visible: Parametres.montre("tableau", "calendrier")
             }
 
             CarteRessources {
                 id: ressources
-                width: parent.width
-                actif: racine.ouvert
+                Layout.fillWidth: true
+                Layout.row: Parametres.rang("tableau", "ressources")
+                visible: Parametres.montre("tableau", "ressources")
+                actif: racine.ouvert && visible
             }
         }
     }

@@ -2,3 +2,4 @@ basti-shell/ref/
 __pycache__/
 /target/
 basti-shell/bridge/pont-rs/target/
+basti-shell/bridge/fond-rs/target/

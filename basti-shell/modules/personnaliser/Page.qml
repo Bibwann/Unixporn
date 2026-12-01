@@ -31,4 +31,33 @@ Flickable {
             renderType: Text.NativeRendering
         }
     }
+
+    // barre de défilement : sans elle, rien ne dit que la page continue (QtQuick.Controls coûterait de la RAM)
+    Rectangle {
+        id: ascenseur
+
+        parent: racine      // fixe, hors du contenu qui défile
+        visible: racine.visibleArea.heightRatio < 1
+        x: racine.width - width - 4
+        y: racine.visibleArea.yPosition * racine.height
+        width: prise.containsMouse || prise.pressed ? 8 : 5
+        height: racine.visibleArea.heightRatio * racine.height
+        radius: width / 2
+        color: Qt.alpha(Theme.texte, prise.pressed ? 0.6 : 0.35)
+
+        MouseArea {
+            id: prise
+            property real depart: 0
+            anchors.fill: parent
+            anchors.leftMargin: -6
+            hoverEnabled: true
+            preventStealing: true
+            onPressed: mouse => depart = mouse.y
+            onPositionChanged: mouse => {
+                if (pressed)
+                    racine.contentY = Math.max(0, Math.min(racine.contentHeight - racine.height,
+                        racine.contentY + (mouse.y - depart) * racine.contentHeight / racine.height));
+            }
+        }
+    }
 }

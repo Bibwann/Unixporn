@@ -97,6 +97,7 @@ Item {
         width: racine.tailleIcone
         height: racine.tailleIcone
         asynchronous: true
+        cache: false    // voir Adaptatif.icone
         sourceSize: Qt.size(racine.tailleIcone * 2, racine.tailleIcone * 2)
         source: racine.cheminIcone()
         opacity: racine.reduite ? 0.4 : 1

@@ -53,7 +53,8 @@ Singleton {
     function texteSur(brut) {
         if (!brut)
             return "";
-        const s = String(brut);
+        // les applis KDE enveloppent leur texte dans des balises Qt (<html>, <tt>…)
+        const s = String(brut).replace(/<\/?(?:html|qt|tt|nobr|span|p)\b[^>]*>/gi, "");
         return s.replace(/&(?!(?:amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);)/g, "&amp;")
             .replace(/<(\/?(?:b|i|u|br|a(?:\s+href="[^"]*")?)\s*\/?)>|(<)|(>)/gi, (m, ok, lt, gt) => {
                 if (ok) return "<" + ok + ">";
@@ -115,6 +116,9 @@ Singleton {
             h[notif.id] = Date.now();
             racine.horodatages = h;
             racine.recompter();
+            // conservée d'avant un rechargement du shell : déjà montrée, pas de nouvelle bulle
+            if (notif.lastGeneration)
+                return;
             const critique = notif.urgency === 2;
             if (critique || (!racine.nePasDeranger && !racine.estMuette(notif.appName)))
                 racine.recue(notif);

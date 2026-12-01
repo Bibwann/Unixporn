@@ -19,6 +19,7 @@ FloatingWindow {
         { "icone": "rounded_corner", "nom": "Bordures", "page": "PageBordures.qml" },
         { "icone": "animation", "nom": "Animations", "page": "PageAnimations.qml" },
         { "icone": "text_fields", "nom": "Police", "page": "PagePolice.qml" },
+        { "icone": "dashboard_customize", "nom": "Avancé", "page": "PageAvance.qml" },
         { "icone": "tune", "nom": "Système", "page": "PageSysteme.qml" },
         { "icone": "info", "nom": "À propos", "page": "PageAPropos.qml" }
     ]
@@ -47,6 +48,19 @@ FloatingWindow {
         Etat.regenererPaletteBientot();
     }
 
+    function montrerDemande() {
+        const i = onglets.findIndex(o => o.nom === Etat.ongletDemande);
+        if (i >= 0)
+            allerA(i);
+    }
+
+    // à la création aussi : la demande peut précéder le chargement de la fenêtre
+    Component.onCompleted: montrerDemande()
+    Connections {
+        target: Etat
+        function onOngletDemandeChanged() { racine.montrerDemande(); }
+    }
+
     function appliquerKwin() {
         Etat.appliquerKwin();
     }
@@ -57,6 +71,7 @@ FloatingWindow {
 
     // Fondu + léger glissement entre onglets.
     function allerA(i) {
+        confirmation = false;
         if (i === onglet)
             return;
         confirmation = false;
@@ -228,8 +243,10 @@ FloatingWindow {
                     onClique: racine.confirmation = false
                 }
 
+                // remet TOUT par défaut : proposé seulement sur « À propos », pas au pied de chaque onglet
                 Bouton {
-                    texte: racine.confirmation ? "Confirmer" : "Réinitialiser"
+                    visible: racine.onglets[racine.onglet].page === "PageAPropos.qml"
+                    texte: racine.confirmation ? "Confirmer" : "Tout réinitialiser"
                     accent: racine.confirmation
                     onClique: {
                         if (!racine.confirmation) {

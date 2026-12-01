@@ -27,6 +27,8 @@ Item {
         when: windowShown
 
         function init() {
+            grille.celluleL = 100;
+            grille.celluleH = 100;
             grille.elements = ["a", "b", "c", "d", "e"].map((n, i) => ({ chemin: "/" + n, fichier: n, groupe: i < 3 ? 0 : 1 }));
             grille.positions = ({});
             grille.selection = [];
@@ -125,6 +127,45 @@ Item {
         function test_double_clic() {
             mouseDoubleClickSequence(grille, p(0), p(1));
             compare(ouverts, ["b"]);
+        }
+        function apercus() {
+            return Array.from(grille.children).filter(i => i.objectName === "apercu")
+                .map(i => [Math.floor(i.x / grille.pasL), Math.floor(i.y / grille.pasH)]);
+        }
+        // 500x400 avec des cases d'au moins 90x90 : 5 colonnes de 100, 4 lignes de 100
+        function test_derniere_case_au_bord() {
+            grille.celluleL = 90;
+            grille.celluleH = 90;
+            grille.positions = ({ a: [4, 3] });
+            const z = grille.zone(grille.elements[0]);
+            compare(z.x + z.width + 4, grille.width);
+            compare(z.y + z.height + 4, grille.height);
+            mouseClick(grille, 495, 395);
+            compare(grille.selection, ["/a"]);
+        }
+        function test_apercu_egal_au_depot() {
+            grille.celluleL = 90;
+            grille.celluleH = 90;
+            grille.selection = ["/a", "/b"];
+            mousePress(grille, p(0), p(0));
+            mouseMove(grille, 200, 100, -1, Qt.LeftButton);
+            mouseMove(grille, 495, 395, -1, Qt.LeftButton);
+            wait(50);
+            const annonce = apercus();
+            compare(annonce.length, 2);
+            mouseRelease(grille, 495, 395);
+            compare([grille.cases.a, grille.cases.b], annonce);
+            compare(grille.cases.a, [4, 3]);
+            compare(apercus(), []);
+        }
+        function test_pas_d_apercu_au_dessus_d_un_dossier() {
+            dossier("c");
+            mousePress(grille, p(0), p(0));
+            mouseMove(grille, p(0), p(1), -1, Qt.LeftButton);
+            mouseMove(grille, p(0), p(2), -1, Qt.LeftButton);
+            wait(50);
+            compare(apercus(), []);
+            mouseRelease(grille, p(0), p(2));
         }
         function test_clavier() {
             cliquer(0, 0);

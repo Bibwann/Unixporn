@@ -114,6 +114,11 @@ def _capturer():
     # Sélection vidée (fenêtre source fermée) : on ne la ré-offre que si c'est bien elle qui est enregistrée,
     # sinon un mot de passe ou un contenu non géré serait remplacé par une ancienne copie.
     if etat == "nil":
+        # Des applis vident la sélection juste avant d'y poser la nouvelle copie : ré-offrir trop tôt
+        # l'écraserait avec l'ancienne. On laisse passer ce délai et on vérifie qu'elle est toujours vide.
+        time.sleep(0.4)
+        if lister_types():
+            return
         entrees = charger()
         if entrees and DERNIERE.exists() and DERNIERE.read_text() == entrees[0].get("id"):
             reoffrir(entrees[0])

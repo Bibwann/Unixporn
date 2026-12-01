@@ -1,4 +1,35 @@
-# État de basti-shell — 2026-11-29 01:55
+# État de basti-shell — 2026-12-01 08:35
+
+## Séance du 2026-12-01 (non commité)
+- Batterie : `services/Batterie.qml` lit sysfs chaque seconde tant que Réglages est ouvert (puissance, autonomie, fin de charge jusqu'au seuil du firmware). Vu sur capture en décharge ; branchement et changement de profil non essayés.
+- Personnaliser > Avancé : ordre et visibilité des blocs de Réglages, du tableau de bord et des deux côtés de la barre (`disposition.*`). Ordres modifiés vérifiés sur capture ; glisser, flèches, œil et « Par défaut » non essayés à la souris.
+- Détails système dépliables sous les jauges, réglage `tableau.detailsOuverts` (Panneaux).
+- Notifications : plus de bulles rejouées au rechargement (`lastGeneration`), balises `<html>/<tt>` retirées, `ReferenceError` au clic sur une action corrigée (non rejouée).
+- Icônes des tâches et du bureau : vides ou en engrenage par moments, après rechargement. `cache: false` posé dans `Tache.qml` : intermittent, cause non trouvée.
+- Profils d'énergie préparés dans `systemd/energie/`, **non installés** (sudo).
+- Mesures : shell environ 0,4 % d'un cœur au repos, 7 % avec une bulle affichée ; pont Rust 0.
+- Wallpaper Engine : bouton Workshop (non essayé). Scènes et web non pris en charge (choix : pas de web).
+- Fond vidéo : `bridge/fond-rs` (Rust, libmpv sur layer-shell, sous `bwrap` sans réseau ni dossier personnel), `services/FondAnime.qml`, réglage `fond.secteur`. Vidéos seulement ; jamais en profil Économie, sur batterie selon `fond.videoSurBatterie` (vrai, choix de Bastien) ; sinon image fixe ; palette calée sur `fond.actuel`. Vu sur capture avec secteur simulé (environ 3 % d'un cœur, 100 Mo PSS, cgroup 200 à 400 Mo) ; branchement réel, Meta+D et verrouillage non essayés. agy a échoué deux fois (permissions), contrat 15.
+- Sécurité à traiter : KDE Connect ouvert sur le réseau public, `passim` en écoute, `org.basti.shell.etat` accepte tout appelant de la session.
+- 2026-12-01 09:03 : fond de Bastien = image extraite `~/Pictures/Wallpapers/pokemon-cascade.png` (hors dépôt), vidéo 2913091682 sur secteur ; palette adaptée, vue sur capture. Avant : `caelestia.webp`.
+- Mémoire : `localsearch-3` masqué (retour : `systemctl --user unmask --now localsearch-3`), rapporteurs DrKonqi arrêtés. Shell 193 Mo (PSS) ; `xdg-desktop-portal-kde` 282 Mo, non traité. plasmashell non mesuré.
+- L'icône de Brave revient en engrenage après régénération de la palette.
+- Audit par deux agents (2026-12-01) : ergonomie 4,5/10 ; performance 6, sécurité 5,5, code 7,5, robustesse 6,5.
+- Puis : pas de relance du rendu après erreur, sortie non choisie (multi-écran), relance à chaque rechargement, `etat` ouvert à tout appelant, presse-papiers sans expiration.
+- Démarrage : `liveinst-setup` et `kunifiedpush` retirés (retour : supprimer leurs fichiers dans `~/.config/autostart`, `systemctl --user unmask kunifiedpush-distributor`).
+- Services (2026-12-01, demande de Bastien), avec le retour en arrière :
+  - KDE Connect : supprimer `~/.config/autostart/org.kde.kdeconnect.daemon.desktop` et `~/.local/share/dbus-1/services/org.kde.kdeconnect.service` ; remettre son lancement dans `shell.qml`. Port toujours autorisé au pare-feu (sudo).
+  - `systemctl --user enable --now power-logger.service battery-log.timer` (journaux conservés).
+  - Mica : `[startup] enabled = true` dans son `config.toml`, retirer `Hidden=true` de son fichier autostart.
+  - Ollama à la demande : unités utilisateur `ollama.socket`, `ollama-porte.service`, `ollama.service` (hors dépôt), chaîne essayée sur ports libres. **Reste** : `sudo systemctl disable --now ollama.service` puis `systemctl --user start ollama.socket`. Retour : désactiver le socket, réactiver l'unité système.
+- Fond vidéo : joue seulement quand on regarde le bureau, gelé sinon, arrêté après 60 s. Socket Wayland restreint (`restreint.rs`) : presse-papiers privilégié, capture, fausse saisie et gestion des fenêtres absents (`wayland-info` dans le bac à sable). Restent visibles : layer-shell, sélection ordinaire, `kde_output_management`. Pas de seccomp.
+- Presse-papiers : la ré-offre écrasait une copie faite juste après un vidage (8 pertes sur 12 reproduites, 0 après correction).
+- Icônes redemandées après le démarrage et chaque génération du thème (`Adaptatif.icone`).
+- Ergonomie : raccourcis listés et deux boutons, ascenseur dans Personnaliser, molette sur son/luminosité/pilule (non essayée), indicateurs dans Barre, boutons de fenêtre dans « Bordures et fenêtres », réinitialisation sur À propos seulement.
+- Icônes du bureau : le reste de la division est réparti entre les cases (pas `pasL`/`pasH`), marges égales de 8 px, la dernière colonne et la dernière ligne touchent le bord ; aperçu de la case d'arrivée pendant un glisser. 20 tests (`QT_QPA_PLATFORM=offscreen qmltestrunner-qt6 -input tools/tests`) ; rendu réel non vu.
+- Lecteur : retiré de la barre (réglage `barre.contenuSelonAppli` supprimé). Carte du tableau absente sans lecteur actif ou en pause, repliée sur une ligne si le son vient de la fenêtre active, dépliée sinon. Rendu non vu.
+- Bouton Workshop : `steam://url/SteamWorkshopPage/431960`. Steam ouvert, le lien est reçu et sa fenêtre est sur le Workshop (vu sur capture, sans pouvoir dire quel lien l'y a menée) ; Steam fermé non essayé.
+- À décider avec Bastien : place du titre de l'appli active, bulles déplaçables.
 
 ## En place
 - Compte utilisateur de secours `secours` (Fedora Plasma 100 % stock, groupe `wheel`) en place.
@@ -35,7 +66,6 @@
 - « L'accent suit l'appli active » ne fonctionne pas (`ColorQuantizer` ne lit pas `image://icon`).
 - Centre de notifications figé quand une appli remplace une notification ; panneaux toujours sur l'écran principal.
 - Au-delà de 14 px ou de 1,3× d'espacement, des textes sont coupés : les curseurs sont bornés à ces valeurs.
-- Une bulle de notification avec décompte coûte environ 57 % d'un cœur tant qu'elle est affichée (0 sans décompte). `QSG_RENDER_LOOP=basic` de l'unité ne s'applique qu'à partir de la prochaine ouverture de session : remesurer ensuite.
 - Caféine sans bouton ; `pont.py` (repli) diverge du pont Rust.
 - Vérifié : persistance du presse-papiers après fermeture de la source, OSD luminosité par D-Bus, bureau affiché avec Meta+D.
 - Non testé à l'usage : modes de capture, clic sur une entrée du presse-papiers, gestes sur les icônes du bureau, USB, touches Meta et Meta+V.

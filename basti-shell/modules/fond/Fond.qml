@@ -7,7 +7,10 @@ import qs.services
 PanelWindow {
     id: racine
 
-    property string chemin: Parametres.valeur("fond.actuel") || (Quickshell.env("HOME") + "/Pictures/Wallpapers/outer-wilds.jpg")
+    property string chemin: FondAnime.image
+    readonly property string imageBase: FondAnime.imageBase
+    // la vidéo occupe la couche de fond : cette fenêtre passe au-dessus, transparente, pour garder les icônes
+    readonly property bool surVideo: FondAnime.enLecture && screen && screen.name === ecranPrincipal
     property string dernierFond: ""
 
     // false tant que plasmashell dessine encore le bureau (icônes) : sinon ce fond les cacherait
@@ -18,7 +21,8 @@ PanelWindow {
         ? Qt.size(Math.max(1, Math.round(screen.width * screen.devicePixelRatio)), Math.max(1, Math.round(screen.height * screen.devicePixelRatio)))
         : Qt.size(1920, 1080)
 
-    WlrLayershell.layer: WlrLayer.Background
+    WlrLayershell.layer: surVideo ? WlrLayer.Bottom : WlrLayer.Background
+    BackgroundEffect.blurRegion: Region {}
     WlrLayershell.namespace: "desktop"    // nom reconnu par KWin : reste visible en « montrer le bureau »
     WlrLayershell.keyboardFocus: afficherIcones ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
     exclusionMode: ExclusionMode.Ignore
@@ -28,12 +32,13 @@ PanelWindow {
         left: true
         right: true
     }
-    color: Theme.surface
+    surfaceFormat.opaque: false    // fixé à la création : sans canal alpha, la vidéo resterait cachée par du noir
+    color: surVideo ? "transparent" : Theme.surface
 
     // dégradé de repli si l'image du fond est introuvable ou corrompue (évite l'écran noir)
     Rectangle {
         anchors.fill: parent
-        visible: image.status !== Image.Ready
+        visible: image.status !== Image.Ready && !racine.surVideo
         gradient: Gradient {
             GradientStop { position: 0.0; color: Theme.surface }
             GradientStop { position: 1.0; color: Theme.surfaceContainerHigh }
@@ -44,7 +49,7 @@ PanelWindow {
     Image {
         id: ancienne
         anchors.fill: parent
-        visible: source.toString() !== ""
+        visible: source.toString() !== "" && !racine.surVideo
         fillMode: Image.PreserveAspectCrop
         asynchronous: true
         cache: false
@@ -58,8 +63,9 @@ PanelWindow {
         asynchronous: true
         cache: false
         sourceSize: racine.tailleDecodage
-        source: racine.visible ? Etat.urlFichier(racine.chemin) : ""
+        source: racine.visible && !racine.surVideo ? Etat.urlFichier(racine.chemin) : ""   // libérée sous la vidéo
         opacity: status === Image.Ready ? 1 : 0
+        visible: !racine.surVideo
 
         onStatusChanged: if (status === Image.Ready) apparition.restart()
 
@@ -80,8 +86,12 @@ PanelWindow {
     onCheminChanged: {
         if (dernierFond !== "")
             ancienne.source = dernierFond;
+    }
+
+    // la palette suit l'image de base seule : brancher ou débrancher ne recolore pas le bureau
+    onImageBaseChanged: {
         if (screen === Quickshell.screens[0] && Parametres.valeur("couleurs.source") !== "fixe")
-            Etat.regenererPalette(racine.chemin);
+            Etat.regenererPalette(imageBase);
     }
 
     // icônes de ~/Desktop chargées uniquement sur l'écran principal visible (0 inotifywait sur écrans secondaires)

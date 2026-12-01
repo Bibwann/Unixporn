@@ -135,6 +135,8 @@ Page {
         LigneRaccourci { touches: "Meta+A"; action: "Tableau de bord" }
         LigneRaccourci { touches: "Meta+N"; action: "Réglages rapides et notifications" }
         LigneRaccourci { touches: "Meta+,"; action: "Personnaliser" }
+        LigneRaccourci { touches: "Meta+V"; action: "Historique du presse-papiers" }
+        LigneRaccourci { touches: "Meta+Maj+S"; action: "Capture d'écran" }
         LigneRaccourci { touches: "Meta+Q"; action: "Fermer la fenêtre" }
         LigneRaccourci { touches: "Meta+1…9"; action: "Aller au bureau N" }
         LigneRaccourci { touches: "Meta+Maj+1…9"; action: "Envoyer la fenêtre au bureau N" }

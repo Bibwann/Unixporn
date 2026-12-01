@@ -59,6 +59,15 @@ Item {
                     }
                 }
 
+                WheelHandler {
+                    acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                    // un cran de molette (120) vaut 5 %
+                    onWheel: event => {
+                        const v = Math.max(0, Math.min(1, racine.valeur + event.angleDelta.y / 120 * 0.05));
+                        racine.change(v);
+                    }
+                }
+
                 MouseArea {
                     id: zone
 

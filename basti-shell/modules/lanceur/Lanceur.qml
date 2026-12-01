@@ -590,7 +590,8 @@ CadrePanneau {
                     height: 32
                     asynchronous: true
                     sourceSize: Qt.size(32, 32)
-                    source: Quickshell.iconPath(ligne.appli?.icon ?? "", "application-x-executable")
+                    cache: false
+                    source: Adaptatif.icone(ligne.appli?.icon ?? "", "application-x-executable")
                 }
 
                 Column {

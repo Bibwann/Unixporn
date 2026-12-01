@@ -22,12 +22,6 @@ ShellRoot {
         ]);
         // Active le démon presse-papiers dès le démarrage
         void PressePapiers.entrees;
-        // Lance kdeconnect-indicator s'il est installé et pas encore démarré (apparaît dans le tray)
-        // pgrep -x compare le nom de processus, tronqué à 15 caractères
-        Etat.lancerAppli([
-            "sh", "-c",
-            "command -v kdeconnect-indicator >/dev/null && ! pgrep -x kdeconnect-indi >/dev/null && exec kdeconnect-indicator"
-        ]);
     }
 
     Connections {

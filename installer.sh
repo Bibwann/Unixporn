@@ -38,5 +38,10 @@ if command -v cargo >/dev/null 2>&1 && [[ -f "$R/basti-shell/bridge/pont-rs/Carg
     cargo build --release --manifest-path "$R/basti-shell/bridge/pont-rs/Cargo.toml" || true
 fi
 
+if command -v cargo >/dev/null 2>&1; then
+    echo "Compilation du fond vidéo (basti-fond)…"
+    cargo build --release --manifest-path "$R/basti-shell/bridge/fond-rs/Cargo.toml" || true
+fi
+
 systemctl --user daemon-reload
 echo "Installé. Appliquer le style : ui basti-shell"

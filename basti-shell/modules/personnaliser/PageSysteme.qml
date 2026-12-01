@@ -11,61 +11,6 @@ Page {
     }
 
     Text {
-        text: "Fenêtres"
-        color: Theme.primary
-        font.family: Theme.policeTexte
-        font.pixelSize: Theme.tailleTexte
-        font.weight: Font.Medium
-        renderType: Text.NativeRendering
-    }
-
-    Ligne {
-        titre: "Boutons Réduire / Agrandir / Fermer"
-        description: "Thème Aurorae BastiShell assorti aux couleurs Material You."
-        Segments {
-            modele: [
-                { "v": "pastilles", "t": "Pastilles" },
-                { "v": "contours", "t": "Contours" },
-                { "v": "mac", "t": "Mac" }
-            ]
-            valeur: racine.b("fenetres.styleBoutons")
-            onChoisi: v => {
-                Parametres.ecrire("fenetres.styleBoutons", v);
-                if (fenetre)
-                    fenetre.appliquerBoutons();
-            }
-        }
-    }
-
-    Text {
-        topPadding: 8
-        text: "Indicateurs de la barre"
-        color: Theme.primary
-        font.family: Theme.policeTexte
-        font.pixelSize: Theme.tailleTexte
-        font.weight: Font.Medium
-        renderType: Text.NativeRendering
-    }
-
-    Ligne {
-        titre: "Réseau (Wi-Fi / Ethernet)"
-        Interrupteur { valeur: racine.b("barre.indReseau"); onBascule: v => Parametres.ecrire("barre.indReseau", v) }
-    }
-    Ligne {
-        titre: "Volume / Muet"
-        Interrupteur { valeur: racine.b("barre.indSon"); onBascule: v => Parametres.ecrire("barre.indSon", v) }
-    }
-    Ligne {
-        titre: "Batterie"
-        Interrupteur { valeur: racine.b("barre.indBatterie"); onBascule: v => Parametres.ecrire("barre.indBatterie", v) }
-    }
-    Ligne {
-        titre: "Pourcentage batterie"
-        Interrupteur { valeur: racine.b("barre.indPctBatterie"); onBascule: v => Parametres.ecrire("barre.indPctBatterie", v) }
-    }
-
-    Text {
-        topPadding: 8
         text: "OSD (touches Fn volume, micro, luminosité)"
         color: Theme.primary
         font.family: Theme.policeTexte

@@ -54,6 +54,8 @@ Singleton {
         personnaliser = true;
     }
 
+    property string ongletDemande: ""     // nom d'onglet de Personnaliser à montrer (IPC)
+
     function basculer(nom) {
         if (nom === "personnaliser") {
             personnaliser = !personnaliser;
@@ -166,6 +168,7 @@ Singleton {
     Process {
         id: procPalette
         onExited: {
+            Adaptatif.redemanderIcones();
             if (racine._paletteRelance) {
                 const suivant = racine._paletteEnAttente;
                 racine._paletteRelance = false;
@@ -194,6 +197,7 @@ Singleton {
             + " && dbus-send --session --dest=org.kde.KWin --type=method_call /KWin org.kde.KWin.reconfigure"
         ]
         onExited: {
+            Adaptatif.redemanderIcones();
             if (racine._boutonsRelance) {
                 racine._boutonsRelance = false;
                 procBoutons.running = true;
@@ -244,6 +248,11 @@ Singleton {
 
         function personnaliser(): void {
             racine.ouvrirPersonnaliser();
+        }
+
+        function onglet(nom: string): void {
+            racine.ongletDemande = nom;
+            racine.personnaliser = true;
         }
     }
 }

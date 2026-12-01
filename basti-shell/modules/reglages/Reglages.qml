@@ -53,6 +53,22 @@ PanelWindow {
     readonly property var micro: Pipewire.defaultAudioSource
     readonly property var batterie: UPower.displayDevice
     readonly property bool aBatterie: batterie !== null && batterie.ready && batterie.isPresent
+
+    Binding {
+        target: Batterie
+        property: "actif"
+        value: racine.ouvert && racine.aBatterie
+    }
+
+    function rang(id) {
+        return Parametres.rang("reglages", id);
+    }
+    function montre(id) {
+        return Parametres.montre("reglages", id);
+    }
+    function watts(w) {
+        return w.toFixed(1).replace(".", ",") + " W";
+    }
     readonly property var adaptateur: Bluetooth.defaultAdapter
 
     readonly property var appareilWifi: {
@@ -174,13 +190,14 @@ PanelWindow {
         if (!batterie)
             return "";
         const pct = Math.round((batterie.percentage ?? 0) * 100) + " %";
-        if (batterie.state === UPowerDeviceState.Charging) {
-            const d = formaterDuree(batterie.timeToFull);
-            return pct + (d ? " · Charge (" + d + ")" : " · En charge");
+        const w = Batterie.puissance > 0.1 ? " · " + watts(Batterie.puissance) : "";
+        if (Batterie.enCharge) {
+            const d = formaterDuree(Batterie.finChargeS);
+            return pct + (d ? " · " + Batterie.seuilCharge + " % dans " + d : " · En charge") + w;
         }
-        if (batterie.state === UPowerDeviceState.Discharging) {
-            const d = formaterDuree(batterie.timeToEmpty);
-            return pct + (d ? " · " + d + " restantes" : " · Sur batterie");
+        if (Batterie.surBatterie) {
+            const d = formaterDuree(Batterie.autonomieS);
+            return pct + (d ? " · " + d + " restantes" : " · Sur batterie") + w;
         }
         return pct + " · Secteur";
     }
@@ -454,21 +471,23 @@ PanelWindow {
                 boundsBehavior: Flickable.StopAtBounds
                 clip: true
 
-                ColumnLayout {
+                GridLayout {
                     id: contenu
 
                     width: parent.width
-                    spacing: Theme.espaceMoyen
+                    columns: 1
+                    rowSpacing: Theme.espaceMoyen
 
                     // --- SON ---
                     Curseur {
+                        Layout.row: racine.rang("son") * 3
                         Layout.fillWidth: true
-                        opacity: racine.etape(0)
-                        transform: Translate { y: (1 - racine.etape(0)) * 14 }
+                        opacity: racine.etape(racine.rang("son"))
+                        transform: Translate { y: (1 - racine.etape(racine.rang("son"))) * 14 }
                         icone: racine.sortie?.audio?.muted ? "volume_off" : ((racine.sortie?.audio?.volume ?? 0) < 0.4 ? "volume_down" : "volume_up")
                         valeur: racine.sortie?.audio?.volume ?? 0
                         grise: racine.sortie?.audio?.muted ?? false
-                        visible: racine.sortie !== null && racine.sortie.audio !== null
+                        visible: racine.montre("son") && (racine.sortie !== null && racine.sortie.audio !== null)
                         aMenu: true
                         ouvert: racine.sousMenu === "son"
                         onChange: v => {
@@ -485,8 +504,9 @@ PanelWindow {
 
                     // sous-menu Son (sorties, micro, applis)
                     Rectangle {
+                        Layout.row: racine.rang("son") * 3 + 1
                         Layout.fillWidth: true
-                        visible: racine.sousMenu === "son"
+                        visible: racine.montre("son") && (racine.sousMenu === "son")
                         implicitHeight: colSon.implicitHeight + 20
                         radius: Theme.rayonMoyen
                         color: Theme.surfaceContainer
@@ -670,10 +690,11 @@ PanelWindow {
 
                     // --- LUMINOSITÉ ---
                     Curseur {
+                        Layout.row: racine.rang("luminosite") * 3
                         Layout.fillWidth: true
-                        visible: racine.aLuminosite
-                        opacity: racine.etape(1)
-                        transform: Translate { y: (1 - racine.etape(1)) * 14 }
+                        visible: racine.montre("luminosite") && (racine.aLuminosite)
+                        opacity: racine.etape(racine.rang("luminosite"))
+                        transform: Translate { y: (1 - racine.etape(racine.rang("luminosite"))) * 14 }
                         icone: "brightness_6"
                         valeur: racine.luminosite
                         aMenu: true
@@ -688,9 +709,11 @@ PanelWindow {
 
                     // --- TUILES 2x2 ---
                     GridLayout {
+                        Layout.row: racine.rang("tuiles") * 3
+                        visible: racine.montre("tuiles")
                         Layout.fillWidth: true
-                        opacity: racine.etape(2)
-                        transform: Translate { y: (1 - racine.etape(2)) * 14 }
+                        opacity: racine.etape(racine.rang("tuiles"))
+                        transform: Translate { y: (1 - racine.etape(racine.rang("tuiles"))) * 14 }
                         columns: 2
                         columnSpacing: Theme.espaceMoyen
                         rowSpacing: Theme.espaceMoyen
@@ -752,8 +775,9 @@ PanelWindow {
 
                     // --- SOUS-MENU WI-FI ---
                     Rectangle {
+                        Layout.row: racine.rang("tuiles") * 3 + 1
                         Layout.fillWidth: true
-                        visible: racine.sousMenu === "wifi"
+                        visible: racine.montre("tuiles") && (racine.sousMenu === "wifi")
                         implicitHeight: colWifi.implicitHeight + 20
                         radius: Theme.rayonMoyen
                         color: Theme.surfaceContainer
@@ -1112,8 +1136,9 @@ PanelWindow {
 
                     // --- SOUS-MENU BLUETOOTH ---
                     Rectangle {
+                        Layout.row: racine.rang("tuiles") * 3 + 2
                         Layout.fillWidth: true
-                        visible: racine.sousMenu === "bluetooth"
+                        visible: racine.montre("tuiles") && (racine.sousMenu === "bluetooth")
                         implicitHeight: colBt.implicitHeight + 20
                         radius: Theme.rayonMoyen
                         color: Theme.surfaceContainer
@@ -1252,16 +1277,19 @@ PanelWindow {
 
                     // --- NOTIFICATIONS ---
                     CentreNotifs {
+                        Layout.row: racine.rang("notifications") * 3
+                        visible: racine.montre("notifications")
                         Layout.fillWidth: true
-                        opacity: racine.etape(3)
-                        transform: Translate { y: (1 - racine.etape(3)) * 14 }
+                        opacity: racine.etape(racine.rang("notifications"))
+                        transform: Translate { y: (1 - racine.etape(racine.rang("notifications"))) * 14 }
                     }
 
                     // --- BATTERIE & ÉNERGIE ---
                     Rectangle {
+                        Layout.row: racine.rang("batterie") * 3
                         Layout.fillWidth: true
-                        visible: racine.aBatterie
-                        opacity: racine.etape(4)
+                        visible: racine.montre("batterie") && (racine.aBatterie)
+                        opacity: racine.etape(racine.rang("batterie"))
                         implicitHeight: 44
                         radius: Theme.rayonMoyen
                         color: racine.sousMenu === "batterie" ? Theme.primaryContainer : (maBat.containsMouse ? Theme.surfaceContainerHighest : Theme.surfaceContainerHigh)
@@ -1332,8 +1360,9 @@ PanelWindow {
 
                     // sous-menu Batterie / Profil d'énergie
                     Rectangle {
+                        Layout.row: racine.rang("batterie") * 3 + 1
                         Layout.fillWidth: true
-                        visible: racine.sousMenu === "batterie" && racine.aBatterie
+                        visible: racine.montre("batterie") && (racine.sousMenu === "batterie" && racine.aBatterie)
                         implicitHeight: colBat.implicitHeight + 20
                         radius: Theme.rayonMoyen
                         color: Theme.surfaceContainer
@@ -1414,8 +1443,9 @@ PanelWindow {
                             }
 
                             Text {
-                                visible: (racine.batterie?.changeRate ?? 0) > 0.1
-                                text: "Puissance : " + (racine.batterie?.changeRate ?? 0).toFixed(1) + " W"
+                                visible: Batterie.puissance > 0.1
+                                text: (Batterie.enCharge ? "Charge : " : "Consommation : ") + racine.watts(Batterie.puissance)
+                                    + (racine.batterie?.energyCapacity > 0 ? " · " + racine.batterie.energy.toFixed(0) + "/" + racine.batterie.energyCapacity.toFixed(0) + " Wh" : "")
                                 color: Theme.texteSecondaire
                                 font.family: Theme.policeTexte
                                 font.pixelSize: Theme.px(11)
@@ -1458,9 +1488,11 @@ PanelWindow {
 
                     // --- PERSONNALISER + PARAMÈTRES SYSTÈME ---
                     RowLayout {
+                        Layout.row: racine.rang("liens") * 3
+                        visible: racine.montre("liens")
                         Layout.fillWidth: true
-                        opacity: racine.etape(5)
-                        transform: Translate { y: (1 - racine.etape(5)) * 14 }
+                        opacity: racine.etape(racine.rang("liens"))
+                        transform: Translate { y: (1 - racine.etape(racine.rang("liens"))) * 14 }
                         spacing: Theme.espaceMoyen
 
                         BoutonLarge {
@@ -1483,11 +1515,39 @@ PanelWindow {
                         }
                     }
 
+                    // --- PRESSE-PAPIERS + CAPTURE ---
+                    RowLayout {
+                        Layout.row: racine.rang("liens") * 3 + 1
+                        visible: racine.montre("liens")
+                        Layout.fillWidth: true
+                        opacity: racine.etape(racine.rang("liens"))
+                        transform: Translate { y: (1 - racine.etape(racine.rang("liens"))) * 14 }
+                        spacing: Theme.espaceMoyen
+
+                        BoutonLarge {
+                            Layout.fillWidth: true
+                            Layout.preferredWidth: 1
+                            icone: "content_paste"
+                            etiquette: "Presse-papiers"
+                            onClique: Etat.basculer("pressepapiers")
+                        }
+
+                        BoutonLarge {
+                            Layout.fillWidth: true
+                            Layout.preferredWidth: 1
+                            icone: "screenshot_region"
+                            etiquette: "Capture"
+                            onClique: Etat.basculer("capture")
+                        }
+                    }
+
                     // --- ALIMENTATION ---
                     ColumnLayout {
+                        Layout.row: racine.rang("alimentation") * 3
+                        visible: racine.montre("alimentation")
                         Layout.fillWidth: true
-                        opacity: racine.etape(6)
-                        transform: Translate { y: (1 - racine.etape(6)) * 14 }
+                        opacity: racine.etape(racine.rang("alimentation"))
+                        transform: Translate { y: (1 - racine.etape(racine.rang("alimentation"))) * 14 }
                         spacing: 4
 
                         Text {

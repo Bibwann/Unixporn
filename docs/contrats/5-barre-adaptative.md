@@ -17,9 +17,8 @@ Lis d'abord `docs/contrats/00-commun.md`.
 ## 2. Adaptation à la fenêtre (`services/Adaptatif.qml`, singleton)
 - **Transparente sur bureau vide** (`barre.transparenteSurBureauVide`) : `contactFenetre` vrai si une fenêtre non réduite du bureau courant touche la barre (son `y` ≤ hauteur de barre + 4 px, sur le même écran) ou est en plein écran/agrandie. Sans contact : fond de la barre transparent (texte et icônes lisibles : légère ombre portée ou flou), avec contact : fond plein. Fondu doux (`dureeLente`, `courbeDouce`).
 - **Couleur de l'appli active** (`couleurs.suivreAppliActive`) : icône de l'appli active → `ColorQuantizer` (`import Quickshell`, vérifie ses propriétés dans `ref/`) → couleur dominante saturée, éclaircie si trop sombre pour le fond sombre → `Theme.accentAppli` (et `"transparent"` si l'option est coupée ou sans fenêtre). Les composants qui utilisent `Theme.primary` doivent animer leur couleur.
-- **Contenu selon l'appli** (`barre.contenuSelonAppli`) : la zone du titre devient contextuelle :
-  - appli active = un lecteur MPRIS (`Quickshell.Services.Mpris`, correspondance par `identity`/`desktopEntry` du lecteur avec `appli`/`classe` de la fenêtre) → titre du morceau + boutons précédent/lecture/suivant + petite barre de progression ;
-  - sinon → icône + nom de l'appli (nom du `.desktop`) en gras, puis le titre de la fenêtre ;
+- **Appli active** (`barre.titre`) : la zone du titre montre :
+  - icône + nom de l'appli (nom du `.desktop`) en gras, puis le titre de la fenêtre ;
   - transition animée quand l'appli active change (l'ancien contenu glisse et s'efface, le nouveau arrive).
 
 ## 3. Animations de la barre (selon `Theme.niveauAnim`)

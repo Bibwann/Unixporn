@@ -15,6 +15,7 @@ Carte {
     property bool prete: false
     property real remplissage: 1
     property string cheminTemp: ""
+    property bool deplie: Parametres.valeur("tableau.detailsOuverts")
 
     function remplirJauges(delai) {
         remplir.stop();
@@ -49,9 +50,10 @@ Carte {
     Component.onCompleted: trouverTemp.running = true
 
     onActifChanged: {
-        if (actif)
+        if (actif) {
+            deplie = Parametres.valeur("tableau.detailsOuverts");
             lireTout();
-        else {
+        } else {
             precedent = null;
             prete = false;
         }
@@ -135,37 +137,69 @@ Carte {
         onTriggered: racine.lireTout()
     }
 
-    Row {
+    Column {
         width: parent.width
+        spacing: Theme.espaceMoyen
 
-        Jauge {
-            width: parent.width / 3
-            entree: racine.remplissage
-            valeur: racine.prete ? racine.cpu : 0
-            texte: racine.prete ? Math.round(racine.cpu * 100) + "%" : "…"
-            icone: "memory"
-            etiquette: "CPU"
-            couleur: Theme.primary
+        Row {
+            width: parent.width
+
+            Jauge {
+                width: parent.width / 3
+                entree: racine.remplissage
+                valeur: racine.prete ? racine.cpu : 0
+                texte: racine.prete ? Math.round(racine.cpu * 100) + "%" : "…"
+                icone: "memory"
+                etiquette: "CPU"
+                couleur: Theme.primary
+            }
+
+            Jauge {
+                width: parent.width / 3
+                entree: racine.remplissage
+                valeur: racine.memoire
+                texte: Math.round(racine.memoire * 100) + "%"
+                icone: "memory_alt"
+                etiquette: "RAM"
+                couleur: Theme.secondary
+            }
+
+            Jauge {
+                width: parent.width / 3
+                entree: racine.remplissage
+                valeur: Math.min(1, racine.temperature / 100)
+                texte: Math.round(racine.temperature) + "°C"
+                icone: "thermostat"
+                etiquette: "Temp."
+                couleur: Theme.tertiary
+            }
         }
 
-        Jauge {
-            width: parent.width / 3
-            entree: racine.remplissage
-            valeur: racine.memoire
-            texte: Math.round(racine.memoire * 100) + "%"
-            icone: "memory_alt"
-            etiquette: "RAM"
-            couleur: Theme.secondary
+        Item {
+            width: parent.width
+            height: 24
+
+            Text {
+                anchors.centerIn: parent
+                text: (racine.deplie ? "expand_less" : "expand_more")
+                color: zoneDetails.containsMouse ? Theme.primary : Theme.texteSecondaire
+                font.family: Theme.policeIcones
+                font.pixelSize: Theme.px(22)
+            }
+
+            MouseArea {
+                id: zoneDetails
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: racine.deplie = !racine.deplie
+            }
         }
 
-        Jauge {
-            width: parent.width / 3
-            entree: racine.remplissage
-            valeur: Math.min(1, racine.temperature / 100)
-            texte: Math.round(racine.temperature) + "°C"
-            icone: "thermostat"
-            etiquette: "Temp."
-            couleur: Theme.tertiary
+        DetailsSysteme {
+            width: parent.width
+            visible: racine.deplie
+            actif: racine.actif && racine.deplie
         }
     }
 }

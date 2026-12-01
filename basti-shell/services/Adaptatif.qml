@@ -2,10 +2,9 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
-import Quickshell.Services.Mpris
 import qs.services
 
-// Adaptation du shell à la fenêtre active : contact avec la barre, couleur de l'appli, lecteur MPRIS correspondant.
+// Adaptation du shell à la fenêtre active : contact avec la barre, couleur de l'appli, lecteur MPRIS lui appartenant.
 Singleton {
     id: racine
 
@@ -31,20 +30,15 @@ Singleton {
         return (s ?? "").toString().toLowerCase().replace(/\.desktop$/, "");
     }
 
-    // lecteur MPRIS dont l'identité ou l'entrée .desktop correspond à l'appli de la fenêtre active
-    readonly property var lecteur: {
-        if (!Parametres.valeur("barre.contenuSelonAppli"))
-            return null;
-        const f = fenetre;
-        if (!f)
-            return null;
-        const cles = [nettoyer(f.appli), nettoyer(f.classe)].filter(c => c !== "");
-        return Mpris.players.values.find(p => {
-            const d = nettoyer(p.desktopEntry);
-            const i = nettoyer(p.identity);
-            return cles.some(c => (d !== "" && (d === c || c.includes(d) || d.includes(c)))
-                || (i !== "" && (i === c || c.includes(i) || i.includes(c))));
-        }) ?? null;
+    // vrai si le lecteur MPRIS (identité ou entrée .desktop) est celui de l'appli de la fenêtre
+    function lecteurDe(lecteur, f) {
+        if (!lecteur || !f)
+            return false;
+        const d = nettoyer(lecteur.desktopEntry);
+        const i = nettoyer(lecteur.identity);
+        return [nettoyer(f.appli), nettoyer(f.classe)].some(c => c !== ""
+            && ((d !== "" && (d === c || c.includes(d) || d.includes(c)))
+                || (i !== "" && (i === c || c.includes(i) || i.includes(c)))));
     }
 
     // cache des entrées .desktop par (appli|classe) : évite heuristicLookup à chaque tick KWin
@@ -58,12 +52,16 @@ Singleton {
     function entree(f) {
         if (!f)
             return null;
+        // la liste des applis arrive après le démarrage : la lire fait réévaluer les icônes quand elle change
+        if (DesktopEntries.applications.values.length === 0)
+            return null;
         const cle = (f.appli ?? "") + "|" + (f.classe ?? "");
         if (cle in _cacheEntrees)
             return _cacheEntrees[cle];
         const res = (f.appli ? DesktopEntries.heuristicLookup(f.appli) : null)
             ?? DesktopEntries.heuristicLookup((f.classe ?? "").toLowerCase());
-        _cacheEntrees[cle] = res;
+        if (res)
+            _cacheEntrees[cle] = res;
         return res;
     }
 
@@ -75,8 +73,32 @@ Singleton {
         if (!f)
             return "";
         const nom = entree(f)?.icon || (f.classe ?? "").toLowerCase();
-        return Quickshell.iconPath(nom, "application-x-executable");
+        return icone(nom, "application-x-executable");
     }
+
+    // Une icône demandée pendant le démarrage ou la réécriture du thème peut rester vide ou en engrenage,
+    // son adresse ne changeant pas. Vider puis rendre les adresses force à la redemander.
+    property bool iconesPretes: true
+
+    function icone(nom, repli) {
+        return iconesPretes ? Quickshell.iconPath(nom, repli) : "";
+    }
+
+    // appelé après chaque génération du thème d'icônes (Etat.qml)
+    function redemanderIcones() {
+        redemander.restart();
+    }
+
+    Timer {
+        id: redemander
+        interval: 3000
+        running: true       // une première fois après le démarrage
+        onTriggered: {
+            racine.iconesPretes = false;
+            Qt.callLater(() => racine.iconesPretes = true);
+        }
+    }
+
 
     readonly property string iconeActive: iconeAppli(fenetre)
 

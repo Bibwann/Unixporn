@@ -302,10 +302,13 @@ Item {
     GrilleIcones {
         id: grille
         anchors.fill: parent
-        anchors.topMargin: (Theme.barreEnBas ? 0 : Theme.hauteurBarre) + 14
-        anchors.leftMargin: 14
-        anchors.rightMargin: 14
-        anchors.bottomMargin: (Theme.barreEnBas ? Theme.hauteurBarre : 0) + 28
+        readonly property int marge: 8
+        readonly property int placeBarre: Theme.hauteurBarre
+            + (Parametres.valeur("barre.forme") === "flottante" ? Theme.espaceMoyen : 0)
+        anchors.topMargin: marge + (Theme.barreEnBas ? 0 : placeBarre)
+        anchors.leftMargin: marge
+        anchors.rightMargin: marge
+        anchors.bottomMargin: marge + (Theme.barreEnBas ? placeBarre : 0)
         focus: true
         elements: racine.elements
         positions: racine.memoire[racine.ecran.name] ?? ({})
@@ -389,6 +392,7 @@ Item {
                             asynchronous: true
                             fillMode: tuile.modelData.miniature ? Image.PreserveAspectCrop : Image.PreserveAspectFit
                             sourceSize: Qt.size(racine.tailleIcone * 2, racine.tailleIcone * 2)
+                            cache: tuile.modelData.miniature === true
                             source: {
                                 if (parent.dossierDuShell)
                                     return "";
@@ -396,7 +400,7 @@ Item {
                                     return tuile.modelData.uri || Etat.urlFichier(tuile.modelData.chemin);
                                 if (tuile.modelData.icone.startsWith("/"))
                                     return tuile.modelData.iconeUri || Etat.urlFichier(tuile.modelData.icone);
-                                return Quickshell.iconPath(tuile.modelData.icone, tuile.modelData.estDossier ? "folder" : "application-x-executable");
+                                return Adaptatif.icone(tuile.modelData.icone, tuile.modelData.estDossier ? "folder" : "application-x-executable");
                             }
                         }
 

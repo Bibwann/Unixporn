@@ -4,7 +4,7 @@ import qs.services
 Page {
     id: racine
 
-    titre: "Bordures"
+    titre: "Bordures et fenêtres"
 
     function b(cle) {
         return Parametres.valeur(cle);
@@ -61,5 +61,22 @@ Page {
     Ligne {
         titre: "Taille de l'ombre"
         CurseurValeur { min: 0; max: 80; pas: 2; valeur: racine.b("bordures.ombreFenetres"); suffixe: " px"; onChange: v => racine.ecrire("bordures.ombreFenetres", v) }
+    }
+    Ligne {
+        titre: "Boutons Réduire / Agrandir / Fermer"
+        description: "Thème Aurorae BastiShell assorti aux couleurs Material You."
+        Segments {
+            modele: [
+                { "v": "pastilles", "t": "Pastilles" },
+                { "v": "contours", "t": "Contours" },
+                { "v": "mac", "t": "Mac" }
+            ]
+            valeur: racine.b("fenetres.styleBoutons")
+            onChoisi: v => {
+                Parametres.ecrire("fenetres.styleBoutons", v);
+                if (fenetre)
+                    fenetre.appliquerBoutons();
+            }
+        }
     }
 }

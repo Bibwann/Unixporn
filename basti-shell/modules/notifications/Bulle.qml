@@ -335,8 +335,10 @@ Item {
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
                             onClicked: {
+                                // invoke() peut détruire ce bouton : garder la bulle avant.
+                                const bulle = racine;
                                 bouton.modelData.invoke();
-                                racine.fermer();
+                                bulle?.fermer();
                             }
                         }
                     }

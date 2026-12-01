@@ -9,7 +9,7 @@ Item {
     property var positions: ({})          // { fichier: [colonne, ligne] } pour les icônes déjà déplacées
     property bool parGroupe: false        // placement automatique : une nouvelle colonne par groupe
     property var selection: []            // chemins choisis
-    property real celluleL: 96
+    property real celluleL: 96             // taille minimale d'une case
     property real celluleH: 98
     property int duree: 0                 // animation d'une icône vers sa case (ms)
     property color couleurCadre: "white"
@@ -25,6 +25,9 @@ Item {
 
     readonly property int colonnes: Math.max(1, Math.floor(width / celluleL))
     readonly property int lignes: Math.max(1, Math.floor(height / celluleH))
+    // pas réel : le reste de la division est réparti entre les cases, la dernière touche le bord
+    readonly property real pasL: width / colonnes
+    readonly property real pasH: height / lignes
     readonly property var cases: placer(elements, positions, colonnes, lignes)
 
     property string curseur: ""           // dernière icône choisie : départ des flèches et de Maj+clic
@@ -32,6 +35,17 @@ Item {
     property bool glisse: false
     property point decalage: Qt.point(0, 0)
     property string vise: ""              // dossier ou appli qui recevra le dépôt en cours
+    property var caseExterne: null        // case sous des fichiers venus d'une autre appli
+    // déplacement en cases entières : l'aperçu n'est recalculé que lorsqu'il change
+    readonly property int sautColonnes: Math.round(decalage.x / pasL)
+    readonly property int sautLignes: Math.round(decalage.y / pasH)
+    readonly property var apercu: {
+        if (vise !== "")
+            return [];
+        if (glisse)
+            return Object.values(destinations(sautColonnes, sautLignes));
+        return caseExterne ? [caseExterne] : [];
+    }
 
     onElementsChanged: {
         const presents = elements.map(e => e.chemin);
@@ -88,7 +102,7 @@ Item {
     // zone sensible d'une icône : sa case moins une marge, pour laisser de la place au rectangle de sélection
     function zone(e) {
         const c = cases[e.fichier] ?? [0, 0];
-        return Qt.rect(c[0] * celluleL + 4, c[1] * celluleH + 4, celluleL - 8, celluleH - 8);
+        return Qt.rect(c[0] * pasL + 4, c[1] * pasH + 4, pasL - 8, pasH - 8);
     }
 
     function sous(x, y) {
@@ -116,20 +130,17 @@ Item {
         return e.estDesktop && documents ? e : null;
     }
 
-    function deposer(dx, dy) {
-        const dc = Math.round(dx / celluleL);
-        const dl = Math.round(dy / celluleH);
-        if (dc === 0 && dl === 0)
-            return;
-        const res = {};
+    function occupation(liste) {
         const occupees = {};
-        for (const e of elements) {
-            if (selection.includes(e.chemin))
-                continue;
-            const c = cases[e.fichier];
-            res[e.fichier] = c;
-            occupees[c[0] + "," + c[1]] = true;
-        }
+        for (const e of liste)
+            occupees[cases[e.fichier][0] + "," + cases[e.fichier][1]] = true;
+        return occupees;
+    }
+
+    // case d'arrivée de chaque icône choisie après un saut de (dc, dl) : sert à l'aperçu et au dépôt
+    function destinations(dc, dl) {
+        const occupees = occupation(elements.filter(e => !selection.includes(e.chemin)));
+        const res = {};
         for (const e of choisis()) {
             const c = cases[e.fichier];
             const cible = caseLibre(occupees,
@@ -138,7 +149,18 @@ Item {
             res[e.fichier] = cible;
             occupees[cible[0] + "," + cible[1]] = true;
         }
-        deplacement(res);
+        return res;
+    }
+
+    function deposer(dc, dl) {
+        if (dc === 0 && dl === 0)
+            return;
+        deplacement(Object.assign({}, cases, destinations(dc, dl)));
+    }
+
+    function caseSous(x, y) {
+        return [Math.max(0, Math.min(colonnes - 1, Math.floor(x / pasL))),
+            Math.max(0, Math.min(lignes - 1, Math.floor(y / pasH)))];
     }
 
     // flèches : icône la plus proche dans la direction demandée
@@ -276,9 +298,8 @@ Item {
 
         onReleased: mouse => {
             if (racine.glisse) {
-                // nombres copiés : un « const d = decalage » suivrait la remise à zéro (référence de type valeur)
-                const dx = racine.decalage.x;
-                const dy = racine.decalage.y;
+                const dc = racine.sautColonnes;
+                const dl = racine.sautLignes;
                 racine.glisse = false;
                 racine.decalage = Qt.point(0, 0);
                 racine.vise = "";
@@ -287,7 +308,7 @@ Item {
                 if (cible)
                     racine.depotSur(cible, portes);
                 else
-                    racine.deposer(dx, dy);
+                    racine.deposer(dc, dl);
             } else if (reduire && !bouge && presse) {
                 racine.selection = [presse.chemin];
             }
@@ -313,18 +334,53 @@ Item {
     DropArea {
         anchors.fill: parent
         keys: ["text/uri-list"]
-        onPositionChanged: drag => racine.vise = racine.cibleSous(drag.x, drag.y, [])?.chemin ?? ""
-        onExited: racine.vise = ""
+        onPositionChanged: drag => {
+            racine.vise = racine.cibleSous(drag.x, drag.y, [])?.chemin ?? "";
+            const c = racine.caseSous(drag.x, drag.y);
+            const libre = racine.caseLibre(racine.occupation(racine.elements), c[0], c[1], racine.colonnes, racine.lignes);
+            if (String(libre) !== String(racine.caseExterne))
+                racine.caseExterne = libre;
+        }
+        onExited: {
+            racine.vise = "";
+            racine.caseExterne = null;
+        }
         onDropped: drop => {
             racine.vise = "";
+            racine.caseExterne = null;
             if (!drop.hasUrls)
                 return;
             const cible = racine.cibleSous(drop.x, drop.y, []);
-            const emplacement = [Math.max(0, Math.min(racine.colonnes - 1, Math.floor(drop.x / racine.celluleL))),
-                Math.max(0, Math.min(racine.lignes - 1, Math.floor(drop.y / racine.celluleH)))];
             // toujours une copie : la source n'est jamais supprimée
             drop.accept(Qt.CopyAction);
-            racine.depotExterne(drop.urls.map(u => String(u)), cible, emplacement);
+            racine.depotExterne(drop.urls.map(u => String(u)), cible, racine.caseSous(drop.x, drop.y));
+        }
+    }
+
+    // emplacements d'arrivée, dessinés sous les icônes ; le modèle est un nombre pour qu'ils glissent d'une case à l'autre
+    Repeater {
+        model: racine.apercu.length
+
+        delegate: Rectangle {
+            required property int index
+            readonly property var emplacement: racine.apercu[index] ?? [0, 0]
+
+            objectName: "apercu"
+            x: emplacement[0] * racine.pasL + 4
+            y: emplacement[1] * racine.pasH + 4
+            width: racine.pasL - 8
+            height: racine.pasH - 8
+            radius: 12
+            color: Qt.alpha(racine.couleurCadre, 0.22)
+            border.width: 2
+            border.color: racine.couleurCadre
+
+            Behavior on x {
+                NumberAnimation { duration: racine.duree / 2; easing.type: Easing.OutCubic }
+            }
+            Behavior on y {
+                NumberAnimation { duration: racine.duree / 2; easing.type: Easing.OutCubic }
+            }
         }
     }
 
@@ -340,11 +396,11 @@ Item {
             readonly property bool vise: racine.vise === modelData.chemin
             readonly property var emplacement: racine.cases[modelData.fichier] ?? [0, 0]
 
-            x: emplacement[0] * racine.celluleL + (porte ? racine.decalage.x : 0)
-            y: emplacement[1] * racine.celluleH + (porte ? racine.decalage.y : 0)
+            x: emplacement[0] * racine.pasL + (porte ? racine.decalage.x : 0)
+            y: emplacement[1] * racine.pasH + (porte ? racine.decalage.y : 0)
             z: porte ? 2 : 0
-            width: racine.celluleL
-            height: racine.celluleH
+            width: racine.pasL
+            height: racine.pasH
             opacity: porte ? 0.8 : 1
             sourceComponent: racine.tuile
 

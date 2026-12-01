@@ -58,6 +58,16 @@ Item {
     implicitWidth: rangee.implicitWidth + 18
     implicitHeight: 30
 
+    // molette sur la pilule : volume, un cran = 5 %
+    WheelHandler {
+        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+        onWheel: event => {
+            const audio = racine.sortie?.audio;
+            if (audio)
+                audio.volume = Math.max(0, Math.min(1, audio.volume + event.angleDelta.y / 120 * 0.05));
+        }
+    }
+
     Rectangle {
         anchors.fill: parent
         radius: height / 2

@@ -25,6 +25,11 @@ Page {
         CurseurValeur { min: 340; max: 640; pas: 10; valeur: racine.b("tableau.largeur"); suffixe: " px"; onChange: v => Parametres.ecrire("tableau.largeur", v) }
     }
     Ligne {
+        titre: "Détails système dépliés"
+        description: "Cœurs, mémoire, disque et durée d'allumage visibles dès l'ouverture."
+        Interrupteur { valeur: racine.b("tableau.detailsOuverts"); onBascule: v => Parametres.ecrire("tableau.detailsOuverts", v) }
+    }
+    Ligne {
         titre: "Position des notifications"
         description: "Bulles affichées en haut de l'écran."
         Segments {

@@ -69,6 +69,31 @@ PanelWindow {
         return Math.min(horloge.x, droite.x);
     }
 
+    // Abscisse d'un élément : somme des largeurs de ceux qui le précèdent dans l'ordre choisi.
+    function avant(zone, elements, id) {
+        let x = 0;
+        for (const autre of Parametres.ordre(zone)) {
+            if (autre === id)
+                break;
+            x += elements[autre].visible ? elements[autre].width : 0;
+        }
+        return x;
+    }
+
+    function largeur(zone, elements) {
+        return avant(zone, elements, "");
+    }
+
+    // Place occupée après un élément de gauche (sans le titre, qui prend ce qui reste).
+    function apres(id) {
+        const ordre = Parametres.ordre("barreGauche");
+        return ordre.slice(ordre.indexOf(id) + 1).filter(a => a !== "titre")
+            .reduce((somme, a) => somme + (partiesGauche[a].visible ? partiesGauche[a].width : 0), 0);
+    }
+
+    readonly property var partiesGauche: ({ "lanceur": boutonLanceur, "bureaux": bureaux, "taches": pliTaches, "titre": pliContexte })
+    readonly property var partiesDroite: ({ "tray": pliTray, "indicateurs": indicateurs })
+
     // ombre SDF GPU sans FBO offscreen
     RectangularShadow {
         anchors.fill: fond
@@ -141,13 +166,17 @@ PanelWindow {
         width: fond.width
         height: fond.height
 
-        Row {
+        Item {
             id: gauche
             anchors.left: parent.left
             anchors.leftMargin: Theme.espaceMoyen
+            width: racine.largeur("barreGauche", racine.partiesGauche)
             height: parent.height
 
             BoutonIcone {
+                id: boutonLanceur
+                x: racine.avant("barreGauche", racine.partiesGauche, "lanceur")
+                visible: Parametres.montre("barreGauche", "lanceur")
                 anchors.verticalCenter: parent.verticalCenter
                 implicitWidth: 34
                 implicitHeight: 34
@@ -159,25 +188,30 @@ PanelWindow {
             }
 
             Bureaux {
+                id: bureaux
+                x: racine.avant("barreGauche", racine.partiesGauche, "bureaux")
+                visible: Parametres.montre("barreGauche", "bureaux")
                 menu: menu
                 ecran: racine.screen
             }
 
             Pli {
                 id: pliTaches
+                x: racine.avant("barreGauche", racine.partiesGauche, "taches")
                 montre: Parametres.valeur("barre.taches")
                 Taches {
                     menu: menu
-                    largeurMax: Math.max(0, racine.limiteDroite() - pliTaches.x - gauche.x - 48)
+                    largeurMax: Math.max(0, racine.limiteDroite() - pliTaches.x - gauche.x - 48 - racine.apres("taches"))
                 }
             }
 
             Pli {
                 id: pliContexte
+                x: racine.avant("barreGauche", racine.partiesGauche, "titre")
                 montre: Parametres.valeur("barre.titre")
                 marge: Theme.espaceMoyen
                 Contexte {
-                    dispo: Math.max(0, racine.limiteDroite() - pliContexte.x - gauche.x - Theme.espaceGrand * 2)
+                    dispo: Math.max(0, racine.limiteDroite() - pliContexte.x - gauche.x - Theme.espaceGrand * 2 - racine.apres("titre"))
                 }
             }
         }
@@ -197,13 +231,16 @@ PanelWindow {
             }
         }
 
-        Row {
+        Item {
             id: droite
             anchors.right: parent.right
             anchors.rightMargin: Theme.espaceMoyen
+            width: racine.largeur("barreDroite", racine.partiesDroite)
             height: parent.height
 
             Pli {
+                id: pliTray
+                x: racine.avant("barreDroite", racine.partiesDroite, "tray")
                 montre: Parametres.valeur("barre.tray")
                 marge: Theme.espaceMoyen
                 Tray {
@@ -212,6 +249,8 @@ PanelWindow {
             }
 
             Indicateurs {
+                id: indicateurs
+                x: racine.avant("barreDroite", racine.partiesDroite, "indicateurs")
                 anchors.verticalCenter: parent.verticalCenter
                 menu: menu
             }

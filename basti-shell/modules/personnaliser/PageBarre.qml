@@ -45,11 +45,6 @@ Page {
         Interrupteur { valeur: racine.b("barre.flou"); onBascule: v => Parametres.ecrire("barre.flou", v) }
     }
     Ligne {
-        titre: "Contenu selon l'appli"
-        description: "La barre s'adapte à la fenêtre active."
-        Interrupteur { valeur: racine.b("barre.contenuSelonAppli"); onBascule: v => Parametres.ecrire("barre.contenuSelonAppli", v) }
-    }
-    Ligne {
         titre: "Nom des applis"
         description: "Affichage du nom à côté des icônes."
         Segments {
@@ -126,5 +121,32 @@ Page {
     Ligne {
         titre: "Ombre de la barre flottante"
         Interrupteur { valeur: racine.b("barre.ombre"); onBascule: v => Parametres.ecrire("barre.ombre", v) }
+    }
+
+    Text {
+        topPadding: 8
+        text: "Indicateurs de la barre"
+        color: Theme.primary
+        font.family: Theme.policeTexte
+        font.pixelSize: Theme.tailleTexte
+        font.weight: Font.Medium
+        renderType: Text.NativeRendering
+    }
+
+    Ligne {
+        titre: "Réseau (Wi-Fi / Ethernet)"
+        Interrupteur { valeur: racine.b("barre.indReseau"); onBascule: v => Parametres.ecrire("barre.indReseau", v) }
+    }
+    Ligne {
+        titre: "Volume / Muet"
+        Interrupteur { valeur: racine.b("barre.indSon"); onBascule: v => Parametres.ecrire("barre.indSon", v) }
+    }
+    Ligne {
+        titre: "Batterie"
+        Interrupteur { valeur: racine.b("barre.indBatterie"); onBascule: v => Parametres.ecrire("barre.indBatterie", v) }
+    }
+    Ligne {
+        titre: "Pourcentage batterie"
+        Interrupteur { valeur: racine.b("barre.indPctBatterie"); onBascule: v => Parametres.ecrire("barre.indPctBatterie", v) }
     }
 }

@@ -19,6 +19,10 @@ function fenetre(w) {
         y: yRelatif,
         bas: ecartBas,
         pleinEcran: w.fullScreen,
+        translucide: w.opacity < 0.99,
+        // cache le fond : toute la largeur et toute la hauteur moins la barre
+        couvre: !!(w.output && w.frameGeometry.width >= w.output.geometry.width - 16
+            && w.frameGeometry.height >= w.output.geometry.height - 96),
         pid: w.pid,
         dessus: w.keepAbove,
         agrandissable: w.maximizable,
@@ -66,6 +70,7 @@ function suivre(w) {
     w.desktopsChanged.connect(envoyer);
     w.frameGeometryChanged.connect(envoyer);
     w.fullScreenChanged.connect(envoyer);
+    w.opacityChanged.connect(envoyer);
     if (w.keepAboveChanged)
         w.keepAboveChanged.connect(envoyer);
     if (w.skipTaskbarChanged)
