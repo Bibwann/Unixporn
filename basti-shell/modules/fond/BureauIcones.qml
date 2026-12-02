@@ -113,7 +113,10 @@ Item {
         printErrors: false
         onLoaded: {
             try {
-                racine.memoire = JSON.parse(text());
+                const lu = JSON.parse(text());
+                if (typeof lu !== "object" || lu === null || Array.isArray(lu))
+                    throw new Error("la racine n'est pas un objet");
+                racine.memoire = lu;
             } catch (e) {
                 console.warn("bureau-positions.json illisible :", e);
             }

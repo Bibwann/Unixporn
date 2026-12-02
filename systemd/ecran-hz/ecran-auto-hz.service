@@ -1,6 +1,10 @@
 [Unit]
 Description=Fréquence de l'écran selon la batterie et le profil d'énergie
 After=graphical-session.target plasma-kwin_wayland.service
+PartOf=graphical-session.target
+# en échec persistant (écran absent, mode refusé) : 5 essais par minute au plus, puis arrêt
+StartLimitIntervalSec=60
+StartLimitBurst=5
 
 [Service]
 # écran interne et ses deux modes, tels que « kscreen-doctor -o » les nomme

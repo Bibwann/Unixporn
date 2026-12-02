@@ -81,7 +81,7 @@ Singleton {
 
     // une écriture à la fois ; la dernière valeur demandée part dès que la précédente est finie
     function envoyerLuminosite() {
-        if (ecrire.running)
+        if (ecrire.running || !isFinite(luminosite))
             return;
         luminositeEnvoyee = luminosite;
         ecrire.command = ["brightnessctl", "-c", "backlight", "set", Math.max(1, Math.round(luminosite * 100)) + "%"];
@@ -94,8 +94,9 @@ Singleton {
         stdout: StdioCollector {
             onStreamFinished: {
                 const champs = text.trim().split(",");
-                if (champs.length >= 5)
-                    racine.luminosite = parseInt(champs[3]) / 100;
+                const lu = parseInt(champs[3]) / 100;
+                if (champs.length >= 5 && isFinite(lu))   // NaN !== NaN relancerait l'écriture sans fin
+                    racine.luminosite = lu;
             }
         }
     }
@@ -116,7 +117,7 @@ Singleton {
     Connections {
         target: Kwin
         function onOsd(icone, valeur) {
-            if (icone === "brightness_6")
+            if (icone === "brightness_6" && isFinite(valeur))
                 racine.luminosite = valeur;
         }
     }

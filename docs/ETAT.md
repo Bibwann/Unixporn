@@ -1,6 +1,6 @@
 # État de basti-shell — 2026-12-02
 
-## Robustesse (2026-12-02, non commité)
+## Robustesse (2026-12-02, commit `a9c8735`)
 Corrigé et vérifié en écran virtuel avec une copie de test, sauf mention.
 - **`services/Parametres.qml`** : un `reglages.json` dont la racine n'est pas un objet (`[]`, `null`, nombre) ou dont le texte est cassé passe en « illisible » : aucune écriture tant qu'il n'est pas corrigé. Un fichier vide en cours d'exécution est ignoré (un éditeur ou un script le réécrit) ; avant, la copie en mémoire repartait de zéro et le prochain changement écrasait le reste. Une valeur de type différent de son défaut (`"abc"` pour une taille) retombe sur le défaut, et `memeType` en est la règle. Une copie `reglages.json.bak` est faite au premier chargement valide ; elle n'existe qu'après le prochain démarrage du shell.
 - **`services/Kwin.qml`** : un événement du pont qui n'est pas un objet, ou dont `fenetres`, `bureaux` ou `panneau` n'ont pas le bon type, est ignoré. Lu et chargé, pas provoqué.
@@ -9,6 +9,17 @@ Corrigé et vérifié en écran virtuel avec une copie de test, sauf mention.
 - **`bridge/couleurs.sh`** : tous les appels `python3` en mode isolé (`-I`).
 - **`bar/CoinBureau.qml`** : les languettes Bureau et Aperçu ne se cachent que si la fenêtre active est en plein écran. Elles avaient disparu après un clic sur Aperçu puis Bureau ; ni l'Aperçu de KWin ni « montrer le bureau » ne les cachent sur cette session, la cause reste inconnue et le correctif n'est pas prouvé.
 - **Reste** : course du presse-papiers (`presse-rs`, pouvant enregistrer un secret) ; code à usage unique passé en argument à `wl-copy` (lisible un instant par un autre processus du même utilisateur) ; écran absent dans `Grappe.qml` ; écriture de luminosité en boucle si la lecture échoue.
+
+## Audit de robustesse par 6 juges agy (2026-12-02, après le commit `a9c8735`)
+3 juges « robustesse actuelle » (notes 5, ?, 5), 3 « robustesse dans le temps » (6, ?, ?). Rapports : `~/.cache/agy-delegue/20261202-1111*-juge.md`. Chaque juge n'a lu qu'une tranche ; les fichiers Rust de `bridge/` ne sont presque pas passés.
+- **Corrigé** (écran virtuel avec de fausses pannes, sauf mention) :
+  - luminosité : une lecture non numérique ne donne plus `NaN` (qui relançait `brightnessctl` sans fin) dans `Catalogue.qml` et `Reglages.qml` ; vérifié avec un faux `brightnessctl` qui répond `abc` ;
+  - pont KWin mort : fenêtres, aperçu, verrou et bureau affiché remis à zéro, relance après 1 s puis 2 s, 4 s… jusqu'à 30 s, remise à 1 s si le pont a tenu 30 s ; vérifié en tuant le pont (1 s puis 2 s ; les paliers suivants ne sont pas observés) ;
+  - fond vidéo : `echecs` remis à 0 après une minute de lecture (`FondAnime.qml`) ; lu, non essayé en écran virtuel ;
+  - `bureau-positions.json` : racine non objet rejetée avec un avertissement ; vérifié avec `null` ;
+  - `ecran-auto-hz.service` : `StartLimitBurst=5` par minute et `PartOf=graphical-session.target` ; lus par systemd après `daemon-reload` (copie dans `~/.config/systemd/user/`), service non redémarré.
+- **Reste, vérifié dans le code** : double clic sur un bouton d'alimentation = confirmation (voulu, à trancher) ; clé de liste `{}` pour les SSID Wi-Fi sensible à un nom comme `constructor` (`Reglages.qml`).
+- **Reste, non vérifié** : course `freeze`/`thaw`/`stop` du fond vidéo ; `Drop` absent sur `Lecteur` (`mpv.rs`) ; caféine affichée active si `kde-inhibit` échoue après démarrage ; `ui basti-shell` sans `reset-failed` après 5 échecs ; `installer.sh` interrompu par l'échec d'un build Rust ; `~/Desktop` et `/dev/dri/renderD128` codés en dur ; `desinstaller.sh` absent ; `/etc/tuned/ppd.conf` écrasé ; témoin caméra aveugle après veille ou USB tardif ; aucune reprise centralisée après veille (`PrepareForSleep`) ; types de bulles en chaînes sur 5 fichiers ; pas de test unitaire sur la logique de `Grappe.qml`.
 
 ## Analyse globale par 12 juges agy (2026-12-01, non vérifiée sauf mention)
 Rapports complets : `~/.cache/agy-delegue/` (12 fichiers `.md` de 18 h 40 environ). Notes : architecture 5-6 sur 10, design 6, ergonomie 5-6, manquements 5. Chaque juge n'a lu qu'une tranche du code.

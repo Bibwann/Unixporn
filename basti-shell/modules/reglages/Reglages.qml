@@ -295,9 +295,10 @@ PanelWindow {
         stdout: StdioCollector {
             onStreamFinished: {
                 const champs = text.trim().split(",");
-                if (champs.length >= 5) {
+                const lu = parseInt(champs[3]) / 100;
+                if (champs.length >= 5 && isFinite(lu)) {   // NaN !== NaN relancerait l'écriture sans fin
                     racine.aLuminosite = true;
-                    racine.luminosite = parseInt(champs[3]) / 100;
+                    racine.luminosite = lu;
                 }
             }
         }
@@ -313,7 +314,7 @@ PanelWindow {
     }
 
     function envoyerLuminosite() {
-        if (ecrireLuminosite.running)
+        if (ecrireLuminosite.running || !isFinite(luminosite))
             return;
         luminositeEnvoyee = luminosite;
         ecrireLuminosite.command = ["brightnessctl", "-c", "backlight", "set", Math.max(1, Math.round(luminosite * 100)) + "%"];

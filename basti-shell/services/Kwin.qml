@@ -131,12 +131,26 @@ Singleton {
         stdout: SplitParser {
             onRead: ligne => racine.traiter(ligne)
         }
-        onExited: relance.restart()
+        onRunningChanged: if (running) racine.debutPont = Date.now()
+        onExited: {
+            // l'état d'un pont mort serait faux (écran « verrouillé » ou aperçu bloqué, fenêtres disparues)
+            racine.fenetres = [];
+            racine.bureauCouvert = false;
+            racine.bureauAffiche = false;
+            racine.apercu = false;
+            racine.verrouille = false;
+            // un pont qui tombe aussitôt (mise à jour cassée) ne doit pas être relancé en boucle
+            racine.delaiRelance = Date.now() - racine.debutPont > 30000 ? 1000 : Math.min(racine.delaiRelance * 2, 30000);
+            relance.restart();
+        }
     }
+
+    property double debutPont: 0
+    property int delaiRelance: 1000
 
     Timer {
         id: relance
-        interval: 1000
+        interval: racine.delaiRelance
         onTriggered: pont.running = true
     }
 }

@@ -94,6 +94,13 @@ Singleton {
 
     property int echecs: 0
 
+    // une lecture tenue une minute efface les échecs passés : trois pannes espacées ne coupent pas la reprise
+    Timer {
+        id: stable
+        interval: 60000
+        onTriggered: racine.echecs = 0
+    }
+
     // un rendu tombé repart, trois fois au plus ; le compteur repart avec la vidéo suivante
     Timer {
         id: reprise
@@ -116,8 +123,10 @@ Singleton {
             "-p", "BindsTo=basti-shell.service", "-p", "MemoryMax=600M", racine.binaire, "jouer", racine.video]
         stdout: SplitParser {
             onRead: ligne => {
-                if (ligne === "lecture")
+                if (ligne === "lecture") {
                     racine.enLecture = true;
+                    stable.restart();
+                }
             }
         }
         stderr: SplitParser {
@@ -129,6 +138,7 @@ Singleton {
         // rendu arrêté : l'image fixe reprend sa place
         onExited: code => {
             racine.enLecture = false;
+            stable.stop();
             if (racine.coupe) {
                 racine.coupe = false;
                 racine.demarrer();
