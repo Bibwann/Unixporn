@@ -1,4 +1,21 @@
-# État de basti-shell — 2026-12-01 19:01
+# État de basti-shell — 2026-12-02
+
+## Robustesse (2026-12-02, non commité)
+Corrigé et vérifié en écran virtuel avec une copie de test, sauf mention.
+- **`services/Parametres.qml`** : un `reglages.json` dont la racine n'est pas un objet (`[]`, `null`, nombre) ou dont le texte est cassé passe en « illisible » : aucune écriture tant qu'il n'est pas corrigé. Un fichier vide en cours d'exécution est ignoré (un éditeur ou un script le réécrit) ; avant, la copie en mémoire repartait de zéro et le prochain changement écrasait le reste. Une valeur de type différent de son défaut (`"abc"` pour une taille) retombe sur le défaut, et `memeType` en est la règle. Une copie `reglages.json.bak` est faite au premier chargement valide ; elle n'existe qu'après le prochain démarrage du shell.
+- **`services/Kwin.qml`** : un événement du pont qui n'est pas un objet, ou dont `fenetres`, `bureaux` ou `panneau` n'ont pas le bon type, est ignoré. Lu et chargé, pas provoqué.
+- **`services/Etat.qml`** : la touche Copilot réglée sur « copilot » ne se rappelle plus sans fin.
+- **`systemd/plasma-plasmashell.service.d/basti-shell.conf`** : plasmashell est sauté si `basti-shell.service` est activé (sauf fichier témoin de secours), et non plus selon `~/.config/ui-style`. Unité désactivée ou supprimée à la main : plasmashell démarre, le bureau n'est jamais sans shell ni avec deux. Condition essayée sur cette session (elle saute plasmashell, shell actif). `ui basti-shell` désactive l'unité si son démarrage échoue, sinon la condition empêcherait plasmashell de prendre le relais. Chemin d'échec non essayé.
+- **`bridge/couleurs.sh`** : tous les appels `python3` en mode isolé (`-I`).
+- **`bar/CoinBureau.qml`** : les languettes Bureau et Aperçu ne se cachent que si la fenêtre active est en plein écran. Elles avaient disparu après un clic sur Aperçu puis Bureau ; ni l'Aperçu de KWin ni « montrer le bureau » ne les cachent sur cette session, la cause reste inconnue et le correctif n'est pas prouvé.
+- **Reste** : course du presse-papiers (`presse-rs`, pouvant enregistrer un secret) ; code à usage unique passé en argument à `wl-copy` (lisible un instant par un autre processus du même utilisateur) ; écran absent dans `Grappe.qml` ; écriture de luminosité en boucle si la lecture échoue.
+
+## Analyse globale par 12 juges agy (2026-12-01, non vérifiée sauf mention)
+Rapports complets : `~/.cache/agy-delegue/` (12 fichiers `.md` de 18 h 40 environ). Notes : architecture 5-6 sur 10, design 6, ergonomie 5-6, manquements 5. Chaque juge n'a lu qu'une tranche du code.
+- Vérifié dans le code : micro non choisissable (seules les sorties audio sont listées) ; taille de police plafonnée à 14 px ; mode nuit écrit dans `kwinrc` au lieu de passer par KWin ; veille, redémarrage et extinction par `systemctl` direct ; deux icônes « close » dans `notifications/Bulle.qml`   (la condition de plasmashell qui ne lisait que `~/.config/ui-style` est corrigée, voir « Robustesse »).
+- Architecture : `Etat` et `Catalogue` fourre-tout ; cycle `Flottants`, `Catalogue`, `Mesures` ; `Lanceur.qml` (900 lignes) et `Barre.qml` à découper ; rien de prévu pour un second écran.
+- Ergonomie : pas de clavier dans Personnaliser, Réglages et les menus contextuels ; erreur de mot de passe Wi-Fi sans reprise ; sous-menus qui dépassent de l'écran.
+- Manquements : choix du micro, VPN et Wi-Fi caché, montage et éjection des clés, changement de morceau par clic sur la barre du lecteur, bouton Économie sans avertissement qu'il arrête le fond vidéo.
 
 ## Soir du 2026-12-01
 - Ajouté : animation au lancement d'une appli (`modules/lancement/`, réglable dans Animations) ; widget Énergie (batterie, autonomie, profil) ; horloge du tableau centrée ; boutons des coins de la barre cliquables jusqu'au bord (barre collée seulement).
@@ -10,10 +27,10 @@
 - Relecture par 5 juges agy (sécurité, consommation, robustesse, ergonomie, système), sur le code d'avant ce lot et une partie des fichiers seulement. Reste à traiter, non vérifié une par une : voir « Constats des juges ».
 
 ## Constats des juges (2026-12-01, à vérifier avant correction)
-- Sécurité : `fond-verrou.sh` suit un lien posé par `ffmpeg` confiné ; code à usage unique passé en argument à `wl-copy` ; course dans `presse-rs` pouvant enregistrer un secret ; `couleurs.sh` lance `python3` sans `-I` ; PID réutilisé dans `pont-rs` (fermer une icône) ; D-Bus `Basculer` ouvert à toute appli ; images de notifications non filtrées.
-- Robustesse : `reglages.json` lu vide pendant une écriture externe peut écraser les réglages ; types inattendus non rejetés ; événements du pont non validés ; écran absent dans `Grappe.qml` ; écriture de luminosité en boucle si la lecture échoue ; `copilot` → `copilot` boucle.
+- Sécurité : `fond-verrou.sh` suit un lien posé par `ffmpeg` confiné ; code à usage unique passé en argument à `wl-copy` ; course dans `presse-rs` pouvant enregistrer un secret ; PID réutilisé dans `pont-rs` (fermer une icône) ; D-Bus `Basculer` ouvert à toute appli ; images de notifications non filtrées.
+- Robustesse : écran absent dans `Grappe.qml` ; écriture de luminosité en boucle si la lecture échoue (le reste est corrigé, voir « Robustesse »).
 - Consommation : `Catalogue.montrer` lit les mesures pour toutes les bulles ; bulles couvertes toujours dessinées ; modèle des témoins de confidentialité recréé à chaque flux audio ; relevés de 2 s pour les seules bulles disque ou gourmande.
-- Système : `ui` après 5 plantages laisse les deux shells activés ; touche Meta au retour à Plasma ; `basti-fond` gelée à l'arrêt du shell ; `basti-hz` sans `PartOf` ; `installer.sh` s'arrête si `presse-rs` ne compile pas.
+- Système : `ui` après 5 plantages laissait les deux shells activés (nouvelle condition de plasmashell, non essayée avec 5 plantages) ; touche Meta au retour à Plasma ; `basti-fond` gelée à l'arrêt du shell ; `basti-hz` sans `PartOf` ; `installer.sh` s'arrête si `presse-rs` ne compile pas.
 - Ergonomie : deux bulles de même taille proches ne se séparent plus au glisser ; dossiers et fichiers sans extension ouvrent le dossier parent ; liste Bluetooth coupée à 7 ; bouton « Oublier » Wi-Fi trop petit ; pas de clavier dans Réglages ; pas de choix du micro.
 
 ## Après-midi du 2026-12-01

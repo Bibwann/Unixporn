@@ -140,7 +140,7 @@ Singleton {
             const choix = Parametres.valeur("raccourcis.copilot");
             if (choix === "apercu")
                 ouvrirApercu();
-            else if (choix !== "aucun")
+            else if (choix !== "aucun" && choix !== "copilot")   // « copilot » se rappellerait sans fin
                 basculer(choix);
             return;
         }

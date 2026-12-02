@@ -12,7 +12,7 @@ exec 9>"$verrou"
 flock 9
 
 IFS=$'\t' read -r fond_cfg schema contraste source_cfg accent_fixe preference < <(
-    python3 - "$reglages" "$HOME/Pictures/Wallpapers/outer-wilds.jpg" <<'PY'
+    python3 -I - "$reglages" "$HOME/Pictures/Wallpapers/outer-wilds.jpg" <<'PY'
 import json, sys
 try:
     d = json.load(open(sys.argv[1]))
@@ -41,7 +41,7 @@ if [[ $source_cfg == fixe || ! -f $fond ]]; then
     source=(color hex "$accent_fixe")
 else
     if [[ $preference == auto ]]; then   # couleur qui couvre le plus le fond (bridge/analyser-fond.py)
-        source=(color hex "$(python3 "$(dirname "$0")/analyser-fond.py" "$fond")")
+        source=(color hex "$(python3 -I "$(dirname "$0")/analyser-fond.py" "$fond")")
     else
         source=(image "$fond" --prefer "$preference")
     fi
@@ -57,12 +57,12 @@ tmp=$(mktemp "$(dirname "$sortie")/couleurs.XXXXXX.tmp")
 trap 'rm -f "$tmp"' EXIT
 
 "$matugen_bin" "${source[@]}" -t "$schema" --contrast "$contraste" --json hex --dry-run -m dark \
-    | python3 -c 'import json,sys; c=json.load(sys.stdin)["colors"]; print(json.dumps({k: v["dark"]["color"] for k, v in c.items()}, indent=1))' \
+    | python3 -I -c 'import json,sys; c=json.load(sys.stdin)["colors"]; print(json.dumps({k: v["dark"]["color"] for k, v in c.items()}, indent=1))' \
     > "$tmp"
 mv -f "$tmp" "$sortie"
 trap - EXIT
 
-if python3 "$HOME/.local/share/ui-styles/basti-shell-couleurs.py" >/dev/null; then
+if python3 -I "$HOME/.local/share/ui-styles/basti-shell-couleurs.py" >/dev/null; then
     plasma-apply-colorscheme BreezeDark >/dev/null 2>&1 || true
     plasma-apply-colorscheme BastiShell >/dev/null 2>&1 || true
     dbus-send --session --dest=org.kde.KWin --type=method_call /KWin org.kde.KWin.reconfigure >/dev/null 2>&1 || true

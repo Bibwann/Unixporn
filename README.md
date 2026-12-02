@@ -4,7 +4,7 @@ Bureau personnel complet pour KDE Plasma 6 sous Wayland :
 
 - **`basti-shell/`** : shell de bureau écrit de zéro en QML avec Quickshell 0.3.2 par-dessus KWin (`plasmashell` est arrêté sous ce style).
 - **`ui/`** : outil en ligne de commande (`ui`) et sélecteur graphique (`ui-picker`) pour basculer entre des styles complets (`basti-shell`, `mac`, `tokyonight`, `tokybreeze`, `fedora`).
-- **`systemd/`** : service utilisateur `basti-shell.service`, service de secours `basti-shell-echec.service` (relance `plasmashell` si le shell tombe), et condition d'arrêt de `plasma-plasmashell.service`.
+- **`systemd/`** : service utilisateur `basti-shell.service`, service de secours `basti-shell-echec.service` (relance `plasmashell` si le shell tombe), et condition de `plasma-plasmashell.service` (sauté tant que `basti-shell.service` est activé).
 - **`tools/`** : scripts de vérification (`verif.sh`), de capture (`capture.sh`) et de copie locale des types Quickshell (`ref-api.sh`).
 
 ## Ce que fait `basti-shell`

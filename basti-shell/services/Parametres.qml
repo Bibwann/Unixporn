@@ -153,9 +153,19 @@ Singleton {
         return cle.split(".").reduce((o, k) => (o === undefined || o === null) ? undefined : o[k], objet);
     }
 
+    // le type du défaut fait foi : un réglage édité à la main avec le mauvais type ("abc" pour une taille) retombe sur le défaut
+    function memeType(v, defaut) {
+        if (defaut === undefined || defaut === null)
+            return true;
+        if (Array.isArray(defaut))
+            return Array.isArray(v);
+        return typeof v === typeof defaut && !Array.isArray(v) && v !== null && !(typeof v === "number" && !isFinite(v));
+    }
+
     function valeur(cle) {
         const v = lire(lues, cle);
-        return v === undefined ? lire(defauts, cle) : v;
+        const defaut = lire(defauts, cle);
+        return v === undefined || !memeType(v, defaut) ? defaut : v;
     }
 
     // Ordre choisi, débarrassé des noms inconnus ; les éléments absents (ajoutés depuis) vont à la fin.
@@ -264,14 +274,19 @@ Singleton {
                 racine.enregistrer();
         }
         onLoaded: {
-            const brut = text() || "{}";
-            if (racine.charge && brut === racine.dernierTexteEcrit)
+            const brut = text();
+            // vide en cours d'exécution : un éditeur ou un script est en train de réécrire le fichier, la copie en mémoire reste juste
+            if (racine.charge && (brut.trim() === "" || brut === racine.dernierTexteEcrit))
                 return;
             try {
-                const chargees = JSON.parse(brut);
+                const chargees = JSON.parse(brut.trim() === "" ? "{}" : brut);
+                if (typeof chargees !== "object" || chargees === null || Array.isArray(chargees))
+                    throw new Error("la racine n'est pas un objet");
                 racine.lues = racine.fusion(chargees, racine.enAttente);
                 racine.dernierTexteEcrit = "";
                 racine.illisible = false;
+                if (!racine.charge)
+                    Quickshell.execDetached(["cp", "-f", racine.chemin, racine.chemin + ".bak"]);   // dernière version lisible, au cas où
                 racine.charge = true;
                 racine.enregistrer();
             } catch (e) {

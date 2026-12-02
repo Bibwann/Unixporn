@@ -502,6 +502,7 @@ style_bastishell() {   # shell maison Quickshell (barre, lanceur, tableau de bor
     if ! systemctl --user enable --now basti-shell.service; then
         echo "Échec au démarrage de basti-shell.service : relance de plasmashell." >&2
         echo fedora > "$ETAT"
+        systemctl --user disable basti-shell.service >/dev/null 2>&1 || true   # activée, elle empêcherait plasmashell de démarrer
         systemctl --user start plasma-plasmashell.service || true
         exit 1
     fi

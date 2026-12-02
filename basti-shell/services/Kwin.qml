@@ -84,11 +84,13 @@ Singleton {
         } catch (e) {
             return;
         }
+        if (typeof evenement !== "object" || evenement === null)
+            return;
         if (evenement.type === "etat") {
             if (bureau !== evenement.bureau)
                 bureau = evenement.bureau;
             bureauCouvert = !!evenement.bureauCouvert;
-            const nb = evenement.bureaux || [];
+            const nb = Array.isArray(evenement.bureaux) ? evenement.bureaux : [];
             let bureauxModifies = nb.length !== bureaux.length;
             if (!bureauxModifies) {
                 for (let i = 0; i < nb.length; i++) {
@@ -100,9 +102,10 @@ Singleton {
             }
             if (bureauxModifies)
                 bureaux = nb;
-            fenetres = evenement.fenetres;
+            fenetres = Array.isArray(evenement.fenetres) ? evenement.fenetres : [];
         } else if (evenement.type === "basculer") {
-            basculer(evenement.panneau);
+            if (typeof evenement.panneau === "string")
+                basculer(evenement.panneau);
         } else if (evenement.type === "osd") {
             osd(evenement.icone ?? "info", evenement.valeur ?? -1, evenement.texte ?? "");
         } else if (evenement.type === "bureauAffiche") {

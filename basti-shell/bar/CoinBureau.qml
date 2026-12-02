@@ -29,7 +29,8 @@ PanelWindow {
         NumberAnimation { duration: racine.duree; easing.type: Easing.OutCubic }
     }
 
-    readonly property bool pleinEcranActif: Kwin.fenetresDuBureau.some(f => !f.reduite && f.pleinEcran && (!racine.screen || f.ecran === "" || f.ecran === racine.screen.name))
+    // la fenêtre au premier plan seulement : un plein écran oublié en arrière-plan ne doit pas cacher la languette
+    readonly property bool pleinEcranActif: Kwin.fenetresDuBureau.some(f => f.active && !f.reduite && f.pleinEcran && (!racine.screen || f.ecran === "" || f.ecran === racine.screen.name))
 
     visible: choix !== "aucun" && !pleinEcranActif
     anchors {
