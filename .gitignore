@@ -5,3 +5,4 @@ basti-shell/bridge/pont-rs/target/
 basti-shell/bridge/fond-rs/target/
 basti-shell/bridge/presse-rs/target/
 systemd/ecran-hz/target/
+systemd/battery-health/target/
