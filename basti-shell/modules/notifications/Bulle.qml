@@ -238,7 +238,7 @@ Item {
                     Text {
                         Layout.fillWidth: true
                         visible: text !== ""
-                        text: Notifs.texteSur(racine.notif?.body ?? "")
+                        text: Parametres.valeur("notifications.apercu") ? Notifs.texteSur(racine.notif?.body ?? "") : ""
                         textFormat: Text.StyledText
                         color: Theme.texteSecondaire
                         font.family: Theme.policeTexte

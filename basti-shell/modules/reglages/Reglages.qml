@@ -762,7 +762,7 @@ PanelWindow {
                             etiquette: "Ne pas déranger"
                             sousTitre: Notifs.nePasDeranger ? "Activé" : "Désactivé"
                             active: Notifs.nePasDeranger
-                            onClique: Notifs.nePasDeranger = !Notifs.nePasDeranger
+                            onClique: Notifs.basculerNePasDeranger()
                             onClicDroit: racine.ouvrirKcm("kcm_notifications")
                         }
 

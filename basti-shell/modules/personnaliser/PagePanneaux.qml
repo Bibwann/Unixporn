@@ -1,4 +1,5 @@
 import QtQuick
+import qs.modules.notifications
 import qs.services
 
 Page {
@@ -48,6 +49,21 @@ Page {
         titre: "Batterie des accessoires"
         description: "Souris, clavier ou casque sans fil, dans les réglages rapides."
         Interrupteur { valeur: racine.b("reglagesRapides.peripheriques"); onBascule: v => Parametres.ecrire("reglagesRapides.peripheriques", v) }
+    }
+    Ligne {
+        titre: "Ne pas déranger"
+        description: "Les bulles se taisent, sauf les urgentes ; tout reste dans l'historique. Gardé après un redémarrage."
+        Interrupteur { valeur: Notifs.nePasDeranger; onBascule: v => Parametres.ecrire("notifications.nePasDeranger", v) }
+    }
+    Ligne {
+        titre: "Texte dans les bulles"
+        description: "Désactivé : seul le titre s'affiche, le texte reste dans l'historique."
+        Interrupteur { valeur: racine.b("notifications.apercu"); onBascule: v => Parametres.ecrire("notifications.apercu", v) }
+    }
+    Ligne {
+        titre: "Son des notifications"
+        description: "Un petit son à l'arrivée d'une bulle."
+        Interrupteur { valeur: racine.b("notifications.son"); onBascule: v => Parametres.ecrire("notifications.son", v) }
     }
     Ligne {
         titre: "Position des notifications"

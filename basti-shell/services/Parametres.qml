@@ -97,7 +97,10 @@ Singleton {
         },
         "notifications": {
             "duree": 6,                   // secondes d'affichage quand l'appli n'impose pas la sienne
-            "position": "droite"          // droite | centre (en haut)
+            "position": "droite",         // droite | centre (en haut)
+            "nePasDeranger": false,       // les bulles se taisent (les critiques passent), l'historique garde tout
+            "apercu": true,               // le texte du message dans la bulle (faux : titre seul, le texte reste dans l'historique)
+            "son": false                  // petit son à l'arrivée d'une bulle
         },
         "panneaux": {
             "flouFond": true,             // flou du bureau derrière un panneau ou un menu ouvert

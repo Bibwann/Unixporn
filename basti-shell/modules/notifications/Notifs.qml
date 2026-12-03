@@ -3,11 +3,16 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Services.Notifications
+import qs.services
 
 Singleton {
     id: racine
 
-    property bool nePasDeranger: false
+    readonly property bool nePasDeranger: Parametres.valeur("notifications.nePasDeranger")
+
+    function basculerNePasDeranger() {
+        Parametres.ecrire("notifications.nePasDeranger", !nePasDeranger);
+    }
     readonly property var liste: serveur.trackedNotifications
     property int nonLues: 0
     property var horodatages: ({})
@@ -120,8 +125,11 @@ Singleton {
             if (notif.lastGeneration)
                 return;
             const critique = notif.urgency === 2;
-            if (critique || (!racine.nePasDeranger && !racine.estMuette(notif.appName)))
+            if (critique || (!racine.nePasDeranger && !racine.estMuette(notif.appName))) {
+                if (Parametres.valeur("notifications.son"))
+                    Quickshell.execDetached(["canberra-gtk-play", "-i", critique ? "dialog-warning" : "message-new-instant"]);
                 racine.recue(notif);
+            }
         }
     }
 

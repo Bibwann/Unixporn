@@ -141,7 +141,7 @@ ColumnLayout {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: Notifs.nePasDeranger = !Notifs.nePasDeranger
+                    onClicked: Notifs.basculerNePasDeranger()
                 }
             }
 

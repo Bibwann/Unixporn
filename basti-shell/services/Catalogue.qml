@@ -284,7 +284,7 @@ Singleton {
                 adaptateur.enabled = !adaptateur.enabled;
             break;
         case "silence":
-            Notifs.nePasDeranger = !Notifs.nePasDeranger;
+            Notifs.basculerNePasDeranger();
             break;
         case "cafeine":
             Etat.cafeine ? Etat.couperCafeine() : Etat.activerCafeine(0);
