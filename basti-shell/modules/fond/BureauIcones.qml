@@ -223,6 +223,8 @@ Item {
         for (const el of liste.slice(0, 10)) {
             if (el.estDesktop)
                 Etat.lancerAppli(["kioclient", "exec", el.chemin]);
+            else if (el.estDossier)   // Dolphin se contente d'activer un dossier déjà ouvert, ce que Wayland laisse en arrière-plan
+                Etat.lancerAppli(["dolphin", "--new-window", el.chemin]);
             else
                 Etat.lancerAppli(["xdg-open", el.chemin]);
         }

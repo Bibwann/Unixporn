@@ -10,6 +10,11 @@ Corrigé et vérifié en écran virtuel avec une copie de test, sauf mention.
 - **`bar/CoinBureau.qml`** : les languettes Bureau et Aperçu ne se cachent que si la fenêtre active est en plein écran. Elles avaient disparu après un clic sur Aperçu puis Bureau ; ni l'Aperçu de KWin ni « montrer le bureau » ne les cachent sur cette session, la cause reste inconnue et le correctif n'est pas prouvé.
 - **Reste** : course du presse-papiers (`presse-rs`, pouvant enregistrer un secret) ; écran absent dans `Grappe.qml` ; écriture de luminosité en boucle si la lecture échoue.
 
+## Bouton Bureau et dossiers du bureau (2026-12-03)
+- Le bouton Bureau réduit les fenêtres lui-même (`montrerBureau` dans `pont-rs`, comme le repli Python) au lieu d'appeler « Afficher le bureau » de KWin : celui-ci rend toutes les fenêtres dès qu'une fenêtre apparaît. Un dossier ou une appli lancé depuis le bureau y reste seul ; un second clic rend les fenêtres réduites.
+- Les dossiers du bureau s'ouvrent avec `dolphin --new-window` (Dolphin ne fait qu'activer un dossier déjà ouvert).
+- Vérifié dans un KWin virtuel : après le clic, une 3e fenêtre lancée apparaît seule, les deux autres restent réduites ; clic suivant : tout est rendu. Pas essayé sur le vrai bureau.
+
 ## Options de personnalisation ajoutées (2026-12-03)
 - Panneaux > notifications : « Ne pas déranger » gardé dans `reglages.json` (`notifications.nePasDeranger`, lu par `Notifs.qml`, basculé par `Notifs.basculerNePasDeranger()`), « Texte dans les bulles » (`notifications.apercu`), « Son des notifications » (`notifications.son`, `canberra-gtk-play`).
 - Vérifié : aucune erreur QML après rechargement ; la clé s'écrit et se relit. Pas vu à l'écran : bulle masquée en mode silence, son.

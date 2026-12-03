@@ -189,7 +189,7 @@ def commande(ligne):
         sur_bureau = [f for f in fenetres if not f.get("bureaux") or bureau_actuel in f.get("bureaux", [])]
         visibles = [f["id"] for f in sur_bureau if not f.get("reduite")]
         if visibles:
-            reduites_bureau = visibles
+            reduites_bureau = reduites_bureau + visibles
             ids_js = json.dumps(visibles)
             executer_une_fois(
                 f"var ids = {ids_js};"

@@ -56,6 +56,8 @@ extern "C" fn gerer_signal(_sig: i32) {
 struct EtatPartage {
     dernier_etat_brut: Option<String>,
     cache_icones: HashMap<String, u32>,
+    /// fenêtres réduites par le bouton Bureau, à rendre au clic suivant
+    reduites_bureau: Vec<String>,
 }
 
 type ActionsActives = Arc<Mutex<Vec<(String, PathBuf)>>>;
@@ -669,6 +671,24 @@ fn suivre_verrou(conn: Connection, sortie: Arc<Mutex<io::Stdout>>) {
     });
 }
 
+/// Fenêtres non réduites du bureau courant, d'après le dernier état reçu de KWin.
+fn fenetres_visibles(etat: &str) -> Vec<String> {
+    let Ok(v) = serde_json::from_str::<Value>(etat) else {
+        return Vec::new();
+    };
+    let bureau = v["bureau"].as_str().unwrap_or("");
+    v["fenetres"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|f| {
+            f["reduite"] != true
+                && f["bureaux"].as_array().is_none_or(|b| b.is_empty() || b.iter().any(|x| x.as_str() == Some(bureau)))
+        })
+        .filter_map(|f| f["id"].as_str().map(String::from))
+        .collect()
+}
+
 fn traiter_commande(
     conn: &Connection,
     etat: &Arc<Mutex<EtatPartage>>,
@@ -729,16 +749,30 @@ fn traiter_commande(
             executer_une_fois(conn, actions, &code);
         }
         "montrerBureau" => {
-            // workspace.showingDesktop est en lecture seule dans les scripts : on déclenche le raccourci de KWin
-            if let Err(e) = conn.call_method(
-                Some("org.kde.kglobalaccel"),
-                "/component/kwin",
-                Some("org.kde.kglobalaccel.Component"),
-                "invokeShortcut",
-                &"Show Desktop",
-            ) {
-                eprintln!("montrer le bureau : {e}");
+            // Les fenêtres sont réduites une à une, pas écartées par « Afficher le bureau » de KWin : celui-ci les
+            // rend toutes dès qu'une fenêtre apparaît, alors qu'un dossier ouvert depuis le bureau doit y rester seul.
+            let brut = etat.lock().ok().and_then(|e| e.dernier_etat_brut.clone());
+            let visibles = brut.as_deref().map(fenetres_visibles).unwrap_or_default();
+            let reduire = !visibles.is_empty();
+            let ids = if let Ok(mut e) = etat.lock() {
+                if visibles.is_empty() {
+                    std::mem::take(&mut e.reduites_bureau)
+                } else {
+                    e.reduites_bureau.extend(visibles.iter().cloned());
+                    visibles
+                }
+            } else {
+                return;
+            };
+            if ids.is_empty() {
+                return;
             }
+            let liste = serde_json::to_string(&ids).unwrap_or_else(|_| "[]".to_string());
+            let code = format!(
+                "var ids = {liste};\
+                 workspace.windowList().forEach(function (w) {{ if (ids.indexOf(w.internalId.toString()) >= 0) w.minimized = {reduire}; }});"
+            );
+            executer_une_fois(conn, actions, &code);
         }
         "bureau" => {
             if !changer_bureau_dbus(conn, id_brut) {
@@ -1004,7 +1038,7 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
-    use super::{etat_recevable, PANNEAUX};
+    use super::{etat_recevable, fenetres_visibles, PANNEAUX};
 
     const ETAT: &str = r#"{"type":"etat","fenetres":[]}"#;
 
@@ -1028,5 +1062,16 @@ mod tests {
         for nom in script.split("panneau(\"").skip(1).filter_map(|r| r.split('"').next()) {
             assert!(PANNEAUX.contains(&nom), "{nom}");
         }
+    }
+
+    #[test]
+    fn le_bouton_bureau_ne_reduit_que_les_fenetres_visibles_du_bureau_courant() {
+        let etat = r#"{"type":"etat","bureau":"d1","fenetres":[
+            {"id":"a","reduite":false,"bureaux":["d1"]},
+            {"id":"b","reduite":true,"bureaux":["d1"]},
+            {"id":"c","reduite":false,"bureaux":["d2"]},
+            {"id":"d","reduite":false,"bureaux":[]}]}"#;
+        assert_eq!(fenetres_visibles(etat), ["a", "d"]);
+        assert!(fenetres_visibles("pas du json").is_empty());
     }
 }
