@@ -13,6 +13,7 @@ Corrigé et vérifié en écran virtuel avec une copie de test, sauf mention.
 ## Bouton Bureau et dossiers du bureau (2026-12-03)
 - Le bouton Bureau réduit les fenêtres lui-même (`montrerBureau` dans `pont-rs`, comme le repli Python) au lieu d'appeler « Afficher le bureau » de KWin : celui-ci rend toutes les fenêtres dès qu'une fenêtre apparaît. Un dossier ou une appli lancé depuis le bureau y reste seul ; un second clic rend les fenêtres réduites.
 - Les dossiers du bureau s'ouvrent avec `dolphin --new-window` (Dolphin ne fait qu'activer un dossier déjà ouvert).
+- Piège : recharger le QML ne relance pas le pont. Après avoir recompilé `basti-pont`, relancer seulement le pont (`pgrep -f release/basti-pont` puis `kill <pid>` ; `Kwin.qml` le relance), jamais le service.
 - Vérifié dans un KWin virtuel : après le clic, une 3e fenêtre lancée apparaît seule, les deux autres restent réduites ; clic suivant : tout est rendu. Pas essayé sur le vrai bureau.
 
 ## Options de personnalisation ajoutées (2026-12-03)
