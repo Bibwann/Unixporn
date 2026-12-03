@@ -77,6 +77,9 @@ fn etat_recevable(expediteur: Option<&str>, kwin: Option<&str>, payload: &str) -
         && serde_json::from_str::<Value>(payload).is_ok_and(|v| v["type"] == "etat")
 }
 
+/// Les seuls panneaux qu'un appel D-Bus peut ouvrir : ceux des raccourcis de kwin_script.js.
+const PANNEAUX: [&str; 7] = ["lanceur", "tableau", "reglages", "personnaliser", "pressepapiers", "capture", "copilot"];
+
 struct ShellIface {
     kwin: ProprietaireKWin,
     etat: Arc<Mutex<EtatPartage>>,
@@ -99,6 +102,10 @@ impl ShellIface {
     }
 
     fn basculer(&self, panneau: &str) {
+        if !PANNEAUX.contains(&panneau) {
+            eprintln!("basti-pont : panneau inconnu refusé");
+            return;
+        }
         emettre_ligne(
             &self.sortie,
             &json!({ "type": "basculer", "panneau": panneau }).to_string(),
@@ -997,7 +1004,7 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
-    use super::etat_recevable;
+    use super::{etat_recevable, PANNEAUX};
 
     const ETAT: &str = r#"{"type":"etat","fenetres":[]}"#;
 
@@ -1012,6 +1019,14 @@ mod tests {
     fn kwin_ne_peut_envoyer_qu_un_etat() {
         for payload in [r#"{"type":"disqueErreur","message":"x"}"#, "pas du json", "{\"type\":\"etat\"}\n{}", ""] {
             assert!(!etat_recevable(Some(":1.34"), Some(":1.34"), payload), "{payload}");
+        }
+    }
+
+    #[test]
+    fn les_raccourcis_de_kwin_ouvrent_des_panneaux_autorises() {
+        let script = include_str!("../../kwin_script.js");
+        for nom in script.split("panneau(\"").skip(1).filter_map(|r| r.split('"').next()) {
+            assert!(PANNEAUX.contains(&nom), "{nom}");
         }
     }
 }

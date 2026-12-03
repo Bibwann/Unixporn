@@ -8,8 +8,13 @@ et on garde la famille de teintes qui couvre le plus de l'image. Les pixels pres
 """
 import colorsys
 import sys
+import warnings
 
 from PIL import Image
+
+# une image géante coûte trop de mémoire et de temps : refusée (le repli est une teinte neutre)
+Image.MAX_IMAGE_PIXELS = 100_000_000
+warnings.simplefilter("error", Image.DecompressionBombWarning)
 
 CASES = 36  # familles de teintes de 10°
 

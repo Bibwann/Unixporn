@@ -28,7 +28,16 @@ if [[ -z $source_video ]]; then
     exit 0
 fi
 
-empreinte="$id $(stat -c '%s %Y' "$source_video")"
+# le fichier est ouvert une seule fois et on ne travaille plus que sur ce descripteur : un lien posé après la
+# liste ne peut pas faire lire autre chose (le chemin doit être le fichier ouvert, et pas un lien)
+exec 8<"$source_video"
+if [[ -L $source_video || $(stat -c '%d:%i' "$source_video") != "$(stat -L -c '%d:%i' /proc/self/fd/8)" ]]; then
+    echo "fond-verrou : la vidéo a changé pendant la lecture, image fixe au verrouillage" >&2
+    fond_fixe
+    exit 1
+fi
+
+empreinte="$id $(stat -L -c '%s %Y' /proc/self/fd/8)"
 if [[ ! -s $copie || ! -f $memoire || $(<"$memoire") != "$empreinte" ]]; then
     travail=$(mktemp -d "$dossier/verrou.XXXXXX")
     trap 'rm -rf "$travail"' EXIT
@@ -36,7 +45,7 @@ if [[ ! -s $copie || ! -f $memoire || $(<"$memoire") != "$empreinte" ]]; then
         --ro-bind /usr /usr --symlink usr/lib64 /lib64 --symlink usr/lib /lib --symlink usr/bin /bin \
         --proc /proc --dev /dev --tmpfs /tmp --ro-bind /etc/ld.so.cache /etc/ld.so.cache \
         --ro-bind /etc/alternatives /etc/alternatives \
-        --ro-bind "$source_video" /entree --bind "$travail" /sortie \
+        --ro-bind /proc/self/fd/8 /entree --bind "$travail" /sortie \
         -- prlimit --as=6000000000 --fsize=400000000 --cpu=900 \
         ffmpeg -nostdin -v error -protocol_whitelist file -i file:/entree -map 0:v:0 -an -sn -dn -map_metadata -1 \
         -vf "fps=30,scale=w='min(1920,iw)':h=-2,format=yuv420p" -t 60 -c:v libx264 -preset medium -crf 22 \

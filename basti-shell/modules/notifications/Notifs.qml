@@ -56,7 +56,7 @@ Singleton {
         // les applis KDE enveloppent leur texte dans des balises Qt (<html>, <tt>…)
         const s = String(brut).replace(/<\/?(?:html|qt|tt|nobr|span|p)\b[^>]*>/gi, "");
         return s.replace(/&(?!(?:amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);)/g, "&amp;")
-            .replace(/<(\/?(?:b|i|u|br|a(?:\s+href="[^"]*")?)\s*\/?)>|(<)|(>)/gi, (m, ok, lt, gt) => {
+            .replace(/<(\/?(?:b|i|u|br|a(?:\s+href="https?:[^"]*")?)\s*\/?)>|(<)|(>)/gi, (m, ok, lt, gt) => {
                 if (ok) return "<" + ok + ">";
                 if (lt) return "&lt;";
                 return "&gt;";

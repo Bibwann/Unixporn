@@ -309,7 +309,11 @@ Item {
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
                             onClicked: {
-                                Quickshell.execDetached(["wl-copy", "--sensitive", "-n", "--", parent.codeOtp]);
+                                // le code passe par l'environnement (lisible par le seul propriétaire), pas par argv que tout le monde lit
+                                Quickshell.execDetached({
+                                    "command": ["sh", "-c", "printf %s \"$BASTI_OTP\" | exec wl-copy --sensitive -n"],
+                                    "environment": { "BASTI_OTP": parent.codeOtp }
+                                });
                                 parent.copie = true;
                             }
                         }

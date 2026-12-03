@@ -146,7 +146,8 @@ Singleton {
     readonly property string dossier: Quickshell.env("HOME") + "/.config/basti-shell"
     readonly property string chemin: dossier + "/reglages.json"
 
-    Component.onCompleted: Quickshell.execDetached(["mkdir", "-p", dossier])
+    // 700 : réglages et états (bulles, positions) ne regardent que leur propriétaire
+    Component.onCompleted: Quickshell.execDetached(["sh", "-c", "mkdir -p -m 700 \"$1\" \"$2\"", "_", dossier, Quickshell.env("HOME") + "/.local/state/basti-shell"])
     Component.onDestruction: enregistrer()
 
     function lire(objet, cle) {

@@ -28,6 +28,8 @@ from gi.repository import Gio, GLib
 ICI = os.path.dirname(os.path.abspath(__file__))
 SCRIPT = os.path.join(ICI, "kwin_script.js")
 NOM_SCRIPT = "basti-shell-pont"
+# les seuls panneaux qu'un appel D-Bus peut ouvrir : ceux des raccourcis de kwin_script.js
+PANNEAUX = {"lanceur", "tableau", "reglages", "personnaliser", "pressepapiers", "capture", "copilot"}
 
 INTERFACE = """
 <node>
@@ -227,10 +229,23 @@ def lire_stdin(source, condition):
 def appel(connexion, expediteur, chemin, interface, methode, params, invocation):
     global dernier_etat
     if methode == "Etat":
-        dernier_etat = json.loads(params.unpack()[0])
-        emettre(dernier_etat)
+        # seul KWin (son script) a le droit de dire où sont les fenêtres
+        proprietaire = etat = None
+        try:
+            proprietaire = bus.call_sync("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus",
+                                         "GetNameOwner", GLib.Variant("(s)", ("org.kde.KWin",)),
+                                         GLib.VariantType("(s)"), Gio.DBusCallFlags.NONE, 2000, None).unpack()[0]
+            etat = json.loads(params.unpack()[0])
+        except (GLib.Error, ValueError):
+            pass
+        if proprietaire != expediteur or not isinstance(etat, dict) or etat.get("type") != "etat":
+            sys.stderr.write("pont : état refusé, il ne vient pas de KWin ou n'est pas un état\n")
+        else:
+            dernier_etat = etat
+            emettre(dernier_etat)
     elif methode == "Basculer":
-        emettre({"type": "basculer", "panneau": params.unpack()[0]})
+        if params.unpack()[0] in PANNEAUX:
+            emettre({"type": "basculer", "panneau": params.unpack()[0]})
     elif methode in ("Lanceur", "Tableau", "Reglages"):   # sans argument : appelables par ModifierOnlyShortcuts de KWin
         emettre({"type": "basculer", "panneau": methode.lower()})
     elif methode == "Renvoyer" and dernier_etat:
