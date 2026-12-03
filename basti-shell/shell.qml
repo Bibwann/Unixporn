@@ -24,6 +24,8 @@ ShellRoot {
         ]);
         // Active le démon presse-papiers dès le démarrage
         void PressePapiers.entrees;
+        // page de connexion des réseaux à portail captif
+        void PortailCaptif.portail;
     }
 
     Connections {

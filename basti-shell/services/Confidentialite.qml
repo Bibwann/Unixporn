@@ -53,7 +53,7 @@ Singleton {
 
     Process {
         running: racine.actif
-        command: ["sh", "-c", "set -- /dev/video*; [ -e \"$1\" ] && exec inotifywait -m -q -e open -e close --format %e \"$@\""]
+        command: ["sh", "-c", "set -- /dev/video*; [ -e \"$1\" ] && exec setpriv --pdeathsig TERM -- inotifywait -m -q -e open -e close --format %e \"$@\""]
         onRunningChanged: if (!running) racine.ouvertures = 0
         stdout: SplitParser {
             onRead: evenement => racine.ouvertures = Math.max(0, racine.ouvertures + (evenement.startsWith("OPEN") ? 1 : -1))

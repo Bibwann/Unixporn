@@ -206,7 +206,7 @@ Item {
     // surveillance passive du dossier ~/Desktop sans polling
     Process {
         id: surveillant
-        command: ["inotifywait", "-m", "-q", "-e", "create,delete,move,moved_to,moved_from,close_write,delete_self,move_self", racine.dossier]
+        command: ["setpriv", "--pdeathsig", "TERM", "--", "inotifywait", "-m", "-q", "-e", "create,delete,move,moved_to,moved_from,close_write,delete_self,move_self", racine.dossier]
         stdout: SplitParser {
             onRead: recharger.restart()
         }

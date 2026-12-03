@@ -10,6 +10,13 @@ Corrigé et vérifié en écran virtuel avec une copie de test, sauf mention.
 - **`bar/CoinBureau.qml`** : les languettes Bureau et Aperçu ne se cachent que si la fenêtre active est en plein écran. Elles avaient disparu après un clic sur Aperçu puis Bureau ; ni l'Aperçu de KWin ni « montrer le bureau » ne les cachent sur cette session, la cause reste inconnue et le correctif n'est pas prouvé.
 - **Reste** : course du presse-papiers (`presse-rs`, pouvant enregistrer un secret) ; code à usage unique passé en argument à `wl-copy` (lisible un instant par un autre processus du même utilisateur) ; écran absent dans `Grappe.qml` ; écriture de luminosité en boucle si la lecture échoue.
 
+## Consommation (mesurée le 2026-12-02, non commité)
+- **Shell au repos** (écran virtuel isolé, 45 s) : `qs` 100 Mo, 0,02 % de processeur, 2,3 réveils/s ; `basti-pont` 1,4 Mo, 4 réveils/s.
+- **Shell réel pendant l'usage** (30 s, Brave et Discord ouverts) : `qs` 159 Mo en mémoire partagée équitablement (273 Mo résidents, 20 Mo en swap), 0,43 %, 40 réveils/s (principalement le fil principal et deux fils Wayland, probablement des événements de souris et d'affichage ; non isolé) ; `basti-fond` gelé, 0 % ; D-Bus calme (moins de 1 message/s).
+- **Plus gros consommateur du bureau** : `kwin_wayland`, 7,4 % et 497 réveils/s pendant l'usage, écran à 120 Hz, profil d'énergie « performance » au moment de la mesure (secteur branché). Effets actifs en plus du minimum : `better_blur_dx` (flou) et `kwin4_effect_shapecorners` (coins arrondis des fenêtres). Leur coût propre n'est pas mesuré : choix de goût, laissés tels quels.
+- **Corrigé** : les `inotifywait` du bureau et du témoin caméra meurent avec le shell (`setpriv --pdeathsig TERM`). Avant, un shell tué (`kill -9`, plantage, test coupé) les laissait vivre : 16 orphelins de 17 h trouvés et arrêtés. Vérifié en écran virtuel (0 restant après `kill -9`) et sur le shell réel (les deux sont repartis).
+- **Non essayé** : coupure du flou ou des coins arrondis pour mesurer leur coût ; 60 Hz sur secteur ; sondage des widgets de bureau (aucun posé pendant la mesure).
+
 ## Audit de robustesse par 6 juges agy (2026-12-02, après le commit `a9c8735`)
 3 juges « robustesse actuelle » (notes 5, ?, 5), 3 « robustesse dans le temps » (6, ?, ?). Rapports : `~/.cache/agy-delegue/20261202-1111*-juge.md`. Chaque juge n'a lu qu'une tranche ; les fichiers Rust de `bridge/` ne sont presque pas passés.
 - **Corrigé** (écran virtuel avec de fausses pannes, sauf mention) :
