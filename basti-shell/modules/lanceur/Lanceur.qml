@@ -841,7 +841,8 @@ CadrePanneau {
         Repeater {
             model: [
                 { "icone": "folder", "nom": "Fichiers", "cmd": ["dolphin"] },
-                { "icone": "terminal", "nom": "Terminal", "cmd": ["konsole"] },
+                { "icone": "terminal", "nom": "Terminal", "cmd": ["basti-term"] },
+                { "logo": "utilities-terminal", "cmd": ["konsole"] },
                 { "icone": "settings", "nom": "Paramètres", "cmd": ["systemsettings"] },
                 { "icone": "palette", "nom": "Thème", "perso": true }
             ]
@@ -849,7 +850,7 @@ CadrePanneau {
             Rectangle {
                 required property var modelData
                 height: 30
-                width: rowRapide.implicitWidth + 14
+                width: modelData.logo ? 30 : rowRapide.implicitWidth + 14
                 radius: Theme.rayonPetit
                 color: maRapide.containsMouse ? Theme.surfaceContainerHighest : Theme.surfaceContainerHigh
 
@@ -857,15 +858,27 @@ CadrePanneau {
                     ColorAnimation { duration: Theme.dureeRapide; easing.type: Theme.courbeDouce }
                 }
 
+                Image {
+                    visible: !!modelData.logo
+                    anchors.centerIn: parent
+                    width: 18
+                    height: 18
+                    asynchronous: true
+                    sourceSize: Qt.size(18, 18)
+                    cache: false
+                    source: modelData.logo ? Adaptatif.icone(modelData.logo, "utilities-terminal") : ""
+                }
+
                 Row {
                     id: rowRapide
+                    visible: !modelData.logo
                     anchors.centerIn: parent
                     spacing: 5
 
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
                         textFormat: Text.PlainText
-                        text: modelData.icone
+                        text: modelData.icone ?? ""
                         color: maRapide.containsMouse ? Theme.primary : Theme.texteSecondaire
                         font.family: Theme.policeIcones
                         font.pixelSize: Theme.px(16)
@@ -874,7 +887,7 @@ CadrePanneau {
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
                         textFormat: Text.PlainText
-                        text: modelData.nom
+                        text: modelData.nom ?? ""
                         color: Theme.texte
                         font.family: Theme.policeTexte
                         font.pixelSize: Theme.px(11)

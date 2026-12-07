@@ -186,7 +186,7 @@ Singleton {
         }
         const liste = [];
         if (entree.runInTerminal)
-            liste.push("konsole", "-e");
+            liste.push("basti-term", "--");
         for (let i = 0; i < cmd.length; i++) {
             const raw = String(cmd[i]);
             if (raw === "%i" || raw === "%k")

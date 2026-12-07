@@ -33,7 +33,7 @@ Item {
 
         Row {
             anchors.centerIn: parent
-            spacing: Theme.espaceMoyen
+            spacing: racine.etiquette !== "" ? Theme.espaceMoyen : 0
 
             Text {
                 anchors.verticalCenter: parent.verticalCenter
@@ -53,6 +53,7 @@ Item {
             }
 
             Text {
+                visible: racine.etiquette !== ""
                 anchors.verticalCenter: parent.verticalCenter
                 textFormat: Text.PlainText
                 text: racine.etiquette

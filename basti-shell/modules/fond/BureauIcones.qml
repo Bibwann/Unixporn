@@ -235,7 +235,8 @@ Item {
         menu.ouvrir(grille, [
             { "icone": "create_new_folder", "texte": "Nouveau dossier…", "action": () => racine.demarrerSaisie("nouveauDossier", "", "Nouveau dossier") },
             { "icone": "folder_open", "texte": "Ouvrir dans Dolphin", "action": () => Etat.lancerAppli(["dolphin", racine.dossier]) },
-            { "icone": "terminal", "texte": "Ouvrir un terminal ici", "action": () => Etat.lancerAppli(["konsole", "--workdir", racine.dossier]) },
+            { "icone": "terminal", "texte": "Ouvrir dans Terminal", "action": () => Etat.lancerAppli(["basti-term", "--directory", racine.dossier]) },
+            { "icone": "terminal", "texte": "Ouvrir dans Konsole", "action": () => Etat.lancerAppli(["konsole", "--workdir", racine.dossier]) },
             { "sep": true },
             {
                 "icone": "sort", "texte": "Ranger les icônes",
@@ -262,8 +263,15 @@ Item {
                 "action": () => Quickshell.execDetached(["wl-copy", "-n", "--", liste.map(e => e.chemin).join("\n")])
             }
         ];
-        if (n === 1)
+        if (n === 1) {
+            if (liste[0].estDossier) {
+                entrees.push(
+                    { "icone": "terminal", "texte": "Ouvrir dans Terminal", "action": () => Etat.lancerAppli(["basti-term", "--directory", liste[0].chemin]) },
+                    { "icone": "terminal", "texte": "Ouvrir dans Konsole", "action": () => Etat.lancerAppli(["konsole", "--workdir", liste[0].chemin]) }
+                );
+            }
             entrees.push({ "icone": "edit", "texte": "Renommer…", "action": () => racine.renommer(liste[0]) });
+        }
         entrees.push({ "sep": true }, {
             "icone": "delete", "texte": "Mettre à la corbeille" + suffixe, "danger": true, "confirmer": true,
             "action": () => racine.jeter(liste)

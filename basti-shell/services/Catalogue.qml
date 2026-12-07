@@ -39,6 +39,7 @@ Singleton {
         { "type": "capture", "groupe": "Raccourcis", "nom": "Capture", "icone": "screenshot_region", "taille": 80 },
         { "type": "pressepapiers", "groupe": "Raccourcis", "nom": "Presse-papiers", "icone": "content_paste", "taille": 80 },
         { "type": "personnaliser", "groupe": "Raccourcis", "nom": "Personnaliser", "icone": "palette", "taille": 80 },
+        { "type": "terminal", "groupe": "Raccourcis", "nom": "Terminal", "icone": "terminal", "taille": 280 },
         { "type": "parametres", "groupe": "Raccourcis", "nom": "Paramètres", "icone": "settings", "taille": 80, "commande": ["systemsettings"] },
         { "type": "deconnexion", "groupe": "Alimentation", "nom": "Déconnexion", "icone": "logout", "taille": 80, "confirmer": true,
           "commande": ["dbus-send", "--session", "--dest=org.kde.Shutdown", "--type=method_call", "/Shutdown", "org.kde.Shutdown.logout"] },
@@ -223,6 +224,7 @@ Singleton {
         }
         case "heure":
         case "calendrier":      // dessinées à part (modules/bulles)
+        case "terminal":
             return vue("", "", "", -1, Theme.primary);
         case "volume": {
             const muet = sortie?.audio?.muted ?? false;
@@ -303,6 +305,7 @@ Singleton {
             break;
         case "energie":        // ses propres boutons
         case "luminosite":     // se règle seulement
+        case "terminal":       // terminal interactif dans sa bulle
             break;
         default:        // les bulles d'information ouvrent le tableau de bord
             Etat.basculer("tableau");

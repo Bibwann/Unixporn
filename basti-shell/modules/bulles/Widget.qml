@@ -22,7 +22,7 @@ Item {
     property date maintenant
 
     readonly property bool goutte: style === "gouttes"
-    readonly property bool composee: type === "lecture" || type === "energie"    // contenu et boutons à elles
+    readonly property bool composee: type === "lecture" || type === "energie" || type === "terminal"    // contenu et boutons à elles
     readonly property bool epure: style === "epure"
     readonly property real niveau: Math.round(Math.max(0, Math.min(1, part)) * 100) / 100
     readonly property bool bascule: valeur === "" && type !== "heure" && type !== "calendrier"
@@ -240,7 +240,7 @@ Item {
         Loader {
             anchors.fill: parent
             active: racine.composee
-            sourceComponent: racine.type === "lecture" ? lecture : energie
+            sourceComponent: racine.type === "lecture" ? lecture : racine.type === "terminal" ? terminal : energie
         }
         Component {
             id: lecture
@@ -249,6 +249,10 @@ Item {
         Component {
             id: energie
             Energie {}
+        }
+        Component {
+            id: terminal
+            BulleTerminal {}
         }
 
         Text {

@@ -21,7 +21,12 @@ Item {
     Loader {
         id: apparence
         anchors.fill: parent
-        sourceComponent: racine.style === "bulles" ? savon : widget
+        sourceComponent: racine.type === "terminal" ? term : (racine.style === "bulles" ? savon : widget)
+    }
+
+    Component {
+        id: term
+        BulleTerminal {}
     }
 
     Component {
@@ -33,7 +38,7 @@ Item {
             legende: racine.infos.legende
             part: racine.infos.part
             teinte: racine.infos.teinte
-            genre: ["heure", "calendrier", "lecture", "energie"].includes(racine.type) ? racine.type : ""
+            genre: ["heure", "calendrier", "lecture", "energie", "terminal"].includes(racine.type) ? racine.type : ""
             image: racine.image
             survol: racine.survol
             reglable: racine.reglable

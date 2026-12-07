@@ -79,6 +79,11 @@ Item {
         active: racine.genre === "energie"
         sourceComponent: Energie {}
     }
+    Loader {
+        anchors.fill: parent
+        active: racine.genre === "terminal"
+        sourceComponent: BulleTerminal {}
+    }
 
     Column {
         visible: racine.genre === ""

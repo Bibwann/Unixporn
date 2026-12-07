@@ -1648,7 +1648,7 @@ PanelWindow {
                         }
                     }
 
-                    // --- PRESSE-PAPIERS + CAPTURE ---
+                    // --- PRESSE-PAPIERS + CAPTURE + TERMINAL (icônes seules pour rentrer dans la largeur) ---
                     RowLayout {
                         Layout.row: racine.rang("liens") * 3 + 1
                         visible: racine.montre("liens")
@@ -1662,7 +1662,7 @@ PanelWindow {
                             Layout.preferredWidth: 1
                             icone: "content_paste"
                             bulle: "pressepapiers"
-                            etiquette: "Presse-papiers"
+                            etiquette: ""
                             onClique: Etat.basculer("pressepapiers")
                         }
 
@@ -1671,8 +1671,20 @@ PanelWindow {
                             Layout.preferredWidth: 1
                             icone: "screenshot_region"
                             bulle: "capture"
-                            etiquette: "Capture"
+                            etiquette: ""
                             onClique: Etat.basculer("capture")
+                        }
+
+                        BoutonLarge {
+                            Layout.fillWidth: true
+                            Layout.preferredWidth: 1
+                            icone: "terminal"
+                            bulle: "terminal"
+                            etiquette: ""
+                            onClique: {
+                                Etat.fermer();
+                                Etat.lancerAppli(["basti-term"]);
+                            }
                         }
                     }
 

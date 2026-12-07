@@ -73,8 +73,12 @@ Scope {
 
     // écart entre deux bords ; négatif quand ils se recouvrent
     function ecartEntre(a, ax, ay, b, bx, by) {
-        const dx = ax + a.d / 2 - bx - b.d / 2, dy = ay + a.d / 2 - by - b.d / 2, rayons = (a.d + b.d) / 2;
-        return ronds ? Math.hypot(dx, dy) - rayons : Math.max(Math.abs(dx), Math.abs(dy)) - rayons;
+        const aw = a.larg ?? a.d, ah = a.haut ?? a.d;
+        const bw = b.larg ?? b.d, bh = b.haut ?? b.d;
+        const dx = ax + aw / 2 - bx - bw / 2, dy = ay + ah / 2 - by - bh / 2;
+        if (ronds && !a.estTerminal && !b.estTerminal)
+            return Math.hypot(dx, dy) - (aw + bw) / 2;
+        return Math.max(Math.abs(dx) - (aw + bw) / 2, Math.abs(dy) - (ah + bh) / 2);
     }
     onStyleChanged: {
         // au démarrage, aucune bulle n'est encore là : décoller maintenant les empêcherait de prendre leur place
@@ -206,8 +210,8 @@ Scope {
             if (f.membre && m) {
                 // la houle du vent : un balancement en travers, qui s'éteint avec la vitesse
                 const houle = Theme.bullesSavon && allure > 40 ? Math.sin(temps * 5 + f.rang_vent * 1.9) * Math.min(allure, 900) * 0.022 : 0;
-                cx = borneX(m.px + f.ecartX - (houle ? m.vy / allure * houle : 0), f.d);
-                cy = borneY(m.py + f.ecartY + (houle ? m.vx / allure * houle : 0), f.d);
+                cx = borneX(m.px + f.ecartX - (houle ? m.vy / allure * houle : 0), f.larg);
+                cy = borneY(m.py + f.ecartY + (houle ? m.vx / allure * houle : 0), f.haut);
                 // plus une bulle est loin dans la file, plus elle traîne
                 vif = 170 - (f.rang_vent % 6) * 20;
             }
@@ -243,9 +247,9 @@ Scope {
         const posees = fenetres.instances.filter(f => (f.reglage.x ?? -1) >= 0);
         const places = {};
         for (const f of fenetres.instances.filter(f => (f.reglage.x ?? -1) < 0)) {
-            let choix = [borneX(ecran.width / 2, f.d), borneY(120, f.d)];
-            recherche: for (let x = 90; x < ecran.width - f.d; x += 36) {
-                for (let y = Theme.hauteurBarre + 40; y < ecran.height - f.d - 60; y += 36) {
+            let choix = [borneX(ecran.width / 2 - f.larg / 2, f.larg), borneY(120, f.haut)];
+            recherche: for (let x = 90; x < ecran.width - f.larg; x += 36) {
+                for (let y = Theme.hauteurBarre + 40; y < ecran.height - f.haut - 60; y += 36) {
                     if (posees.every(b => ecartEntre(f, x, y, b, b.px, b.py) >= jeu + 6)) {
                         choix = [x, y];
                         break recherche;
@@ -345,7 +349,10 @@ Scope {
             readonly property string cle: modelData
             readonly property var reglage: Flottants.reglages[cle] ?? ({})
             property int tailleVive: 0       // pendant qu'on tire la poignée de taille
+            readonly property bool estTerminal: cle === "terminal"
             readonly property int d: tailleVive > 0 ? tailleVive : (reglage.taille ?? Catalogue.entree(cle).taille)
+            readonly property int larg: estTerminal ? Math.round(d * 1.48) : d
+            readonly property int haut: d
             readonly property bool suit: reglage.suit !== false
             readonly property bool dessus: reglage.dessus ?? false
             readonly property bool fige: reglage.fige ?? false     // bloquée sur place
@@ -373,8 +380,8 @@ Scope {
             function replacer() {
                 if (racine.envol || (reglage.x ?? -1) < 0)
                     return;
-                px = racine.borneX(reglage.x, d);
-                py = racine.borneY(reglage.y, d);
+                px = racine.borneX(reglage.x, larg);
+                py = racine.borneY(reglage.y, haut);
                 ancrer();
             }
 
@@ -402,13 +409,13 @@ Scope {
             visible: !racine.pleinEcran
             anchors { top: true; left: true }
             margins { left: ancreX - racine.marge; top: ancreY - racine.marge }
-            implicitWidth: d + 2 * racine.marge
-            implicitHeight: d + 2 * racine.marge
+            implicitWidth: larg + 2 * racine.marge
+            implicitHeight: haut + 2 * racine.marge
             color: "transparent"
             exclusionMode: ExclusionMode.Ignore
             WlrLayershell.layer: fenetre.dessus || !fenetre.pose ? WlrLayer.Overlay : WlrLayer.Bottom
             WlrLayershell.namespace: "dock"
-            WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+            WlrLayershell.keyboardFocus: fenetre.cle === "terminal" ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
             // au repos seul le disque prend les clics ; survolée, ses coins aussi, où se posent les boutons
             mask: Region { item: survol.hovered ? fenetre.contentItem : cadre }
 
@@ -416,8 +423,8 @@ Scope {
                 id: cadre
                 x: racine.marge
                 y: racine.marge
-                width: fenetre.d
-                height: fenetre.d
+                width: fenetre.larg
+                height: fenetre.haut
             }
 
             MouseArea {
@@ -529,8 +536,8 @@ Scope {
                         tiree = true;
                         racine.saisir(fenetre);
                     }
-                    fenetre.cibleX = racine.borneX(origineX + dx, fenetre.d);
-                    fenetre.cibleY = racine.borneY(origineY + dy, fenetre.d);
+                    fenetre.cibleX = racine.borneX(origineX + dx, fenetre.larg);
+                    fenetre.cibleY = racine.borneY(origineY + dy, fenetre.haut);
                 }
                 onReleased: {
                     if (racine.saisie === fenetre.cle)
@@ -557,8 +564,8 @@ Scope {
                 readonly property real pas: racine.ecran.devicePixelRatio
                 x: dehors ? Math.round((fenetre.px - racine.marge) * pas) / pas : 0
                 y: dehors ? Math.round((fenetre.py - racine.marge) * pas) / pas : 0
-                width: fenetre.d + 2 * racine.marge
-                height: width
+                width: fenetre.larg + 2 * racine.marge
+                height: fenetre.haut + 2 * racine.marge
                 visible: !fenetre.eclatee
 
                 Visuel {
@@ -566,8 +573,8 @@ Scope {
 
                     x: racine.marge
                     y: racine.marge
-                    width: fenetre.d
-                    height: fenetre.d
+                    width: fenetre.larg
+                    height: fenetre.haut
                     style: racine.style
                     type: fenetre.cle
                     infos: Catalogue.montrer(fenetre.cle)
@@ -648,7 +655,9 @@ Scope {
                             if (!pressed)
                                 return;
                             const p = mapToItem(fenetre.contentItem, souris.x, souris.y);
-                            fenetre.tailleVive = Math.max(64, Math.min(180, taille + (p.x + p.y - depart) / 2));
+                            const minT = fenetre.estTerminal ? 220 : 64;
+                            const maxT = fenetre.estTerminal ? 540 : 180;
+                            fenetre.tailleVive = Math.max(minT, Math.min(maxT, Math.round(taille + (p.x + p.y - depart) / 2)));
                         }
                         onCanceled: fenetre.tailleVive = 0
                         onReleased: {
