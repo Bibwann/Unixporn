@@ -74,15 +74,6 @@ Scope {
             color: "#f02c2c2c"
             border.color: "#1affffff"
 
-            Text {
-                visible: cachees.elements.length === 0
-                anchors.centerIn: parent
-                text: ""
-                font.family: Theme.icones
-                font.pixelSize: 12
-                color: Theme.texteTertiaire
-            }
-
             Grid {
                 x: 8; y: 8
                 columns: fenetre.colonnes

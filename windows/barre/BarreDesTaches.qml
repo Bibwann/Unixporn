@@ -201,6 +201,7 @@ PanelWindow {
 
         BoutonBarre {
             id: fleche
+            visible: icones.elements.length > 0      // sans icône cachée, Windows n'affiche pas la flèche
             largeur: 26
             enfonce: Panneaux.ouvert === "icones"
             onClic: {
