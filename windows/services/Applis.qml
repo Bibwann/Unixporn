@@ -34,6 +34,10 @@ Singleton {
     }
 
     function ouvrir(chemin) {   // fichier récent : l'appli qui l'ouvre a aussi son propre scope
-        Quickshell.execDetached(["systemd-run", "--user", "--scope", "--collect", "--quiet", "--slice=app.slice", "--", "xdg-open", chemin]);
+        executer(["xdg-open", chemin]);
+    }
+
+    function executer(commande) {
+        Quickshell.execDetached(["systemd-run", "--user", "--scope", "--collect", "--quiet", "--slice=app.slice", "--", ...commande]);
     }
 }
