@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import Quickshell.Wayland
 import qs.services
 
@@ -42,10 +43,62 @@ PanelWindow {
         return groupes;
     }
 
+    // qs ipc call barre winx : menu Win+X (raccourci Win+X du pont, tests)
+    IpcHandler {
+        target: "barre"
+        function winx(): void {
+            barre.menuWinX(demarrer.mapToItem(null, 0, 0).x);
+        }
+    }
+
+    function lancer(commande) {
+        Applis.executer(commande);
+    }
+
+    // menu de Win+X (clic droit sur Démarrer), avec les outils KDE qui tiennent le même rôle
+    function menuWinX(x) {
+        const alim = [
+            { glyphe: "\uE72E", texte: "Verrouiller", action: () => Quickshell.execDetached(["loginctl", "lock-session"]) },
+            { glyphe: "\uF3B1", texte: "Se déconnecter", action: () => Quickshell.execDetached(["qdbus6", "org.kde.Shutdown", "/Shutdown", "logout"]) },
+            { glyphe: "\uE708", texte: "Mettre en veille", action: () => Quickshell.execDetached(["systemctl", "suspend"]) },
+            { glyphe: "\uE7E8", texte: "Arrêter", action: () => Quickshell.execDetached(["systemctl", "poweroff"]) },
+            { glyphe: "\uE777", texte: "Redémarrer", action: () => Quickshell.execDetached(["systemctl", "reboot"]) }
+        ];
+        MenuContexte.ouvrir([
+            { texte: "Applications installées", action: () => lancer(["plasma-discover", "--mode", "installed"]) },
+            { texte: "Options d’alimentation", action: () => lancer(["systemsettings", "kcm_powerdevilprofilesconfig"]) },
+            { texte: "Observateur d’événements", action: () => lancer(["kjournaldbrowser"]) },
+            { texte: "Système", action: () => lancer(["systemsettings", "kcm_about-distro"]) },
+            { texte: "Gestionnaire de périphériques", action: () => lancer(["kinfocenter"]) },
+            { texte: "Connexions réseau", action: () => lancer(["systemsettings", "kcm_networkmanagement"]) },
+            { texte: "Gestion des disques", action: () => lancer(["partitionmanager"]) },
+            { texte: "Gestion de l’ordinateur", action: () => lancer(["kinfocenter"]) },
+            { texte: "Terminal", action: () => lancer(["basti-term"]) },
+            { separateur: true },
+            { texte: "Gestionnaire des tâches", action: () => lancer(["plasma-systemmonitor"]) },
+            { texte: "Paramètres", action: () => lancer(["systemsettings"]) },
+            { texte: "Explorateur de fichiers", action: () => lancer(["dolphin"]) },
+            { texte: "Rechercher", action: () => Panneaux.basculer("demarrer") },
+            { texte: "Exécuter", action: () => lancer(["krunner"]) },
+            { separateur: true },
+            { texte: "Arrêter ou se déconnecter", sousMenu: true, action: () => MenuContexte.ouvrir(alim, x, true) },
+            { texte: "Bureau", action: () => Kwin.montrerBureau() }
+        ], x, true);
+    }
+
     Rectangle {
         id: fond
         anchors.fill: parent
         color: Theme.barre
+
+        // clic droit sur une partie vide de la barre
+        MouseArea {
+            anchors.fill: parent
+            acceptedButtons: Qt.RightButton
+            onClicked: e => MenuContexte.ouvrir([
+                { glyphe: "\uE713", texte: "Paramètres de la barre des tâches", action: () => Applis.executer(["systemsettings", "kcm_plasmasearch"]) }
+            ], e.x)
+        }
 
         Rectangle { width: parent.width; height: 1; color: Theme.bordure }
     }
@@ -60,6 +113,7 @@ PanelWindow {
             id: demarrer
             enfonce: Panneaux.ouvert === "demarrer"
             onClic: Panneaux.basculer("demarrer")
+            onClicDroit: barre.menuWinX(demarrer.mapToItem(null, 0, 0).x)
             LogoWindows { anchors.centerIn: parent; taille: 24; scale: demarrer.appuye ? 0.82 : 1; Behavior on scale { NumberAnimation { duration: 120 } } }
         }
 

@@ -29,6 +29,24 @@ BoutonBarre {
         }
     }
 
+    // liste de raccourcis : nom de l'appli, épingler / détacher, fermer
+    onClicDroit: {
+        const e = tache.entree;
+        const epinglee = Reglages.epingles.includes(tache.id);
+        const lignes = [];
+        if (e)
+            lignes.push({ icone: e.icon, texte: Noms.nom(e), action: () => Applis.lancer(e) });
+        if (e)
+            lignes.push(epinglee
+                ? { glyphe: "\uE77A", texte: "Détacher de la barre des tâches", action: () => Reglages.epingler(tache.id, false) }
+                : { glyphe: "\uE718", texte: "Épingler à la barre des tâches", action: () => Reglages.epingler(tache.id, true) });
+        if (ouverte)
+            lignes.push({ glyphe: "\uE711", texte: fenetres.length > 1 ? "Fermer toutes les fenêtres" : "Fermer la fenêtre",
+                action: () => fenetres.forEach(f => Kwin.fermer(f.id)) });
+        const p = bouton.mapToItem(null, bouton.width / 2, 0);
+        MenuContexte.ouvrir(lignes, p.x);
+    }
+
     Image {
         id: icone
         anchors.centerIn: parent

@@ -37,6 +37,7 @@ ShellRoot {
     }
 
     MenuDemarrer {}
+    MenuContextuel {}
     ParametresRapides {}
     Toasts {}
     CentreNotifications {}

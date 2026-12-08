@@ -17,7 +17,23 @@ Singleton {
         return valeurs[cle] ?? "";
     }
 
+    // écrit une clé en gardant les autres lignes (celles de `ui regler windows …` comprises)
+    function ecrire(cle, valeur) {
+        const v = Object.assign({}, valeurs);
+        v[cle] = valeur;
+        valeurs = v;
+        fichier.setText(Object.keys(v).map(k => k + "=" + v[k]).join("\n") + "\n");
+    }
+
+    function epingler(id, oui) {
+        const liste = epingles.filter(e => e !== id);
+        if (oui)
+            liste.push(id);
+        ecrire("epingles", liste.join(","));
+    }
+
     FileView {
+        id: fichier
         path: Quickshell.env("HOME") + "/.config/ui/windows.conf"
         watchChanges: true
         onFileChanged: reload()
