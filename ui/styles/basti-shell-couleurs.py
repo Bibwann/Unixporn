@@ -25,11 +25,15 @@ ICONES = {
 }
 
 
-def ecrire_atomique(chemin: Path, contenu: str):
+def ecrire_atomique(chemin: Path, contenu: str) -> bool:
+    """Écrit seulement si le contenu change ; renvoie True si le fichier a été réécrit."""
+    if chemin.exists() and chemin.read_text(encoding="utf-8") == contenu:
+        return False
     chemin.parent.mkdir(parents=True, exist_ok=True)
     tmp = chemin.with_name(f".{chemin.name}.{os.getpid()}.tmp")
     tmp.write_text(contenu, encoding="utf-8")
     os.replace(tmp, chemin)
+    return True
 
 c = json.loads(SOURCE.read_text())
 reglages = json.loads(REGLAGES.read_text()) if REGLAGES.exists() else {}
@@ -249,17 +253,35 @@ def ecrire_icones():
     svg = ('<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 -960 960 960">'
            f'<path fill="{c["primary"]}" d="{DOSSIER}"/></svg>\n')
     sections = []
+    change = False
     for dossier, noms in ICONES.items():
         contexte = "Places" if dossier == "places" else "Applications"
         sections.append(f"[{dossier}]\nSize=64\nType=Scalable\nMinSize=8\nMaxSize=512\nContext={contexte}\n")
         for nom in noms:
-            ecrire_atomique(CIBLE_ICONES / dossier / f"{nom}.svg", svg)
-    ecrire_atomique(CIBLE_ICONES / "index.theme",
-                    "[Icon Theme]\nName=BastiShell\nComment=Dossiers aux couleurs de basti-shell\n"
-                    f"Inherits=Papirus-Dark,breeze-dark,hicolor\nDirectories={','.join(ICONES)}\n\n" + "\n".join(sections))
-    # les applis KDE ouvertes relisent leurs icônes
-    subprocess.run(["dbus-send", "--session", "--type=signal", "/KIconLoader", "org.kde.KIconLoader.iconChanged",
-                    "int32:0"], check=False)
+            change |= ecrire_atomique(CIBLE_ICONES / dossier / f"{nom}.svg", svg)
+    change |= ecrire_atomique(CIBLE_ICONES / "index.theme",
+                              "[Icon Theme]\nName=BastiShell\nComment=Dossiers aux couleurs de basti-shell\n"
+                              f"Inherits=Papirus-Dark,breeze-dark,hicolor\nDirectories={','.join(ICONES)}\n\n"
+                              + "\n".join(sections))
+    if change:
+        relire_icones()
+
+
+def relire_icones():
+    """Les processus Qt déjà lancés (KWin et son Alt+Tab, les applis) gardent en mémoire une icône par nom et par
+    nom de thème : réécrire un fichier sous le même nom ne leur suffit pas. Passer par un autre thème puis revenir
+    change la clé de leur cache, comme pour le schéma de couleurs."""
+    if theme_icones_actif() != "BastiShell":
+        return
+    for theme in ("breeze-dark", "BastiShell"):
+        subprocess.run(["/usr/libexec/plasma-changeicons", theme], check=False,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def theme_icones_actif():
+    r = subprocess.run(["kreadconfig6", "--file", "kdeglobals", "--group", "Icons", "--key", "Theme"],
+                       capture_output=True, text=True, check=False)
+    return r.stdout.strip()
 
 
 ecrire_colorscheme()
