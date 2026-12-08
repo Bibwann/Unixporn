@@ -22,6 +22,7 @@ Scope {
             fermeture.stop();
             ouverture.restart();
         } else {
+            page = "";      // coupe aussi la recherche de réseaux Wi-Fi
             ouverture.stop();
             fermeture.restart();
         }

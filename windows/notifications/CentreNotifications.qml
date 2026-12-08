@@ -41,7 +41,9 @@ Scope {
         easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.courbeSortie
     }
 
-    SystemClock { id: horloge; precision: SystemClock.Seconds }
+    // à la minute ; à la seconde seulement pendant le décompte d'une séance de concentration affichée
+    SystemClock { id: horloge; precision: centre.ouvert && centre.enConcentration ? SystemClock.Seconds : SystemClock.Minutes }
+    readonly property string jourCourant: horloge.date.toDateString()   // ne change qu'à minuit
 
     // groupes par appli, la plus récente d'abord
     readonly property var groupes: {
@@ -81,14 +83,14 @@ Scope {
 
     // grille du mois : 6 semaines commençant le lundi
     readonly property date moisAffiche: {
-        const d = horloge.date;
+        const d = new Date(jourCourant);
         return new Date(d.getFullYear(), d.getMonth() + decalageMois, 1);
     }
     readonly property var jours: {
         const premier = moisAffiche;
         const decal = (premier.getDay() + 6) % 7;
         const debut = new Date(premier.getFullYear(), premier.getMonth(), 1 - decal);
-        const auj = horloge.date;
+        const auj = new Date(jourCourant);
         const liste = [];
         for (let i = 0; i < 42; i++) {
             const d = new Date(debut.getFullYear(), debut.getMonth(), debut.getDate() + i);
