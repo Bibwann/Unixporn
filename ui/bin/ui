@@ -469,13 +469,17 @@ apparence_fedora() {  # thème clair ou sombre, accent et fond choisis dans le m
     esac
 }
 
+icones_windows() {  # thème d'icônes du style Windows : logos copiés depuis Windows s'ils sont là, sinon Breeze sombre
+    if [[ -f ~/.local/share/icons/BastiWindows/index.theme ]]; then echo BastiWindows; else echo breeze-dark; fi
+}
+
 style_windows() {   # shell maison Quickshell façon Windows 11 (barre des tâches, Démarrer, notifications)
     local donnees=~/.local/share/basti-windows fond
     fond=$(reglage windows fond)
     [[ -f $fond ]] || fond=$donnees/fond.jpg
     [[ -f $fond ]] || fond=$FOND
     theme_global org.kde.breezedark.desktop windows
-    apparence Windows11Sombre breeze-dark breeze_cursors "$fond"
+    apparence Windows11Sombre "$(icones_windows)" breeze_cursors "$fond"
     plasma-apply-colorscheme -a "$(reglage windows accent)" Windows11Sombre >/dev/null 2>&1 || true
     style_qt Breeze
     fenetres org.kde.breeze Breeze "" IAX None
@@ -556,7 +560,7 @@ regler() {  # $1 style, $2 clé, $3 valeur : vérifie, enregistre, et applique t
     if [[ $(cat "$ETAT" 2>/dev/null) == "$style" ]]; then
         case $style in
             windows) [[ $cle == accent ]] && plasma-apply-colorscheme -a "$valeur" Windows11Sombre >/dev/null 2>&1
-                     [[ $cle == fond ]] && apparence Windows11Sombre breeze-dark breeze_cursors "$valeur" ;;
+                     [[ $cle == fond ]] && apparence Windows11Sombre "$(icones_windows)" breeze_cursors "$valeur" ;;
             fedora) [[ $cle == theme ]] && theme_global "$([[ $valeur == clair ]] && echo org.kde.breeze.desktop || echo org.kde.breezedark.desktop)" fedora
                     apparence_fedora ;;
         esac
