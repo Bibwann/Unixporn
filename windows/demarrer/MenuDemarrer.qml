@@ -92,7 +92,7 @@ Scope {
     }
 
     function lancer(entree) {
-        entree?.execute();
+        Applis.lancer(entree);
         Panneaux.fermer();
     }
 
@@ -290,7 +290,7 @@ Scope {
                                     id: zoneRecent
                                     anchors.fill: parent
                                     hoverEnabled: true
-                                    onClicked: { Quickshell.execDetached(["xdg-open", modelData.chemin]); Panneaux.fermer(); }
+                                    onClicked: { Applis.ouvrir(modelData.chemin); Panneaux.fermer(); }
                                 }
                             }
                         }

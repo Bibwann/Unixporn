@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Lance "$@" dans un KWin virtuel (1600×1000, échelle 1) sur un D-Bus privé, capture l'écran virtuel après N s, puis arrête tout.
+# Coupé au bout de N+25 s : des services D-Bus lancés à la demande peuvent garder dbus-run-session ouvert.
 # Rien ne touche la session : D-Bus à part (le pont du shell testé ne croise pas celui de basti-shell),
 # configuration de KWin dans un dossier jetable (sinon il réécrit ~/.config/kwinrc et kwinoutputconfig.json).
 # Usage : tools/kwin-isole.sh <nom> <secondes> <commande…>   → $XDG_RUNTIME_DIR/basti-captures/<nom>-p.png
@@ -7,7 +8,7 @@ set -u
 nom=$1; attente=$2; shift 2
 [[ $nom =~ ^[A-Za-z0-9._-]+$ ]] || { echo "nom invalide" >&2; exit 2; }
 D=${XDG_RUNTIME_DIR:?}/basti-captures; mkdir -p -m 700 "$D"
-exec dbus-run-session -- bash -c '
+exec timeout -k 2 $((attente + 25)) dbus-run-session -- bash -c '
     nom=$1; attente=$2; D=$3; shift 3
     export XDG_SESSION_TYPE=wayland QT_QPA_PLATFORM=wayland KDE_FULL_SESSION=true XDG_CURRENT_DESKTOP=KDE
     conf=$(mktemp -d -p "$XDG_RUNTIME_DIR")

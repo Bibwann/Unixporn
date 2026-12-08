@@ -33,7 +33,7 @@ Rectangle {
         anchors.fill: parent
         hoverEnabled: true
         onClicked: {
-            ligne.entree?.execute();
+            Applis.lancer(ligne.entree);
             ligne.lancee();
         }
     }

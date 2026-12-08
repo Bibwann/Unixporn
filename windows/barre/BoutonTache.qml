@@ -17,7 +17,7 @@ BoutonBarre {
 
     onClic: {
         if (!ouverte) {
-            tache.entree?.execute();
+            Applis.lancer(tache.entree);
             rebond.restart();
         } else if (fenetres.length === 1) {
             const f = fenetres[0];

@@ -430,7 +430,8 @@ arreter_shells() {  # $1 style visé : arrête les shells maison des autres styl
             arrete=1
         fi
     done
-    if ((arrete)); then
+    # plasmashell doit tourner aussi quand aucun shell n'était actif (bureau déjà vide) : les dispositions passent par lui
+    if ((arrete)) || ! busctl --user status org.kde.plasmashell >/dev/null 2>&1; then
         systemctl --user start plasma-plasmashell.service || true
         for _ in $(seq 1 40); do
             busctl --user status org.kde.plasmashell >/dev/null 2>&1 && break
@@ -625,6 +626,12 @@ case $style in   # noms courts → nom du style
         usage >&2
         exit 1 ;;
 esac
+
+# Lancé depuis un shell maison (son menu, un raccourci qu'il relaie…), ui vit dans le cgroup de son unité :
+# l'arrêt de ce shell le tuerait au milieu du changement, sans plus aucun shell. On repart dans un scope à soi.
+if [[ -z ${UI_SCOPE:-} ]] && grep -q -E 'basti-(shell|windows)\.service' /proc/self/cgroup; then
+    UI_SCOPE=1 exec systemd-run --user --scope --collect --quiet --slice=app.slice -- "$(readlink -f "$0")" "$style"
+fi
 
 [[ -f $ETAT && $(cat "$ETAT") != "$style" ]] && cp "$ETAT" "$PREC"
 arreter_shells "$style"

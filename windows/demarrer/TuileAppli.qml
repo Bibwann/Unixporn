@@ -43,7 +43,7 @@ Rectangle {
         anchors.fill: parent
         hoverEnabled: true
         onClicked: {
-            tuile.entree?.execute();
+            Applis.lancer(tuile.entree);
             tuile.lancee();
         }
     }
