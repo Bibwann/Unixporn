@@ -22,8 +22,17 @@ Liste les styles avec une courte description. Le style actif est marqué d'une �
 .B status
 Affiche le style actif (mémorisé dans \fI~/.config/ui\-style\fR).
 .TP
-.B menu
-Ouvre le sélecteur visuel avec aperçus (même fenêtre que l'entrée « Style du bureau » du menu).
+.BR menu " [\fIstyle\fR] [\fBreglages\fR]"
+Ouvre le menu plein écran (Meta+Maj+U, entrée « Style du bureau ») : un aperçu animé par style,
+← → pour choisir, Entrée pour appliquer, Tab pour les réglages du style, Échap pour fermer.
+Avec un style, s'ouvre dessus ; avec \fBreglages\fR, panneau de réglages déplié.
+.TP
+.BR reglages " [\fIstyle\fR]"
+Affiche les réglages d'un style (cle=valeur), ou ceux de tous les styles (style.cle=valeur).
+.TP
+.BI "regler " "style cle valeur"
+Change un réglage ; appliqué tout de suite si le style est actif. Fedora : \fBtheme\fR (sombre, clair),
+\fBaccent\fR (defaut, fond, #rrggbb), \fBfond\fR (chemin d'une image).
 .TP
 .B help
 Affiche l'aide courte.
@@ -35,7 +44,7 @@ Réglages dans ~/.config/basti\-shell/reglages.json.
 .TP
 .BR basti\-shell " (bastishell, basti)"
 Shell maison écrit avec Quickshell (~/.config/quickshell/basti\-shell) par\-dessus KWin :
-barre verticale à gauche, lanceur (Meta), tableau de bord, réglages rapides, notifications.
+barre en haut ou en bas, lanceur (Meta), tableau de bord, réglages rapides, notifications.
 Palette tirée du fond d'écran (matugen), appliquée aussi aux fenêtres (schéma BastiShell).
 Service systemd utilisateur basti\-shell.service, arrêté par tout autre style.
 .TP
@@ -49,8 +58,11 @@ Le script.
 .I ~/.local/share/ui\-styles/
 Scripts de disposition (fedora.js, basti\-shell.js, commun.js) et sauvegardes (ui-styles/sauvegardes).
 .TP
-.I ~/.local/share/ui\-previews/
-Aperçus du sélecteur.
+.I ~/.local/share/ui/menu/
+Menu plein écran (config Quickshell indépendante de basti\-shell).
+.TP
+.I ~/.config/ui/
+Réglages par style (\fIstyle\fR.conf).
 .TP
 .I ~/.config/quickshell/basti\-shell/
 Code du shell basti\-shell (QML) et son pont KWin (bridge/).

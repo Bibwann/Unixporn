@@ -8,6 +8,7 @@ Icon=preferences-desktop-theme-global
 Exec=@HOME@/.local/bin/ui menu
 Terminal=false
 Categories=Settings;DesktopSettings;Qt;KDE;
+X-KDE-Shortcuts=Meta+Shift+U
 Actions=perso;bastishell;fedora;retour;
 
 [Desktop Action perso]

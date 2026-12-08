@@ -355,9 +355,35 @@ style_bastishell() {   # shell maison Quickshell (barre, lanceur, tableau de bor
     raccourci "basti-shell : lanceur" "$META_SEUL" "$META_ESPACE"
 }
 
+apparence_fedora() {  # thème clair ou sombre, accent et fond choisis dans le menu (ui regler fedora …)
+    local couleurs=BreezeDark icones=breeze-dark accent
+    if [[ $(reglage fedora theme) == clair ]]; then couleurs=BreezeLight icones=breeze; fi
+    apparence "$couleurs" "$icones" breeze_cursors "$(reglage fedora fond)"
+    accent=$(reglage fedora accent)
+    local k=(kwriteconfig6 --file kdeglobals --group General --key)
+    case $accent in
+        fond)
+            "${k[@]}" accentColorFromWallpaper true ;;
+        defaut)
+            "${k[@]}" accentColorFromWallpaper false
+            "${k[@]}" AccentColor --delete
+            "${k[@]}" LastUsedCustomAccentColor --delete
+            # plasma-apply-colorscheme ne réapplique pas le schéma déjà actif : on passe par un autre
+            plasma-apply-colorscheme BreezeClassic >/dev/null 2>&1 || true
+            plasma-apply-colorscheme "$couleurs" >/dev/null 2>&1 || true ;;
+        *)
+            "${k[@]}" accentColorFromWallpaper false
+            plasma-apply-colorscheme -a "$accent" "$couleurs" >/dev/null 2>&1 || true ;;
+    esac
+}
+
 style_fedora() {
-    theme_global org.kde.breezedark.desktop fedora
-    apparence BreezeDark breeze-dark breeze_cursors "$FOND"
+    if [[ $(reglage fedora theme) == clair ]]; then
+        theme_global org.kde.breeze.desktop fedora
+    else
+        theme_global org.kde.breezedark.desktop fedora
+    fi
+    apparence_fedora
     style_qt Breeze
     fenetres org.kde.breeze Breeze MS HIAX ""
     gtk Breeze
@@ -369,22 +395,65 @@ style_fedora() {
     effets fedora
 }
 
+# --- Réglages par style : ~/.config/ui/<style>.conf, une ligne cle=valeur, écrits par le menu ---
+
+readonly REGLAGES=~/.config/ui
+declare -A DEFAUTS=(   # style.clé → valeur par défaut ; seules ces clés existent
+    [fedora.theme]=sombre        # sombre | clair
+    [fedora.accent]=defaut       # defaut (bleu Breeze) | fond (tiré du fond d'écran) | #rrggbb
+    [fedora.fond]=$FOND          # chemin d'une image
+)
+
+reglage() {  # $1 style, $2 clé : valeur enregistrée, sinon valeur par défaut
+    local ligne
+    if [[ -f $REGLAGES/$1.conf ]]; then
+        ligne=$(grep -m1 "^$2=" "$REGLAGES/$1.conf" || true)
+        if [[ -n $ligne ]]; then echo "${ligne#*=}"; return; fi
+    fi
+    echo "${DEFAUTS[$1.$2]}"
+}
+
+reglages() {  # [$1 style] : ses réglages (cle=valeur), ou ceux de tous les styles (style.cle=valeur), pour le menu
+    local cle
+    for cle in $(printf '%s\n' "${!DEFAUTS[@]}" | grep "^${1:-}" | sort); do
+        local nom=$cle
+        [[ -n ${1:-} ]] && nom=${cle#*.}
+        echo "$nom=$(reglage "${cle%%.*}" "${cle#*.}")"
+    done
+}
+
+regler() {  # $1 style, $2 clé, $3 valeur : vérifie, enregistre, et applique tout de suite si le style est actif
+    local style=$1 cle=$2 valeur=$3
+    [[ -v "DEFAUTS[$style.$cle]" ]] || { echo "Réglage inconnu : $style $cle" >&2; return 1; }
+    [[ $valeur != *$'\n'* ]] || { echo "Valeur sur plusieurs lignes refusée" >&2; return 1; }
+    case $cle in
+        theme)  [[ $valeur == sombre || $valeur == clair ]] ;;
+        accent) [[ $valeur == defaut || $valeur == fond || $valeur =~ ^#[0-9a-fA-F]{6}$ ]] ;;
+        fond)   [[ -f $valeur && -r $valeur ]] ;;
+    esac || { echo "Valeur refusée pour $cle : $valeur" >&2; return 1; }
+    mkdir -p -m 700 "$REGLAGES"
+    local fichier=$REGLAGES/$style.conf tmp
+    tmp=$(mktemp "$fichier.XXXXXX")
+    { grep -v "^$cle=" "$fichier" 2>/dev/null || true; echo "$cle=$valeur"; } > "$tmp"
+    mv "$tmp" "$fichier"
+    if [[ $(cat "$ETAT" 2>/dev/null) == "$style" ]]; then
+        case $style in
+            fedora) [[ $cle == theme ]] && theme_global "$([[ $valeur == clair ]] && echo org.kde.breeze.desktop || echo org.kde.breezedark.desktop)" fedora
+                    apparence_fedora ;;
+        esac
+    fi
+}
+
 verrouillage() {  # retire la surcouche d'écran de verrouillage (lien) laissée par l'ancien style Windows, s'il en reste une
     local surcouche=~/.local/share/plasma/shells/org.kde.plasma.desktop
     if [[ -L $surcouche ]]; then rm "$surcouche"; fi
 }
 
-choisir() {  # sélecteur visuel avec vignettes ; fermé sans choix, il sort en erreur et ui s'arrête (pas d'autre menu)
-    local actuel
-    actuel=$(cat "$ETAT" 2>/dev/null || echo fedora)
-    "$HOME/.local/bin/ui-picker" "$actuel"
-}
-
 # --- Point d'entrée ----------------------------------------------------------------------------
 
 STYLES_LISTE=(   # nom|alias|description
-    "fedora|kde, breeze|Fedora KDE d'origine (Breeze sombre)"
-    "bastishell|basti-shell, basti|basti-shell : shell maison, barre verticale, couleurs du fond d'écran"
+    "bastishell|basti-shell, basti|Shell maison écrit avec Quickshell, aux couleurs du fond d'écran"
+    "fedora|kde, breeze|Plasma tel que Fedora le livre, Breeze clair ou sombre"
 )
 
 usage() {
@@ -392,7 +461,9 @@ usage() {
 Usage : ui <style>     applique un style complet (thème, icônes, barres, effets, fond)
         ui list        liste les styles ; le style actif est marqué d'une *
         ui status      affiche le style actif
-        ui menu        fenêtre de choix avec aperçus
+        ui menu [S] [reglages]   choix du style en plein écran, aperçus et réglages (Meta+Maj+U)
+        ui reglages [S]  réglages du style S, ou de tous (cle=valeur)
+        ui regler S CLE VALEUR   change un réglage du style S, appliqué tout de suite s'il est actif
         ui perso       personnaliser basti-shell (couleurs, barre, bordures, animations)
         ui retour      revient au style précédent
         ui help        cette aide        (plus de détails : man ui)
@@ -412,10 +483,14 @@ liste() {
 style=${1:-}
 PREC=~/.config/ui-style-precedent
 [[ $style == retour || $style == back ]] && style=$(cat "$PREC" 2>/dev/null || echo fedora)
-if [[ $style == menu ]]; then
-    style=$(choisir) || exit 0
-    [[ $style == "$(cat "$ETAT" 2>/dev/null)" ]] && exit 0
-fi
+case $style in
+    menu)       # carrousel plein écran (Quickshell à part, ~/.local/share/ui/menu) ; il relance ui <style> lui-même
+        # ui menu [style] [reglages] : ouvre sur ce style, avec ses réglages dépliés
+        UI_CMD=$(readlink -f "$0") UI_FOND=$FOND UI_MENU_STYLE=${2:-} UI_MENU_REGLAGES=${3:-} \
+            exec qs -n -d -p ~/.local/share/ui/menu >/dev/null 2>&1 ;;
+    reglages)   reglages "${2:-}"; exit 0 ;;
+    regler)     regler "${2:?style}" "${3:?clé}" "${4?valeur}"; exit ;;
+esac
 
 case $style in   # noms courts → nom du style
     basti-shell|bastishell|basti) style=bastishell ;;
