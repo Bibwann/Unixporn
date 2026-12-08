@@ -13,6 +13,13 @@ Singleton {
     readonly property var epingles: (valeurs.epingles || "org.kde.dolphin,brave-origin,fr.bastien.BastiTerm,org.kde.discover")
         .split(",").filter(e => e !== "")
 
+    // réglages de la barre des tâches (Paramètres > Personnalisation > Barre des tâches), valeurs de Windows 11 neuf
+    readonly property var defautsBarre: ({ recherche: "zone", vueTaches: "oui", alignement: "centre", masquerAuto: "non",
+        masquerHorloge: "non", coinBureau: "oui" })
+    function barre(cle) {
+        return valeurs[cle] || defautsBarre[cle];
+    }
+
     function valeur(cle) {
         return valeurs[cle] ?? "";
     }
@@ -34,7 +41,7 @@ Singleton {
 
     FileView {
         id: fichier
-        path: Quickshell.env("HOME") + "/.config/ui/windows.conf"
+        path: Quickshell.env("UI_WINDOWS_CONF") || Quickshell.env("HOME") + "/.config/ui/windows.conf"   // variable : essais isolés
         watchChanges: true
         onFileChanged: reload()
         onLoaded: {

@@ -7,6 +7,7 @@ import qs.demarrer
 import qs.notifications
 import qs.bureau
 import qs.rapides
+import qs.parametres
 
 // Style Windows 11 du bureau : shell Quickshell par-dessus KWin, lancé par basti-windows.service (`ui windows`).
 ShellRoot {
@@ -25,6 +26,9 @@ ShellRoot {
         function basculer(nom: string): void {
             Panneaux.basculer(nom);
         }
+        function parametres(): void {
+            Panneaux.parametres = true;
+        }
     }
 
     Variants {
@@ -38,6 +42,7 @@ ShellRoot {
 
     MenuDemarrer {}
     MenuContextuel {}
+    FenetreParametres {}
     ParametresRapides {}
     Toasts {}
     CentreNotifications {}

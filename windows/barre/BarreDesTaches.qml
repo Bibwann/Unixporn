@@ -13,6 +13,15 @@ PanelWindow {
 
     anchors { left: true; right: true; bottom: true }
     implicitHeight: Theme.hauteurBarre
+
+    // masquage automatique : la barre descend hors de l'écran sauf 2 px, remonte au survol ou quand un panneau est ouvert
+    readonly property bool masquerAuto: Reglages.barre("masquerAuto") === "oui"
+    readonly property bool cachee: masquerAuto && !survol.hovered && Panneaux.ouvert === ""
+    exclusionMode: masquerAuto ? ExclusionMode.Ignore : ExclusionMode.Auto
+    property real descente: cachee ? Theme.hauteurBarre - 2 : 0
+    Behavior on descente { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+    margins.bottom: -descente
+    HoverHandler { id: survol }
     color: "transparent"
     WlrLayershell.layer: WlrLayer.Top
     WlrLayershell.namespace: "windows-barre"
@@ -96,7 +105,7 @@ PanelWindow {
             anchors.fill: parent
             acceptedButtons: Qt.RightButton
             onClicked: e => MenuContexte.ouvrir([
-                { glyphe: "\uE713", texte: "Paramètres de la barre des tâches", action: () => Applis.executer(["systemsettings", "kcm_plasmasearch"]) }
+                { glyphe: "\uE713", texte: "Paramètres de la barre des tâches", action: () => Panneaux.parametres = true }
             ], e.x)
         }
 
@@ -106,8 +115,10 @@ PanelWindow {
     // centre : Démarrer, Rechercher, Vue des tâches, applis
     Row {
         id: centre
-        anchors.centerIn: parent
+        x: Reglages.barre("alignement") === "gauche" ? 12 : (parent.width - width) / 2
+        anchors.verticalCenter: parent.verticalCenter
         spacing: 4
+        Behavior on x { NumberAnimation { duration: 300; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.courbeEntree } }
 
         BoutonBarre {
             id: demarrer
@@ -117,9 +128,30 @@ PanelWindow {
             LogoWindows { anchors.centerIn: parent; taille: 24; scale: demarrer.appuye ? 0.82 : 1; Behavior on scale { NumberAnimation { duration: 120 } } }
         }
 
-        // champ de recherche (réglage par défaut de Windows 11 24H2)
+        // Rechercher : zone (défaut de Windows 11 24H2), icône et étiquette, icône seule, ou rien
+        readonly property string modeRecherche: Reglages.barre("recherche")
+        BoutonBarre {
+            visible: centre.modeRecherche === "icone" || centre.modeRecherche === "etiquette"
+            largeur: centre.modeRecherche === "etiquette" ? etiquetteRecherche.implicitWidth + 24 : 44
+            onClic: Panneaux.basculer("demarrer")
+            Row {
+                id: etiquetteRecherche
+                anchors.centerIn: parent
+                spacing: 8
+                Glyphe { code: "\uE721"; repli: "search"; taille: 18; anchors.verticalCenter: parent.verticalCenter }
+                Text {
+                    visible: centre.modeRecherche === "etiquette"
+                    text: "Rechercher"
+                    color: Theme.texte
+                    font.family: Theme.police
+                    font.pixelSize: 14
+                    anchors.verticalCenter: parent.verticalCenter
+                }
+            }
+        }
         Rectangle {
             id: recherche
+            visible: centre.modeRecherche === "zone"
             width: 196
             height: 36
             anchors.verticalCenter: parent.verticalCenter
@@ -145,6 +177,7 @@ PanelWindow {
 
         BoutonBarre {
             // Vue des tâches = vue d'ensemble de KWin
+            visible: Reglages.barre("vueTaches") === "oui"
             onClic: Quickshell.execDetached(["busctl", "--user", "call", "org.kde.kglobalaccel", "/component/kwin",
                 "org.kde.kglobalaccel.Component", "invokeShortcut", "s", "Overview"])
             Glyphe { anchors.centerIn: parent; code: ""; repli: "view-grid"; taille: 22 }
@@ -175,6 +208,7 @@ PanelWindow {
 
         BoutonBarre {
             id: horloge
+            visible: Reglages.barre("masquerHorloge") !== "oui"
             largeur: heure.implicitWidth + 24
             enfonce: Panneaux.ouvert === "notifications"
             onClic: Panneaux.basculer("notifications")
@@ -217,6 +251,7 @@ PanelWindow {
 
     // « Afficher le bureau » : la fine bande tout à droite
     MouseArea {
+        visible: Reglages.barre("coinBureau") === "oui"
         anchors.right: parent.right
         width: 8
         height: parent.height
