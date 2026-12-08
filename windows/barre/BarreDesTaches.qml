@@ -52,11 +52,18 @@ PanelWindow {
         return groupes;
     }
 
-    // qs ipc call barre winx : menu Win+X (raccourci Win+X du pont, tests)
+    // qs ipc call barre winx : menu Win+X (tests)
     IpcHandler {
         target: "barre"
         function winx(): void {
             barre.menuWinX(demarrer.mapToItem(null, 0, 0).x);
+        }
+    }
+    Connections {
+        target: Panneaux
+        function onMenuWinX() {
+            if (barre.screen === Quickshell.screens[0])
+                barre.menuWinX(demarrer.mapToItem(null, 0, 0).x);
         }
     }
 

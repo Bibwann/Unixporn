@@ -196,7 +196,7 @@ raccourcis_pont() {  # $1 style : touches des raccourcis du pont KWin de basti-s
     raccourci "basti-shell : capture" $((META + MAJ + 0x53))                # Meta+Maj+S
     if [[ $1 == windows ]]; then   # touches de Windows 11 ; Meta+1…9 et Meta+Q n'ont pas d'équivalent ici
         raccourci "basti-shell : lanceur" "$META_SEUL" $((META + 0x53)) "$META_Q"   # Démarrer : Win, Win+S, Win+Q
-        raccourci "basti-shell : personnaliser"
+        raccourci "basti-shell : personnaliser" $((META + 0x58))                     # Win+X : menu Win+X
         raccourci "basti-shell : fermer"
         raccourci "basti-shell : nouveau bureau" $((META + CTRL + 0x44))             # Win+Ctrl+D
         raccourci "basti-shell : fermer le bureau" $((META + CTRL + 0x01000033))     # Win+Ctrl+F4

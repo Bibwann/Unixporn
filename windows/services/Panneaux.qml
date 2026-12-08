@@ -8,6 +8,8 @@ Singleton {
     property string ouvert: ""
     property bool parametres: false     // fenêtre Paramètres > Barre des tâches
 
+    signal menuWinX                     // Win+X : la barre ouvre le menu au-dessus de Démarrer
+
     function basculer(nom) {
         ouvert = ouvert === nom ? "" : nom;
     }

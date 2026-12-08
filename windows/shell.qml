@@ -14,6 +14,8 @@ ShellRoot {
     Connections {
         target: Kwin
         function onBasculer(panneau) {
+            if (panneau === "personnaliser")   // raccourci du pont posé sur Win+X par `ui windows`
+                return Panneaux.menuWinX();
             const nom = { lanceur: "demarrer", tableau: "rapides", reglages: "notifications" }[panneau];
             if (nom)
                 Panneaux.basculer(nom);
