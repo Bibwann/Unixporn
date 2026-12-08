@@ -15,6 +15,13 @@ Item {
     readonly property color panneau: sombre ? "#e6202326" : "#e6eff0f1"
     readonly property color texte: sombre ? "#fcfcfc" : "#232629"
 
+    ChercheurIcones {
+        id: icones
+        themes: bureau.sombre ? ["breeze-dark", "breeze", "hicolor"] : ["breeze", "hicolor"]
+        noms: ["fedora-logo-icon", "system-file-manager", "utilities-terminal", "firefox", "plasmadiscover", "systemsettings",
+            "spectacle", "kate", "okular", "network-wireless-signal-excellent", "audio-volume-high", "battery-080"]
+    }
+
     property real menuOuvert: 0
     property real fenetre: 0
 
@@ -29,7 +36,7 @@ Item {
     FausseFenetre {
         x: 300; y: 120; width: 900; height: 620
         titre: "Dossier personnel — Dolphin"
-        icone: "org.kde.dolphin"
+        icone: ""
         sombre: bureau.sombre
         accent: bureau.accent
         rayon: 8
@@ -71,11 +78,11 @@ Item {
             columns: 4
             spacing: 24
             Repeater {
-                model: ["org.kde.dolphin", "org.kde.konsole", "firefox", "systemsettings", "org.kde.discover", "org.kde.spectacle", "org.kde.kate", "org.kde.okular"]
+                model: ["system-file-manager", "utilities-terminal", "firefox", "systemsettings", "plasmadiscover", "spectacle", "kate", "okular"]
                 Column {
                     required property string modelData
                     spacing: 6
-                    Image { width: 52; height: 52; source: Quickshell.iconPath(modelData, true); sourceSize: Qt.size(104, 104); anchors.horizontalCenter: parent.horizontalCenter }
+                    IconeFichier { width: 52; height: 52; nom: modelData; anchors.horizontalCenter: parent.horizontalCenter; chemins: icones.chemins }
                     Rectangle { width: 58; height: 7; radius: 4; color: Qt.alpha(bureau.texte, 0.4) }
                 }
             }
@@ -105,15 +112,15 @@ Item {
             Rectangle {
                 width: 40; height: 40; radius: 6
                 color: bureau.menuOuvert > 0.5 ? Qt.alpha(bureau.accent, 0.35) : "transparent"
-                Image { anchors.centerIn: parent; width: 30; height: 30; source: Quickshell.iconPath("fedora-logo-icon", true) || Quickshell.iconPath("start-here-kde", true); sourceSize: Qt.size(60, 60) }
+                IconeFichier { anchors.centerIn: parent; width: 30; height: 30; nom: "fedora-logo-icon"; chemins: icones.chemins }
             }
             Repeater {
-                model: ["org.kde.dolphin", "org.kde.konsole", "firefox", "org.kde.discover"]
+                model: ["system-file-manager", "utilities-terminal", "firefox", "plasmadiscover"]
                 Item {
                     required property string modelData
                     required property int index
                     width: 44; height: 40
-                    Image { anchors.centerIn: parent; width: 30; height: 30; source: Quickshell.iconPath(modelData, true); sourceSize: Qt.size(60, 60) }
+                    IconeFichier { anchors.centerIn: parent; width: 30; height: 30; nom: modelData; chemins: icones.chemins }
                     Rectangle {
                         visible: index === 0 && bureau.fenetre > 0.5
                         anchors.bottom: parent.bottom
@@ -130,13 +137,13 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             spacing: 14
             Repeater {
-                model: ["network-wireless", "audio-volume-high", "battery-080"]
-                Image {
+                model: ["network-wireless-signal-excellent", "audio-volume-high", "battery-080"]
+                IconeFichier {
                     required property string modelData
                     width: 20; height: 20
                     anchors.verticalCenter: parent.verticalCenter
-                    source: Quickshell.iconPath(modelData + "-symbolic", true) || Quickshell.iconPath(modelData, true)
-                    sourceSize: Qt.size(40, 40)
+                    nom: modelData
+                    chemins: icones.chemins
                 }
             }
             Column {

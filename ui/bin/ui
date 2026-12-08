@@ -185,31 +185,66 @@ readonly META_SEUL=16777250 ALT_F1=150994992 META_ESPACE=268435488
 readonly META_TAB=285212673 META_PGDOWN=285212758 META_W=268435543 ALT_TAB=150994945 META_Q=268435537 ALT_F4=150994995
 readonly META_V=268435542
 
-raccourcis() {  # $1 style : bastishell ou fedora (défauts de Plasma)
+readonly META=268435456 MAJ=33554432 CTRL=67108864
+
+raccourcis_pont() {  # $1 style : touches des raccourcis du pont KWin de basti-shell (bridge/kwin_script.js)
+    # remises explicitement : une valeur changée par un autre style ne revient pas seule à celle du script
+    local n
+    raccourci "basti-shell : tableau" $((META + 0x41))                      # Meta+A
+    raccourci "basti-shell : reglages" $((META + 0x4E))                     # Meta+N
+    raccourci "basti-shell : presse-papiers" "$META_V"
+    raccourci "basti-shell : capture" $((META + MAJ + 0x53))                # Meta+Maj+S
+    if [[ $1 == windows ]]; then   # touches de Windows 11 ; Meta+1…9 et Meta+Q n'ont pas d'équivalent ici
+        raccourci "basti-shell : lanceur" "$META_SEUL" $((META + 0x53)) "$META_Q"   # Démarrer : Win, Win+S, Win+Q
+        raccourci "basti-shell : personnaliser"
+        raccourci "basti-shell : fermer"
+        raccourci "basti-shell : nouveau bureau" $((META + CTRL + 0x44))             # Win+Ctrl+D
+        raccourci "basti-shell : fermer le bureau" $((META + CTRL + 0x01000033))     # Win+Ctrl+F4
+        for n in 1 2 3 4 5 6 7 8 9; do
+            raccourci "basti-shell : bureau $n"
+            raccourci "basti-shell : fenetre vers bureau $n"
+        done
+    else
+        raccourci "basti-shell : personnaliser" $((META + 0x2C))                     # Meta+,
+        raccourci "basti-shell : fermer" "$META_Q"
+        raccourci "basti-shell : nouveau bureau" $((META + CTRL + 0x4E))             # Meta+Ctrl+N
+        raccourci "basti-shell : fermer le bureau" $((META + CTRL + 0x57))           # Meta+Ctrl+W
+        for n in 1 2 3 4 5 6 7 8 9; do
+            raccourci "basti-shell : bureau $n" $((META + 0x30 + n))
+            raccourci "basti-shell : fenetre vers bureau $n" $((META + MAJ + 0x30 + n))
+        done
+    fi
+}
+
+raccourcis() {  # $1 style : bastishell, windows ou fedora (défauts de Plasma)
     raccourci "Window Close" "$ALT_F4"
-    if [[ $1 == bastishell ]]; then
+    if [[ $1 == bastishell || $1 == windows ]]; then
         raccourci "plasmashell:manage activities"                 # libère Meta+Q
+        raccourci "plasmashell:activate application launcher" "$ALT_F1"
+        raccourci "plasmashell:show-on-mouse-pos"                 # libère Meta+V (Klipper, arrêté)
+        local n
+        for n in 1 2 3 4 5 6 7 8 9; do raccourci "plasmashell:activate task manager entry $n"; done
+        raccourcis_pont "$1"
     else
         raccourci "plasmashell:manage activities" "$META_Q"
-    fi
-    if [[ $1 == bastishell ]]; then
-        raccourci "plasmashell:activate application launcher" "$ALT_F1"
-        raccourci "basti-shell : lanceur" "$META_SEUL" "$META_ESPACE"
-        raccourci "plasmashell:show-on-mouse-pos"                 # libère Meta+V (Klipper, arrêté)
-        raccourci "basti-shell : presse-papiers" "$META_V"
-    else
         raccourci "plasmashell:activate application launcher" "$ALT_F1" "$META_SEUL"
         raccourci "basti-shell : lanceur" "$META_ESPACE"
         raccourci "basti-shell : presse-papiers"
         raccourci "plasmashell:show-on-mouse-pos" "$META_V"
-    fi
-    raccourci "Window Minimize" "$META_PGDOWN"
-    raccourci "Overview" "$META_W"
-    if [[ $1 != bastishell ]]; then   # rend Meta+1…9 aux entrées de la barre des tâches de Plasma
         local n
-        for n in 1 2 3 4 5 6 7 8 9; do raccourci "plasmashell:activate task manager entry $n" $((268435456 + 48 + n)); done
+        for n in 1 2 3 4 5 6 7 8 9; do raccourci "plasmashell:activate task manager entry $n" $((META + 0x30 + n)); done
     fi
-    raccourci "Walk Through Windows" "$ALT_TAB" "$META_TAB"
+    if [[ $1 == windows ]]; then   # Win+Tab = Vue des tâches, Win+↑ agrandit, Win+↓ réduit
+        raccourci "Overview" "$META_TAB"
+        raccourci "Window Maximize" $((META + 0x01000013))
+        raccourci "Window Minimize" $((META + 0x01000015))
+        raccourci "Walk Through Windows" "$ALT_TAB"
+    else
+        raccourci "Window Maximize" $((META + 0x01000016))        # Meta+PgUp, défaut de Plasma
+        raccourci "Window Minimize" "$META_PGDOWN"
+        raccourci "Overview" "$META_W"
+        raccourci "Walk Through Windows" "$ALT_TAB" "$META_TAB"
+    fi
     # captures d'écran : touches d'origine de Spectacle (codes Qt)
     local maj=33554432 impr=16777225 ctrl=67108864
     raccourci "org.kde.spectacle.desktop:_launch" "$impr"
@@ -336,23 +371,49 @@ style_bastishell() {   # shell maison Quickshell (barre, lanceur, tableau de bor
     kwriteconfig6 --file kwinrc --group Effect-better-blur-dx --key WindowClasses quickshell
     kwriteconfig6 --file kwinrc --group Effect-better-blur-dx --key BlurMatching false
     busctl --user call org.kde.KWin /Effects org.kde.kwin.Effects reconfigureEffect s better_blur_dx >/dev/null 2>&1 || true
-    # le shell maison dessine le fond et prend les notifications : plasmashell s'arrête et ne redémarre plus
-    # sous ce style (condition dans ~/.config/systemd/user/plasma-plasmashell.service.d/basti-shell.conf)
-    if ! systemctl --user cat basti-shell.service >/dev/null 2>&1; then
-        echo "Unité systemd basti-shell.service absente : relancer installer.sh avant ui basti-shell." >&2
+    demarrer_shell bastishell
+    raccourci "basti-shell : lanceur" "$META_SEUL" "$META_ESPACE"
+}
+
+# Styles dessinés par un shell Quickshell maison, chacun dans son unité systemd. Une seule est activée à la fois :
+# plasmashell ne démarre pas tant que l'une d'elles l'est (conditions dans plasma-plasmashell.service.d/).
+declare -A UNITE_SHELL=([bastishell]=basti-shell.service [windows]=basti-windows.service)
+
+demarrer_shell() {  # $1 style : arrête plasmashell et lance l'unité du shell ; en cas d'échec, Plasma reprend la main
+    local unite=${UNITE_SHELL[$1]}
+    if ! systemctl --user cat "$unite" >/dev/null 2>&1; then
+        echo "Unité systemd $unite absente : relancer installer.sh avant ui $1." >&2
         exit 1
     fi
-    echo bastishell > "$ETAT"
+    echo "$1" > "$ETAT"
     systemctl --user stop plasma-plasmashell.service || true
-    if ! systemctl --user enable --now basti-shell.service; then
-        echo "Échec au démarrage de basti-shell.service : relance de plasmashell." >&2
+    if ! systemctl --user enable --now "$unite"; then
+        echo "Échec au démarrage de $unite : relance de plasmashell." >&2
         echo fedora > "$ETAT"
-        systemctl --user disable basti-shell.service >/dev/null 2>&1 || true   # activée, elle empêcherait plasmashell de démarrer
+        systemctl --user disable "$unite" >/dev/null 2>&1 || true   # activée, elle empêcherait plasmashell de démarrer
         systemctl --user start plasma-plasmashell.service || true
         exit 1
     fi
     sleep 0.6
-    raccourci "basti-shell : lanceur" "$META_SEUL" "$META_ESPACE"
+}
+
+arreter_shells() {  # $1 style visé : arrête les shells maison des autres styles et rend la main à plasmashell
+    local style unite arrete=0
+    for style in "${!UNITE_SHELL[@]}"; do
+        [[ $style == "$1" ]] && continue
+        unite=${UNITE_SHELL[$style]}
+        if systemctl --user is-active -q "$unite" 2>/dev/null || systemctl --user is-enabled -q "$unite" 2>/dev/null; then
+            systemctl --user disable --now "$unite" >/dev/null 2>&1 || true
+            arrete=1
+        fi
+    done
+    if ((arrete)); then
+        systemctl --user start plasma-plasmashell.service || true
+        for _ in $(seq 1 40); do
+            busctl --user status org.kde.plasmashell >/dev/null 2>&1 && break
+            sleep 0.25
+        done
+    fi
 }
 
 apparence_fedora() {  # thème clair ou sombre, accent et fond choisis dans le menu (ui regler fedora …)
@@ -514,15 +575,7 @@ case $style in   # noms courts → nom du style
 esac
 
 [[ -f $ETAT && $(cat "$ETAT") != "$style" ]] && cp "$ETAT" "$PREC"
-if [[ $style != bastishell ]] && (systemctl --user is-active -q basti-shell.service 2>/dev/null || systemctl --user is-enabled -q basti-shell.service 2>/dev/null); then
-    systemctl --user disable --now basti-shell.service >/dev/null 2>&1 || true
-    echo "$style" > "$ETAT"
-    systemctl --user start plasma-plasmashell.service || true
-    for _ in $(seq 1 40); do
-        busctl --user status org.kde.plasmashell >/dev/null 2>&1 && break
-        sleep 0.25
-    done
-fi
+arreter_shells "$style"
 "style_$style"
 boutons_gtk
 verrouillage "$style"
