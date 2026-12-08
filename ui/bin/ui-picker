@@ -19,28 +19,10 @@ STYLES = [
         "image": os.path.expanduser("~/.local/share/ui-previews/bastishell.png"),
     },
     {
-        "id": "tokyonight",
-        "title": "Tokyo Night",
-        "desc": "Bleu nuit et néons pastel, Kvantum, icônes Papirus",
-        "image": os.path.expanduser("~/.local/share/ui-previews/tokyonight.png"),
-    },
-    {
         "id": "fedora",
         "title": "Fedora KDE",
         "desc": "Thème officiel Breeze sombre d'origine de Plasma",
         "image": os.path.expanduser("~/.local/share/ui-previews/fedora.png"),
-    },
-    {
-        "id": "mac",
-        "title": "macOS Tahoe",
-        "desc": "Barre de menus haute, dock liquide en verre, SF Pro",
-        "image": os.path.expanduser("~/.local/share/ui-previews/mac.png"),
-    },
-    {
-        "id": "tokybreeze",
-        "title": "Tokyo Night (Breeze)",
-        "desc": "Tokyo Night avec la décoration Breeze : boutons bien placés dans les coins arrondis",
-        "image": os.path.expanduser("~/.local/share/ui-previews/tokybreeze.png"),
     },
 ]
 

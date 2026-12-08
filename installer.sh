@@ -13,7 +13,6 @@ lier() {  # $1 source dans le dépôt, $2 destination
 lier basti-shell                    ~/.config/quickshell/basti-shell
 lier ui/bin/ui                      ~/.local/bin/ui
 lier ui/bin/ui-picker               ~/.local/bin/ui-picker
-lier ui/bin/ui-caelestia            ~/.local/bin/ui-caelestia
 lier ui/man/ui.1                    ~/.local/share/man/man1/ui.1
 for f in "$R"/ui/styles/*; do lier "ui/styles/$(basename "$f")" ~/.local/share/ui-styles/"$(basename "$f")"; done
 # Unités systemd copiées (jamais en lien symbolique : `systemctl disable` supprimerait le lien)
