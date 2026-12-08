@@ -115,6 +115,47 @@ Rectangle {
             Bouton { texte: "Changer d'image…"; onClic: panneau.choisirImage() }
         }
 
+        // --- Windows 11 ---
+        ColumnLayout {
+            visible: panneau.style === "windows"
+            spacing: 10
+            Layout.fillWidth: true
+
+            Titre { text: "Couleur d'accent" }
+            Flow {
+                Layout.fillWidth: true
+                spacing: 10
+                Repeater {
+                    model: ["#0078d4"].concat(panneau.accents)
+                    Rectangle {
+                        required property string modelData
+                        width: 30; height: 30; radius: 15
+                        color: modelData
+                        border.width: (panneau.valeurs.accent ?? "").toLowerCase() === modelData ? 3 : 0
+                        border.color: "white"
+                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: panneau.regler("accent", parent.modelData) }
+                    }
+                }
+            }
+
+            Titre { text: "Fond d'écran"; Layout.topMargin: 6 }
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.preferredHeight: width / 1.6
+                radius: 10
+                clip: true
+                color: "#20ffffff"
+                Image {
+                    anchors.fill: parent
+                    source: panneau.valeurs.fond ? "file://" + panneau.valeurs.fond : ""
+                    fillMode: Image.PreserveAspectCrop
+                    sourceSize.width: 400
+                    asynchronous: true
+                }
+            }
+            Bouton { texte: "Changer d'image…"; onClic: panneau.choisirImage() }
+        }
+
         // --- basti-shell : tout se règle dans sa fenêtre Personnaliser ---
         ColumnLayout {
             visible: panneau.style === "bastishell"
@@ -133,7 +174,7 @@ Rectangle {
         }
 
         Text {
-            visible: panneau.style !== "fedora" && panneau.style !== "bastishell"
+            visible: !["fedora", "bastishell", "windows"].includes(panneau.style)
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
             color: "#d0ffffff"

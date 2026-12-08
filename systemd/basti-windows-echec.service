@@ -1,0 +1,8 @@
+[Unit]
+Description=Le shell Windows est tombé : relance plasmashell en secours et prévient
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/touch %t/basti-windows-secours
+ExecStart=/usr/bin/systemctl --user start plasma-plasmashell.service
+ExecStart=-/usr/bin/notify-send -u critical -a "Style du bureau" -i dialog-error "Le shell Windows s'est arrêté" "Plasma a pris le relais. Voir : journalctl --user -u basti-windows. Relancer : ui windows"

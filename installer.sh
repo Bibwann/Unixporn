@@ -11,6 +11,8 @@ lier() {  # $1 source dans le dépôt, $2 destination
 }
 
 lier basti-shell                    ~/.config/quickshell/basti-shell
+lier windows                        ~/.config/quickshell/basti-windows
+lier windows/kde/Windows11Sombre.colors ~/.local/share/color-schemes/Windows11Sombre.colors
 lier ui/bin/ui                      ~/.local/bin/ui
 lier ui/menu                        ~/.local/share/ui/menu
 lier ui/man/ui.1                    ~/.local/share/man/man1/ui.1
@@ -24,6 +26,9 @@ copier_unite() {
 copier_unite systemd/basti-shell.service    ~/.config/systemd/user/basti-shell.service
 copier_unite systemd/basti-shell-echec.service ~/.config/systemd/user/basti-shell-echec.service
 copier_unite systemd/plasma-plasmashell.service.d/basti-shell.conf ~/.config/systemd/user/plasma-plasmashell.service.d/basti-shell.conf
+copier_unite systemd/basti-windows.service ~/.config/systemd/user/basti-windows.service
+copier_unite systemd/basti-windows-echec.service ~/.config/systemd/user/basti-windows-echec.service
+copier_unite systemd/plasma-plasmashell.service.d/basti-windows.conf ~/.config/systemd/user/plasma-plasmashell.service.d/basti-windows.conf
 
 # .desktop : pas de variables dans Exec, on remplace @HOME@ à la copie
 copier() { mkdir -p "$(dirname "$2")"; sed "s#@HOME@#$HOME#g" "$R/$1" > "$2"; }
@@ -56,3 +61,4 @@ ln -sfn "$R/verrou/fr.basti.videofond" ~/.local/share/plasma/wallpapers/fr.basti
 
 systemctl --user daemon-reload
 echo "Installé. Appliquer le style : ui basti-shell"
+echo "Style Windows : polices et fonds à copier depuis un disque Windows à soi avec windows/installer-ressources.sh"

@@ -31,7 +31,7 @@ Rectangle {
         anchors.horizontalCenter: parent.horizontalCenter
         width: parent.width - 8
         horizontalAlignment: Text.AlignHCenter
-        text: tuile.entree?.name ?? ""
+        text: Noms.nom(tuile.entree)
         color: Theme.texte
         font.family: Theme.police
         font.pixelSize: 12

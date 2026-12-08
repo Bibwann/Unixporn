@@ -10,7 +10,7 @@ Singleton {
 
     property var valeurs: ({})
 
-    readonly property var epingles: (valeurs.epingles || "org.kde.dolphin,brave-origin,org.kde.konsole,systemsettings,org.kde.discover")
+    readonly property var epingles: (valeurs.epingles || "org.kde.dolphin,brave-origin,fr.bastien.BastiTerm,org.kde.discover")
         .split(",").filter(e => e !== "")
 
     function valeur(cle) {

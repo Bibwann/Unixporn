@@ -18,11 +18,11 @@ Scope {
 
     readonly property var applis: {
         const liste = [...DesktopEntries.applications.values].filter(e => !e.noDisplay);
-        liste.sort((a, b) => a.name.localeCompare(b.name, "fr", { sensitivity: "base" }));
+        liste.sort((a, b) => Noms.nom(a).localeCompare(Noms.nom(b), "fr", { sensitivity: "base" }));
         return liste;
     }
     readonly property var epingles: {
-        const ids = (Reglages.valeur("demarrer") || "org.kde.dolphin,brave-origin,org.kde.konsole,systemsettings,org.kde.discover,org.kde.kate,org.kde.okular,org.kde.gwenview,org.kde.spectacle,org.kde.kcalc,org.kde.elisa,org.kde.dragonplayer").split(",");
+        const ids = (Reglages.valeur("demarrer") || "org.kde.dolphin,brave-origin,fr.bastien.BastiTerm,systemsettings,org.kde.discover,org.kde.kate,org.kde.okular,org.kde.gwenview,org.kde.spectacle,org.kde.kcalc,org.kde.elisa,org.kde.dragonplayer").split(",");
         const choisis = ids.map(id => DesktopEntries.byId(id)).filter(e => e);
         // complète jusqu'à 18 tuiles avec les autres applis, comme la grille d'un Windows neuf
         for (const e of applis) {
@@ -39,7 +39,7 @@ Scope {
             return [];
         const debut = [], dedans = [];
         for (const e of applis) {
-            const n = e.name.toLowerCase();
+            const n = Noms.nom(e).toLowerCase();
             if (n.startsWith(q)) debut.push(e);
             else if (n.includes(q) || (e.genericName ?? "").toLowerCase().includes(q) || e.keywords.some(k => k.toLowerCase().includes(q))) dedans.push(e);
         }
@@ -50,7 +50,7 @@ Scope {
         const lignes = [];
         let lettre = "";
         for (const e of applis) {
-            const l = e.name.charAt(0).toUpperCase();
+            const l = Noms.nom(e).charAt(0).toUpperCase();
             const titre = /[A-ZÀ-Ý]/.test(l) ? l : "#";
             if (titre !== lettre) {
                 lettre = titre;

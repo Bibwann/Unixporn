@@ -76,12 +76,13 @@ ShellRoot {
 
     Process {
         id: selecteur
+        property string style: ""
         command: ["kdialog", "--title", "Fond d'écran", "--getopenfilename",
             Quickshell.env("HOME") + "/Pictures", "Images (*.png *.jpg *.jpeg *.webp *.avif)"]
         stdout: StdioCollector {
             onStreamFinished: {
                 const chemin = text.trim();
-                if (chemin) menu.regler("fedora", "fond", chemin);
+                if (chemin) menu.regler(selecteur.style, "fond", chemin);
             }
         }
         onExited: fenetre.visible = true
@@ -195,6 +196,7 @@ ShellRoot {
                     onRegler: (cle, valeur) => menu.regler(style, cle, valeur)
                     onChoisirImage: {
                         fenetre.visible = false;   // le menu couvre tout : le sélecteur passerait dessous
+                        selecteur.style = style;
                         selecteur.running = true;
                     }
                     onPersonnaliser: {

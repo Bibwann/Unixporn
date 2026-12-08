@@ -1,0 +1,18 @@
+[Unit]
+Description=Style Windows 11 (shell Quickshell maison par-dessus KWin)
+PartOf=graphical-session.target
+After=plasma-workspace.target plasma-kwin_wayland.service
+StartLimitIntervalSec=60
+StartLimitBurst=5
+OnFailure=basti-windows-echec.service
+
+[Service]
+Environment=QSG_RENDER_LOOP=basic
+Environment=MALLOC_ARENA_MAX=2
+ExecStartPre=/usr/bin/rm -f %t/basti-windows-secours
+ExecStart=/usr/bin/qs -p %h/.config/quickshell/basti-windows
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=plasma-workspace.target

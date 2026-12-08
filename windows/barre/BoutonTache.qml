@@ -82,7 +82,7 @@ BoutonBarre {
             Text {
                 id: nom
                 anchors.centerIn: parent
-                text: bouton.active?.titre || bouton.tache.entree?.name || bouton.tache.id
+                text: bouton.active?.titre || (bouton.tache.entree ? Noms.nom(bouton.tache.entree) : bouton.tache.id)
                 color: Theme.texte
                 font.family: Theme.police
                 font.pixelSize: 12

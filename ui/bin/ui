@@ -276,6 +276,13 @@ declare -A EFFETS_BASTISHELL=(   # basti-shell : animations Kinetic (ressorts), 
     [blur]=off [better_blur_dx]=on [kwin4_effect_shapecorners]=on
     [glide]=off [wobblywindows]=off [cube]=off [diminactive]=off
 )
+declare -A EFFETS_WINDOWS=(   # Windows 11 : ouverture en zoom, réduction vers la barre, coins de 8 px
+    [scale]=on [squash]=on [maximize]=on [fadingpopups]=on [slidingpopups]=off [sheet]=off [dialogparent]=on
+    [fullscreen]=on [slide]=on [windowaperture]=off [startupfeedback]=on [magiclamp]=off
+    [kinetic_scale]=off [kinetic_squash]=off [kinetic_maximize]=off [kinetic_fadingpopups]=off
+    [blur]=off [better_blur_dx]=on [kwin4_effect_shapecorners]=on
+    [glide]=off [wobblywindows]=off [cube]=off [diminactive]=off
+)
 declare -A EFFETS_FEDORA=(   # défauts de Plasma
     [magiclamp]=off [squash]=on [scale]=on [sheet]=off [dialogparent]=on [maximize]=on
     [fullscreen]=on [slide]=on [windowaperture]=off [fadingpopups]=on [slidingpopups]=on
@@ -286,7 +293,7 @@ declare -A EFFETS_FEDORA=(   # défauts de Plasma
     [kwin4_effect_shapecorners]=on   # coins arrondis (rayon 12, ombre légère)
 )
 
-effets() {  # $1 fedora | bastishell
+effets() {  # $1 fedora | bastishell | windows
     local flou=(kwriteconfig6 --file kwinrc --group Effect-better-blur-dx --key)
     local coins=(kwriteconfig6 --file kwinrc --group Round-Corners --key)
     local altTab=(kwriteconfig6 --file kwinrc --group TabBox --key LayoutName)
@@ -310,6 +317,22 @@ effets() {  # $1 fedora | bastishell
             "${coins[@]}" DisableRoundMaximize true
             "${coins[@]}" DisableOutlineMaximize true
             "${altTab[@]}" --delete
+            "${krunner[@]}" true
+            "${vitesse[@]}" --delete
+            ;;
+        windows)
+            "${flou[@]}" BlurStrength 10
+            "${flou[@]}" Saturation 150
+            "${flou[@]}" CornerRadius 8
+            "${flou[@]}" RefractionStrength 0
+            "${flou[@]}" BlurDocks true
+            "${coins[@]}" Size 8
+            "${coins[@]}" InactiveCornerRadius 8
+            "${coins[@]}" UseSquircleShape false
+            "${coins[@]}" ShadowSize 40
+            "${coins[@]}" DisableRoundMaximize true      # Windows ne garde pas de coins aux fenêtres agrandies
+            "${coins[@]}" DisableOutlineMaximize true
+            "${altTab[@]}" thumbnail_grid               # Alt+Tab en grille de miniatures
             "${krunner[@]}" true
             "${vitesse[@]}" --delete
             ;;
@@ -438,6 +461,29 @@ apparence_fedora() {  # thème clair ou sombre, accent et fond choisis dans le m
     esac
 }
 
+style_windows() {   # shell maison Quickshell façon Windows 11 (barre des tâches, Démarrer, notifications)
+    local donnees=~/.local/share/basti-windows fond
+    fond=$(reglage windows fond)
+    [[ -f $fond ]] || fond=$donnees/fond.jpg
+    [[ -f $fond ]] || fond=$FOND
+    theme_global org.kde.breezedark.desktop windows
+    apparence Windows11Sombre breeze-dark breeze_cursors "$fond"
+    plasma-apply-colorscheme -a "$(reglage windows accent)" Windows11Sombre >/dev/null 2>&1 || true
+    style_qt Breeze
+    fenetres org.kde.breeze Breeze "" IAX None
+    gtk Breeze
+    if fc-list -q "Segoe UI Variable"; then police "Segoe UI Variable"; else police ""; fi
+    sons ""
+    terminal ""
+    notifications BottomRight
+    raccourcis windows
+    effets windows
+    kwriteconfig6 --file kwinrc --group Effect-better-blur-dx --key WindowClasses quickshell
+    kwriteconfig6 --file kwinrc --group Effect-better-blur-dx --key BlurMatching false
+    busctl --user call org.kde.KWin /Effects org.kde.kwin.Effects reconfigureEffect s better_blur_dx >/dev/null 2>&1 || true
+    demarrer_shell windows
+}
+
 style_fedora() {
     if [[ $(reglage fedora theme) == clair ]]; then
         theme_global org.kde.breeze.desktop fedora
@@ -463,6 +509,8 @@ declare -A DEFAUTS=(   # style.clé → valeur par défaut ; seules ces clés ex
     [fedora.theme]=sombre        # sombre | clair
     [fedora.accent]=defaut       # defaut (bleu Breeze) | fond (tiré du fond d'écran) | #rrggbb
     [fedora.fond]=$FOND          # chemin d'une image
+    [windows.accent]="#0078d4"   # #rrggbb
+    [windows.fond]=~/.local/share/basti-windows/fond.jpg
 )
 
 reglage() {  # $1 style, $2 clé : valeur enregistrée, sinon valeur par défaut
@@ -489,7 +537,7 @@ regler() {  # $1 style, $2 clé, $3 valeur : vérifie, enregistre, et applique t
     [[ $valeur != *$'\n'* ]] || { echo "Valeur sur plusieurs lignes refusée" >&2; return 1; }
     case $cle in
         theme)  [[ $valeur == sombre || $valeur == clair ]] ;;
-        accent) [[ $valeur == defaut || $valeur == fond || $valeur =~ ^#[0-9a-fA-F]{6}$ ]] ;;
+        accent) [[ ($style == fedora && ($valeur == defaut || $valeur == fond)) || $valeur =~ ^#[0-9a-fA-F]{6}$ ]] ;;
         fond)   [[ -f $valeur && -r $valeur ]] ;;
     esac || { echo "Valeur refusée pour $cle : $valeur" >&2; return 1; }
     mkdir -p -m 700 "$REGLAGES"
@@ -499,6 +547,8 @@ regler() {  # $1 style, $2 clé, $3 valeur : vérifie, enregistre, et applique t
     mv "$tmp" "$fichier"
     if [[ $(cat "$ETAT" 2>/dev/null) == "$style" ]]; then
         case $style in
+            windows) [[ $cle == accent ]] && plasma-apply-colorscheme -a "$valeur" Windows11Sombre >/dev/null 2>&1
+                     [[ $cle == fond ]] && apparence Windows11Sombre breeze-dark breeze_cursors "$valeur" ;;
             fedora) [[ $cle == theme ]] && theme_global "$([[ $valeur == clair ]] && echo org.kde.breeze.desktop || echo org.kde.breezedark.desktop)" fedora
                     apparence_fedora ;;
         esac
@@ -515,6 +565,7 @@ verrouillage() {  # retire la surcouche d'écran de verrouillage (lien) laissée
 STYLES_LISTE=(   # nom|alias|description
     "bastishell|basti-shell, basti|Shell maison écrit avec Quickshell, aux couleurs du fond d'écran"
     "fedora|kde, breeze|Plasma tel que Fedora le livre, Breeze clair ou sombre"
+    "windows|win, windows11|Windows 11 : barre des tâches centrée, menu Démarrer, Segoe UI"
 )
 
 usage() {
@@ -528,7 +579,7 @@ Usage : ui <style>     applique un style complet (thème, icônes, barres, effet
         ui perso       personnaliser basti-shell (couleurs, barre, bordures, animations)
         ui retour      revient au style précédent
         ui help        cette aide        (plus de détails : man ui)
-Styles : basti-shell, fedora
+Styles : basti-shell, fedora, windows
 EOT
 }
 
@@ -556,6 +607,7 @@ esac
 case $style in   # noms courts → nom du style
     basti-shell|bastishell|basti) style=bastishell ;;
     fedora|kde|breeze)  style=fedora ;;
+    windows|win|windows11) style=windows ;;
     personnaliser|perso)
         pid=$(systemctl --user show -p MainPID --value basti-shell.service)
         if [[ ${pid:-0} == 0 ]]; then

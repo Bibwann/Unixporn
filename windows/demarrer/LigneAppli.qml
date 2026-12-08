@@ -25,7 +25,7 @@ Rectangle {
     Column {
         x: 48
         anchors.verticalCenter: parent.verticalCenter
-        Text { text: ligne.entree?.name ?? ""; color: Theme.texte; font.family: Theme.police; font.pixelSize: 14 }
+        Text { text: Noms.nom(ligne.entree); color: Theme.texte; font.family: Theme.police; font.pixelSize: 14 }
         Text { visible: ligne.enAvant; text: "Application"; color: Theme.texteSecondaire; font.family: Theme.police; font.pixelSize: 12 }
     }
     MouseArea {
