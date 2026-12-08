@@ -13,6 +13,7 @@ lier() {  # $1 source dans le dépôt, $2 destination
 lier basti-shell                    ~/.config/quickshell/basti-shell
 lier windows                        ~/.config/quickshell/basti-windows
 lier windows/kde/Windows11Sombre.colors ~/.local/share/color-schemes/Windows11Sombre.colors
+python3 -I "$R/windows/kde/aurorae/generer.py" ~/.local/share/aurorae/themes/Windows11 >/dev/null   # barre de titre Windows 11
 lier ui/bin/ui                      ~/.local/bin/ui
 lier ui/menu                        ~/.local/share/ui/menu
 lier ui/man/ui.1                    ~/.local/share/man/man1/ui.1

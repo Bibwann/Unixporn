@@ -3,7 +3,7 @@
 # Coupé au bout de N+25 s : des services D-Bus lancés à la demande peuvent garder dbus-run-session ouvert.
 # Rien ne touche la session : D-Bus à part (le pont du shell testé ne croise pas celui de basti-shell),
 # configuration de KWin dans un dossier jetable (sinon il réécrit ~/.config/kwinrc et kwinoutputconfig.json).
-# Usage : tools/kwin-isole.sh <nom> <secondes> <commande…>   → $XDG_RUNTIME_DIR/basti-captures/<nom>-p.png
+# Usage : [KWIN_ISOLE_RC=kwinrc] tools/kwin-isole.sh <nom> <secondes> <commande…>   → $XDG_RUNTIME_DIR/basti-captures/<nom>-p.png
 set -u
 nom=$1; attente=$2; shift 2
 [[ $nom =~ ^[A-Za-z0-9._-]+$ ]] || { echo "nom invalide" >&2; exit 2; }
@@ -12,6 +12,7 @@ exec timeout -k 2 $((attente + 25)) dbus-run-session -- bash -c '
     nom=$1; attente=$2; D=$3; shift 3
     export XDG_SESSION_TYPE=wayland QT_QPA_PLATFORM=wayland KDE_FULL_SESSION=true XDG_CURRENT_DESKTOP=KDE
     conf=$(mktemp -d -p "$XDG_RUNTIME_DIR")
+    [[ -n ${KWIN_ISOLE_RC:-} ]] && cp "$KWIN_ISOLE_RC" "$conf/kwinrc"   # réglages de KWin à essayer (décoration…)
     XDG_CONFIG_HOME=$conf kwin_wayland --virtual --width 1600 --height 1000 --scale 1 --socket wayland-isole \
         --no-lockscreen --no-global-shortcuts > "$D/$nom-kwin.log" 2>&1 &
     kw=$!

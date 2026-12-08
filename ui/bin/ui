@@ -482,7 +482,11 @@ style_windows() {   # shell maison Quickshell façon Windows 11 (barre des tâch
     apparence Windows11Sombre "$(icones_windows)" breeze_cursors "$fond"
     plasma-apply-colorscheme -a "$(reglage windows accent)" Windows11Sombre >/dev/null 2>&1 || true
     style_qt Breeze
-    fenetres org.kde.breeze Breeze "" IAX None
+    if [[ -f ~/.local/share/aurorae/themes/Windows11/Windows11rc ]]; then   # barre de titre de Windows 11
+        fenetres org.kde.kwin.aurorae __aurorae__svg__Windows11 _M IAX None
+    else
+        fenetres org.kde.breeze Breeze "" IAX None
+    fi
     gtk Breeze
     if fc-list -q "Segoe UI Variable"; then police "Segoe UI Variable"; else police ""; fi
     sons ""
