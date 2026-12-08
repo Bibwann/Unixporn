@@ -200,7 +200,13 @@ PanelWindow {
         spacing: 2
 
         BoutonBarre {
+            id: fleche
             largeur: 26
+            enfonce: Panneaux.ouvert === "icones"
+            onClic: {
+                icones.centreX = fleche.mapToItem(null, fleche.width / 2, 0).x;
+                Panneaux.basculer("icones");
+            }
             Glyphe { anchors.centerIn: parent; code: ""; repli: "go-up"; taille: 12 }
         }
 
@@ -248,6 +254,8 @@ PanelWindow {
             }
         }
     }
+
+    IconesCachees { id: icones }
 
     // « Afficher le bureau » : la fine bande tout à droite
     MouseArea {
