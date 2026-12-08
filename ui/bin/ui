@@ -402,6 +402,13 @@ style_bastishell() {   # shell maison Quickshell (barre, lanceur, tableau de bor
 # plasmashell ne démarre pas tant que l'une d'elles l'est (conditions dans plasma-plasmashell.service.d/).
 declare -A UNITE_SHELL=([bastishell]=basti-shell.service [windows]=basti-windows.service)
 
+lancer_plasmashell() {
+    # plusieurs changements de style rapprochés dépassent la limite de démarrages de systemd (5 en 10 s) :
+    # l'unité passe en « failed » et refuse de redémarrer, le bureau resterait vide. On efface ce compteur.
+    systemctl --user reset-failed plasma-plasmashell.service 2>/dev/null || true
+    systemctl --user start plasma-plasmashell.service || true
+}
+
 demarrer_shell() {  # $1 style : arrête plasmashell et lance l'unité du shell ; en cas d'échec, Plasma reprend la main
     local unite=${UNITE_SHELL[$1]}
     if ! systemctl --user cat "$unite" >/dev/null 2>&1; then
@@ -414,7 +421,7 @@ demarrer_shell() {  # $1 style : arrête plasmashell et lance l'unité du shell 
         echo "Échec au démarrage de $unite : relance de plasmashell." >&2
         echo fedora > "$ETAT"
         systemctl --user disable "$unite" >/dev/null 2>&1 || true   # activée, elle empêcherait plasmashell de démarrer
-        systemctl --user start plasma-plasmashell.service || true
+        lancer_plasmashell
         exit 1
     fi
     sleep 0.6
@@ -432,7 +439,7 @@ arreter_shells() {  # $1 style visé : arrête les shells maison des autres styl
     done
     # plasmashell doit tourner aussi quand aucun shell n'était actif (bureau déjà vide) : les dispositions passent par lui
     if ((arrete)) || ! busctl --user status org.kde.plasmashell >/dev/null 2>&1; then
-        systemctl --user start plasma-plasmashell.service || true
+        lancer_plasmashell
         for _ in $(seq 1 40); do
             busctl --user status org.kde.plasmashell >/dev/null 2>&1 && break
             sleep 0.25
