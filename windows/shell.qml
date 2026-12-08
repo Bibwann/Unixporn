@@ -39,4 +39,5 @@ ShellRoot {
     MenuDemarrer {}
     ParametresRapides {}
     Toasts {}
+    CentreNotifications {}
 }
