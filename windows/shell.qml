@@ -1,0 +1,40 @@
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import qs.services
+import qs.barre
+import qs.demarrer
+import qs.notifications
+import qs.bureau
+
+// Style Windows 11 du bureau : shell Quickshell par-dessus KWin, lancé par basti-windows.service (`ui windows`).
+ShellRoot {
+    Connections {
+        target: Kwin
+        function onBasculer(panneau) {
+            const nom = { lanceur: "demarrer", tableau: "rapides", reglages: "notifications" }[panneau];
+            if (nom)
+                Panneaux.basculer(nom);
+        }
+    }
+
+    // qs ipc call panneaux basculer demarrer (tests, et `ui` pour ouvrir un panneau)
+    IpcHandler {
+        target: "panneaux"
+        function basculer(nom: string): void {
+            Panneaux.basculer(nom);
+        }
+    }
+
+    Variants {
+        model: Quickshell.screens
+        Fond {}
+    }
+    Variants {
+        model: Quickshell.screens
+        BarreDesTaches {}
+    }
+
+    MenuDemarrer {}
+    Toasts {}
+}
