@@ -24,16 +24,18 @@ Item {
         "systemsettings": "Paramètres", "org.kde.discover": "Microsoft Store", "org.kde.kcalc": "Calculatrice", "org.kde.spectacle": "Outil Capture d'écran",
         "org.kde.kate": "Bloc-notes", "org.kde.gwenview": "Photos", "org.kde.elisa": "Lecteur multimédia", "org.kde.okular": "Lecteur PDF", "org.kde.ark": "Archives" })
     function nom(e) { return e ? (noms[e.id] ?? e.name) : ""; }
-    readonly property var barreIds: ["org.kde.dolphin", "brave-origin", "fr.bastien.BastiTerm", "org.kde.discover"]
-    readonly property var epingles: {
-        const ids = ["org.kde.dolphin", "brave-origin", "fr.bastien.BastiTerm", "systemsettings", "org.kde.discover", "org.kde.kate",
-            "org.kde.okular", "org.kde.gwenview", "org.kde.spectacle", "org.kde.kcalc", "org.kde.elisa", "org.kde.ark"];
-        return ids.map(id => DesktopEntries.byId(id)).filter(e => e).slice(0, 12);
-    }
+    // applis fictives (icônes génériques du thème), pas celles de l'utilisateur
+    readonly property var catalogue: [["org.kde.dolphin", "Explorateur de fichiers", "system-file-manager"], ["navigateur", "Navigateur", "internet-web-browser"],
+        ["org.kde.konsole", "Terminal", "utilities-terminal"], ["systemsettings", "Paramètres", "preferences-system"], ["org.kde.discover", "Microsoft Store", "system-software-install"],
+        ["org.kde.kate", "Bloc-notes", "accessories-text-editor"], ["org.kde.okular", "Lecteur PDF", "application-pdf"], ["org.kde.gwenview", "Photos", "image-x-generic"],
+        ["org.kde.spectacle", "Outil Capture d'écran", "applets-screenshooter"], ["org.kde.kcalc", "Calculatrice", "accessories-calculator"],
+        ["org.kde.elisa", "Lecteur multimédia", "multimedia-audio-player"], ["org.kde.ark", "Archives", "package-x-generic"]].map(c => ({ id: c[0], name: c[1], icon: c[2] }))
+    readonly property var barreIds: ["system-file-manager", "internet-web-browser", "utilities-terminal", "system-software-install"]
+    readonly property var epingles: catalogue
     readonly property var resultats: {
         const q = tape.toLowerCase();
         if (!q) return [];
-        return [...DesktopEntries.applications.values].filter(e => !e.noDisplay && nom(e).toLowerCase().includes(q))
+        return catalogue.filter(e => nom(e).toLowerCase().includes(q))
             .sort((a, b) => (nom(b).toLowerCase().startsWith(q) ? 1 : 0) - (nom(a).toLowerCase().startsWith(q) ? 1 : 0)).slice(0, 5);
     }
 
@@ -160,13 +162,7 @@ Item {
         }
     }
 
-    Process {
-        id: utilisateur
-        property string nom: Quickshell.env("USER")
-        running: true
-        command: ["getent", "passwd", Quickshell.env("USER")]
-        stdout: StdioCollector { onStreamFinished: { const n = text.split(":")[4]?.split(",")[0]; if (n) utilisateur.nom = n; } }
-    }
+    QtObject { id: utilisateur; readonly property string nom: "Utilisateur" }
 
     // toast en bas à droite
     Rectangle {
@@ -179,7 +175,7 @@ Item {
         visible: bureau.toast > 0.01
         Row {
             x: 16 * bureau.k; y: 14 * bureau.k; spacing: 8 * bureau.k
-            Image { width: 16 * bureau.k; height: width; sourceSize: Qt.size(32, 32); source: Quickshell.iconPath("org.kde.spectacle", true) }
+            Image { width: 16 * bureau.k; height: width; sourceSize: Qt.size(32, 32); source: Quickshell.iconPath("applets-screenshooter", "camera-photo") }
             Text { text: "Outil Capture d'écran"; color: "#c5ffffff"; font.family: bureau.police; font.pixelSize: 12 * bureau.k }
         }
         Column {
@@ -252,7 +248,7 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     readonly property bool active: index === 0 && bureau.explorateur > 0.5
                     Rectangle { anchors.fill: parent; radius: 4; color: tache.active ? "#0fffffff" : "transparent" }
-                    Image { anchors.centerIn: parent; width: 24 * bureau.k; height: width; sourceSize: Qt.size(48, 48); source: Quickshell.iconPath(DesktopEntries.byId(tache.modelData)?.icon ?? tache.modelData, true) }
+                    Image { anchors.centerIn: parent; width: 24 * bureau.k; height: width; sourceSize: Qt.size(48, 48); source: Quickshell.iconPath(tache.modelData, true) }
                     Rectangle {
                         visible: tache.index === 0 && bureau.explorateur > 0.01
                         anchors.bottom: parent.bottom; anchors.bottomMargin: 1

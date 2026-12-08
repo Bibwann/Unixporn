@@ -3,11 +3,10 @@ import QtMultimedia
 import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Pipewire
-import Quickshell.Services.SystemTray
 import Quickshell.Services.UPower
 
-// Aperçu de basti-shell tiré de ses vrais réglages et fichiers (lus, jamais écrits) : fond vidéo, barre,
-// applis épinglées, palette, zone de notification, icônes du bureau à leur place, bulles, languettes.
+// Aperçu de basti-shell : son style réel (palette, fond, barre, police) sur un bureau fictif,
+// sans les applis ni les fichiers de l'utilisateur.
 // Démo : Meta ouvre le lanceur, « term » + Entrée lance basti-term, clic sur l'heure = tableau de bord,
 // languette Bureau = fenêtres réduites.
 Item {
@@ -19,12 +18,19 @@ Item {
 
     property var r: ({})              // ~/.config/basti-shell/reglages.json
     property var p: ({})              // palette matugen
-    property var icones: []           // éléments du bureau (lister-bureau.py)
-    property var positions: ({})
-    property var bulles: ({})
+    // bureau fictif : [nom, icône (« folder » = symbole du shell), colonne, ligne] ; colonne négative = depuis la droite
+    readonly property var icones: [["Documents", "folder", -1, 0], ["Images", "folder", -1, 1], ["Musique", "folder", -1, 2],
+        ["Projets", "folder", -2, 0], ["notes.txt", "text-plain", -2, 1]]
+    readonly property var epingles: ["system-file-manager", "internet-web-browser", "utilities-terminal", "multimedia-audio-player", "accessories-text-editor"]
+    readonly property var catalogue: [["Calculatrice", "Faire des calculs", "accessories-calculator"],
+        ["Éditeur de texte", "Écrire et modifier du texte", "accessories-text-editor"],
+        ["Fichiers", "Parcourir les fichiers", "system-file-manager"],
+        ["Musique", "Écouter sa musique", "multimedia-audio-player"],
+        ["Navigateur", "Naviguer sur le Web", "internet-web-browser"],
+        ["Paramètres", "Configurer le système", "preferences-system"],
+        ["Terminal", "Terminal GTK4/VTE4 natif en Rust", "utilities-terminal"]]
     property string video: ""
     readonly property string home: Quickshell.env("HOME")
-    readonly property string dossierShell: home + "/.config/quickshell/basti-shell"
     readonly property string workshop: home + "/.local/share/Steam/steamapps/workshop/content/431960/"
     readonly property string idVideo: (r.fond?.secteur ?? "").startsWith("video:") ? r.fond.secteur.slice(6) : ""
 
@@ -33,7 +39,6 @@ Item {
     readonly property real k: 1600 / largeurEcran
     readonly property real hBarre: (r.barre?.hauteur ?? 40) * k
     readonly property bool enBas: r.barre?.position === "bas"
-    readonly property var epingles: r.barre?.epingles ?? []
     readonly property string police: r.police?.texte ?? "Rubik"
     readonly property int tailleIcone: r.fond?.tailleIcones ?? 44
 
@@ -64,30 +69,10 @@ Item {
         path: bureau.home + "/.local/state/basti-shell/couleurs.json"
         onLoaded: { try { bureau.p = JSON.parse(text()); } catch (e) {} }
     }
-    FileView {
-        path: bureau.home + "/.local/state/basti-shell/bureau-positions.json"
-        onLoaded: {
-            try {
-                const d = JSON.parse(text());
-                bureau.positions = d[Quickshell.screens[0]?.name ?? ""] ?? Object.values(d)[0] ?? {};
-            } catch (e) {}
-        }
-    }
-    FileView {
-        path: bureau.home + "/.local/state/basti-shell/bulles.json"
-        onLoaded: { try { bureau.bulles = JSON.parse(text()).bulles ?? {}; } catch (e) {} }
-    }
     FileView {   // nom du fichier vidéo dans le projet Wallpaper Engine
         path: bureau.idVideo ? bureau.workshop + bureau.idVideo + "/project.json" : ""
         onLoaded: {
             try { bureau.video = bureau.workshop + bureau.idVideo + "/" + JSON.parse(text()).file; } catch (e) {}
-        }
-    }
-    Process {   // même liste que le bureau de basti-shell (script en lecture seule)
-        running: true
-        command: ["python3", "-I", bureau.dossierShell + "/bridge/lister-bureau.py", bureau.r.fond?.triBureau ?? "type", bureau.home + "/Desktop"]
-        stdout: StdioCollector {
-            onStreamFinished: { try { bureau.icones = JSON.parse(text); } catch (e) {} }
         }
     }
 
@@ -108,7 +93,7 @@ Item {
             if ((e.comment ?? "").toLowerCase().includes(q)) return 4;
             return -1;
         };
-        return [...DesktopEntries.applications.values].filter(e => !e.noDisplay)
+        return catalogue.map(c => ({ name: c[0], comment: c[1], icon: c[2], genericName: "", keywords: [] }))
             .map(e => ({ e: e, s: score(e) })).filter(r => r.s >= 0)
             .sort((a, b) => a.s - b.s || a.e.name.toLowerCase().localeCompare(b.e.name.toLowerCase()))
             .map(r => r.e).slice(0, 7);
@@ -153,13 +138,11 @@ Item {
             model: bureau.icones
             Item {
                 required property var modelData
-                readonly property var place: bureau.positions[modelData.fichier]
-                visible: place !== undefined
-                x: (place?.[0] ?? 0) * grille.pasL
-                y: (place?.[1] ?? 0) * grille.pasH
+                x: (modelData[2] < 0 ? grille.colonnes + modelData[2] : modelData[2]) * grille.pasL
+                y: modelData[3] * grille.pasH
                 width: grille.pasL
                 height: grille.pasH
-                readonly property bool dossierDuShell: modelData.estDossier && modelData.icone === "folder"
+                readonly property bool dossierDuShell: modelData[1] === "folder"
 
                 Text {
                     visible: parent.dossierDuShell
@@ -177,14 +160,13 @@ Item {
                     width: bureau.tailleIcone * bureau.k; height: width
                     sourceSize: Qt.size(88, 88)
                     fillMode: Image.PreserveAspectFit
-                    source: parent.modelData.icone.startsWith("/") ? "file://" + parent.modelData.icone
-                        : Quickshell.iconPath(parent.modelData.icone, "application-x-executable")
+                    source: Quickshell.iconPath(parent.modelData[1], "text-plain")
                 }
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
                     y: (bureau.tailleIcone + 13) * bureau.k
                     width: parent.width - 8 * bureau.k
-                    text: parent.modelData.nom
+                    text: parent.modelData[0]
                     color: "white"
                     style: Text.Raised
                     styleColor: "#cc000000"
@@ -201,25 +183,11 @@ Item {
         }
     }
 
-    // --- bulles posées (bulles.json) : pastille ronde de l'appli ---
-    Repeater {
-        model: Object.keys(bureau.bulles)
-        Rectangle {
-            required property string modelData
-            readonly property var b: bureau.bulles[modelData]
-            x: (b?.x ?? 0) * bureau.k; y: (b?.y ?? 0) * bureau.k
-            width: (b?.taille ?? 64) * bureau.k; height: width; radius: width / 2
-            color: bureau.conteneurHaut
-            border.color: bureau.primaire
-            Image { anchors.centerIn: parent; width: parent.width * 0.55; height: width; source: Quickshell.iconPath(parent.modelData, true) }
-        }
-    }
-
     // --- fenêtre basti-term ---
     FausseFenetre {
         id: terminal
         x: 420; y: 150; width: 820; height: 520
-        titre: "basti-term"
+        titre: "Terminal"
         terminal: true
         boutons: bureau.r.fenetres?.styleBoutons === "pastilles" ? "gauche" : "droite"
         rayon: 12
@@ -272,15 +240,14 @@ Item {
                 Item {
                     required property string modelData
                     width: 30 * bureau.k; height: bureau.hBarre
-                    readonly property var entree: DesktopEntries.byId(modelData)
                     Image {
                         anchors.centerIn: parent
                         width: 24 * bureau.k; height: width
                         sourceSize: Qt.size(48, 48)
-                        source: Quickshell.iconPath(parent.entree?.icon ?? modelData, true)
+                        source: Quickshell.iconPath(parent.modelData, true)
                     }
                     Rectangle {
-                        visible: /term/i.test(modelData) && bureau.fenetre > 0.5
+                        visible: modelData === "utilities-terminal" && bureau.fenetre > 0.5
                         anchors.horizontalCenter: parent.horizontalCenter
                         anchors.bottom: parent.bottom
                         anchors.bottomMargin: 2 * bureau.k
@@ -317,14 +284,8 @@ Item {
             spacing: 14 * bureau.k
 
             Repeater {
-                model: SystemTray.items
-                Image {
-                    required property var modelData
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: 18 * bureau.k; height: width
-                    sourceSize: Qt.size(36, 36)
-                    source: modelData.icon
-                }
+                model: ["bluetooth", "notifications"]
+                Text { required property string modelData; text: modelData; font.family: bureau.symboles; font.pixelSize: 18 * bureau.k; color: bureau.texte; anchors.verticalCenter: parent.verticalCenter }
             }
             Text { text: "lock"; font.family: bureau.symboles; font.pixelSize: 19 * bureau.k; color: bureau.texte; anchors.verticalCenter: parent.verticalCenter }
             Rectangle {
@@ -440,7 +401,7 @@ Item {
         y: colonneLanceur.y + 44 * bureau.k + 26 * bureau.k + 7 * 62 * bureau.k + 20 * bureau.k
         spacing: 8 * bureau.k
         opacity: Math.min(1, bureau.lanceur * 1.4)
-        Text { anchors.verticalCenter: parent.verticalCenter; text: [...DesktopEntries.applications.values].filter(e => !e.noDisplay).length + " applis"; color: bureau.texteVariante; font.family: bureau.police; font.pixelSize: 11 * bureau.k; rightPadding: 12 * bureau.k; renderType: Text.NativeRendering }
+        Text { anchors.verticalCenter: parent.verticalCenter; text: bureau.catalogue.length + " applis"; color: bureau.texteVariante; font.family: bureau.police; font.pixelSize: 11 * bureau.k; rightPadding: 12 * bureau.k; renderType: Text.NativeRendering }
         Repeater {
             model: [["folder", "Fichiers"], ["terminal", "Terminal"], ["settings", "Paramètres"], ["palette", "Thème"]]
             Rectangle {
