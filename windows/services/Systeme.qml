@@ -30,9 +30,17 @@ Singleton {
     readonly property var adaptateur: Bluetooth.defaultAdapter
     readonly property bool bluetooth: adaptateur?.enabled ?? false
     readonly property string appareilBt: adaptateur?.devices.values.find(d => d.connected)?.name ?? ""
+    // sous un blocage rfkill, BlueZ refuse d'allumer l'adaptateur : le lever d'abord, puis insister le temps qu'il revienne
+    function activerBluetooth(oui) {
+        if (!adaptateur)
+            return;
+        if (oui)
+            Quickshell.execDetached(["sh", "-c", "rfkill unblock bluetooth; for i in 1 2 3 4 5; do bluetoothctl power on && exit; sleep 0.4; done"]);
+        else
+            adaptateur.enabled = false;
+    }
     function basculerBluetooth() {
-        if (adaptateur)
-            adaptateur.enabled = !adaptateur.enabled;
+        activerBluetooth(!bluetooth);
     }
 
     // ——— mode avion : Wi-Fi et Bluetooth coupés ensemble, remis comme ils étaient ———
@@ -43,8 +51,7 @@ Singleton {
         if (!sortie)
             avantAvion = { "wifi": wifi, "bluetooth": bluetooth };
         Networking.wifiEnabled = sortie && avantAvion.wifi;
-        if (adaptateur)
-            adaptateur.enabled = sortie && avantAvion.bluetooth;
+        activerBluetooth(sortie && avantAvion.bluetooth);
     }
 
     // ——— économiseur d'énergie = profil « économie » ———
